@@ -20,6 +20,12 @@ signal mute_toggled(enabled: bool)
 signal rebind_key_requested(action_name: StringName)
 signal dialogue_choice_selected(choice_id: StringName)
 
+const SCREEN_POST_SHADER: Shader = preload("res://shaders/screen_post.gdshader")
+
+var _post_rect: ColorRect
+var _post_mat: ShaderMaterial
+var _post_pulse: float = 0.0
+
 var _root_margin: MarginContainer
 var _hud_layer_root: Control
 var _player_card: PanelContainer
@@ -115,6 +121,10 @@ func _process(delta: float) -> void:
 		_round_banner_timer = maxf(0.0, _round_banner_timer - delta)
 		if _round_banner_timer <= 0.0 and _round_banner_panel != null:
 			_round_banner_panel.visible = false
+	if _post_pulse > 0.0:
+		_post_pulse = maxf(0.0, _post_pulse - delta * 3.4)
+		if _post_mat != null:
+			_post_mat.set_shader_parameter("impact_pulse", _post_pulse)
 
 func _input(event: InputEvent) -> void:
 	if _waiting_rebind != StringName() and event is InputEventKey:
@@ -232,8 +242,18 @@ func update_combo(count: int, rank_label: String, _timer_ratio: float) -> void:
 	if count >= 2:
 		_combo_label.visible = true
 		_combo_label.text = "%d HITS!  [%s]" % [count, rank_label]
+		if count >= 6:
+			trigger_impact_pulse(Color("#54e8ff"), 0.88)
+		elif count >= 3:
+			trigger_impact_pulse(Color("#ff992e"), 0.55)
 	else:
 		_combo_label.visible = false
+
+func trigger_impact_pulse(col: Color, strength: float = 0.85) -> void:
+	_post_pulse = clampf(maxf(_post_pulse, strength), 0.0, 1.0)
+	if _post_mat != null:
+		_post_mat.set_shader_parameter("pulse_color", col)
+		_post_mat.set_shader_parameter("impact_pulse", _post_pulse)
 
 func update_boss_bar(boss_name: String, current: int, maximum: int, active: bool) -> void:
 	if _boss_card == null:
@@ -344,6 +364,14 @@ func _apply_safe_areas() -> void:
 	_root_margin.add_theme_constant_override("margin_bottom", maxi(14, roundi(float(win_size.y - safe.end.y) * sy)))
 
 func _build_layout() -> void:
+	_post_rect = ColorRect.new()
+	_post_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_post_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_post_mat = ShaderMaterial.new()
+	_post_mat.shader = SCREEN_POST_SHADER
+	_post_rect.material = _post_mat
+	add_child(_post_rect)
+
 	_root_margin = MarginContainer.new()
 	_root_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE

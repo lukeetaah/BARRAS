@@ -1,5 +1,5 @@
 ; BARRAS — Godot project configuration
-; Renderer choice remains provisionally gl_compatibility until benchmarked on Godot 4.7.2 + target hardware.
+; Desktop uses Vulkan forward_plus (SSR/SSAO/SSIL/Volumetric Fog/MSAA); mobile retains gl_compatibility (ADR-012).
 config_version=5
 
 [application]
@@ -29,7 +29,7 @@ common/physics_interpolation=true
 
 [rendering]
 
-renderer/rendering_method="gl_compatibility"
+renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/vram_compression/import_etc2_astc=true

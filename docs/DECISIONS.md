@@ -52,3 +52,7 @@ Registro oficial de decisiones del Director Ejecutivo frente a hallazgos y objec
 ### ADR-011: Claridad diegética de combate y bloqueo modal estricto
 - **Contexto:** El auditor hostil detectó bug en rebind de teclas, fugas de `ESC` en diálogos/pantalla final, cámara del menú detrás de edificios y puntería por mouse secuestrando ataques WASD.
 - **Decisión:** Corregir orden de emisión/meta en rebind, bloquear `ESC` en modales finales, ubicar cámara del menú dentro de la calle iluminada, exigir movimiento reciente del mouse para apuntar con cursor y marcar golpes rompe-guardia con telegrafía emisiva diferenciada.
+
+### ADR-012: Upgrade de Desktop a `forward_plus` + Estética "Fileteado Noir Vivo"
+- **Contexto:** Tras probar `v4`, el usuario rechazó el look de primitivas simples tipo Roblox/Minecraft y exigió exprimir el máximo del motor Godot 4.7.2 con una identidad visual genuinamente novedosa y vistosa.
+- **Decisión:** Activar `forward_plus` en escritorio (`renderer/rendering_method="forward_plus"`) conservando `gl_compatibility` en móvil (`ADR-001` mobile-safe) mientras `PerformanceProfile` regula `MSAA_4X`, `SSR` (reflejos reales en charcos), `SSAO`, `SSIL` y `Volumetric Fog`. Reemplazar cajas/esferas por mallas esculpidas vía `SurfaceTool` (`MeshSculptor`), 8 shaders `.gdshader` propios (cel-shading gráfico con halftone de cómic, contorno de tinta, ondas de lluvia en pavimento mojado, fachadas con profundidad de ventana, trapos ondeando al viento y cielo tormentoso) y `GPUParticles3D` de lluvia, chispas y humo.

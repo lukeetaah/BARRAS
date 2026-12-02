@@ -18,14 +18,21 @@ var samples: int = 0
 var _sample_elapsed: float = 0.0
 var _overload_seconds: float = 0.0
 var _directional_light: DirectionalLight3D
+var _environment: Environment
 
 func _ready() -> void:
 	if OS.get_name() == "Android":
 		mode = Mode.BALANCED
+	else:
+		mode = Mode.HIGH
 	_apply_profile()
 
 func register_directional_light(light: DirectionalLight3D) -> void:
 	_directional_light = light
+	_apply_profile()
+
+func register_environment(env: Environment) -> void:
+	_environment = env
 	_apply_profile()
 
 func _process(delta: float) -> void:
@@ -106,12 +113,13 @@ func mode_label() -> String:
 	return "BALANCEADO"
 
 func get_render_scale() -> float:
+	var is_mobile: bool = OS.get_name() == "Android"
 	match mode:
 		Mode.ECO:
-			return 0.75
+			return 0.78 if is_mobile else 0.88
 		Mode.HIGH:
 			return 1.0
-	return 0.90
+	return 0.90 if is_mobile else 1.0
 
 func get_particle_ratio() -> float:
 	match mode:
@@ -142,6 +150,42 @@ func _apply_profile() -> void:
 	var viewport: Viewport = get_viewport()
 	if viewport != null:
 		viewport.scaling_3d_scale = get_render_scale()
+		viewport.use_debanding = true
+		match mode:
+			Mode.ECO:
+				viewport.msaa_3d = Viewport.MSAA_DISABLED
+				viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			Mode.BALANCED:
+				viewport.msaa_3d = Viewport.MSAA_2X
+				viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+			Mode.HIGH:
+				viewport.msaa_3d = Viewport.MSAA_4X
+				viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+
+	var is_forward_plus: bool = RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	if _environment != null and is_instance_valid(_environment):
+		if is_forward_plus:
+			_environment.ssr_enabled = mode != Mode.ECO
+			_environment.ssr_max_steps = 48 if mode == Mode.HIGH else 24
+			_environment.ssr_fade_in = 0.12
+			_environment.ssr_fade_out = 1.6
+			_environment.ssr_depth_tolerance = 0.35
+			_environment.ssao_enabled = mode != Mode.ECO
+			_environment.ssao_radius = 1.15
+			_environment.ssao_intensity = 1.85 if mode == Mode.HIGH else 1.3
+			_environment.ssil_enabled = mode == Mode.HIGH
+			_environment.ssil_radius = 4.5
+			_environment.ssil_intensity = 1.25
+			_environment.volumetric_fog_enabled = mode != Mode.ECO
+			_environment.volumetric_fog_density = 0.012 if mode == Mode.HIGH else 0.008
+			_environment.volumetric_fog_albedo = Color("#4a7099")
+			_environment.volumetric_fog_emission = Color("#102238")
+			_environment.volumetric_fog_emission_energy = 0.35
+		else:
+			_environment.ssr_enabled = false
+			_environment.ssao_enabled = false
+			_environment.ssil_enabled = false
+			_environment.volumetric_fog_enabled = false
 
 	if _directional_light != null and is_instance_valid(_directional_light):
 		match mode:
@@ -152,4 +196,5 @@ func _apply_profile() -> void:
 			Mode.HIGH:
 				_directional_light.shadow_enabled = true
 				_directional_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-				_directional_light.directional_shadow_max_distance = 36.0
+				_directional_light.directional_shadow_max_distance = 42.0
+				_directional_light.directional_shadow_blend_splits = true
