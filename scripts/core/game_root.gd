@@ -357,11 +357,7 @@ func _on_player_interact() -> void:
 	match item_id:
 		&"breaker":
 			city_memory.record_breaker_cut()
-			world_builder.reset_pickups()
-	world_builder.apply_city_memory(city_memory)
-	_onboarding_step = 3 if from_checkpoint else 0
-	_onboarding_moved = from_checkpoint
-	_onboarding_fought = from_checkpoint
+			world_builder.apply_city_memory(city_memory)
 			world_builder.set_interactable_enabled(&"breaker", false)
 			player_signature.record_signal(&"awareness", 0.07)
 			player_signature.record_signal(&"evasion", 0.04)
@@ -376,11 +372,7 @@ func _on_player_interact() -> void:
 			hud.show_toast("Golpeaste la persiana: la patrulla mira hacia la esquina.", 3.2)
 		&"planilla":
 			city_memory.record_planilla_found()
-			world_builder.reset_pickups()
-	world_builder.apply_city_memory(city_memory)
-	_onboarding_step = 3 if from_checkpoint else 0
-	_onboarding_moved = from_checkpoint
-	_onboarding_fought = from_checkpoint
+			world_builder.apply_city_memory(city_memory)
 			player_signature.record_signal(&"awareness", 0.08)
 			audio_fx.play_sfx(&"clue")
 			hud.show_toast("Planilla 74 recuperada: sello de 23:18, antes del corte de luz.", 3.8)
