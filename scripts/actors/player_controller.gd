@@ -46,6 +46,8 @@ var stamina: float = MAX_STAMINA
 var exhausted: bool = false
 var in_shadow_alcove: bool = false
 var state: CombatState = CombatState.IDLE
+var improvised_charges: int = 0
+var improvised_label: String = ""
 
 var _attack_specs: Dictionary = {}
 var _current_attack: GameState.AttackSpec
@@ -65,6 +67,7 @@ var _spawn_position: Vector3 = Vector3(-8.5, 0.05, 1.5)
 var _body_mesh: MeshInstance3D
 var _jacket_mesh: MeshInstance3D
 var _visor_mesh: MeshInstance3D
+var _weapon_mesh: MeshInstance3D
 var _mat_idle: StandardMaterial3D
 var _mat_attack: StandardMaterial3D
 var _mat_block: StandardMaterial3D
@@ -106,6 +109,27 @@ func get_facing_dir() -> Vector3:
 
 func is_hidden_in_shadow() -> bool:
 	return in_shadow_alcove and state in [CombatState.IDLE, CombatState.MOVE]
+
+func has_improvised_weapon() -> bool:
+	return improvised_charges > 0
+
+func equip_improvised_weapon(label_text: String, charges: int = 3) -> void:
+	improvised_label = label_text
+	improvised_charges = maxi(1, charges)
+	if _weapon_mesh != null:
+		_weapon_mesh.visible = true
+	signature_event.emit(&"awareness", 0.05)
+
+func consume_improvised_charge() -> bool:
+	if improvised_charges <= 0:
+		return false
+	improvised_charges -= 1
+	if improvised_charges <= 0:
+		improvised_label = ""
+		if _weapon_mesh != null:
+			_weapon_mesh.visible = false
+		return true
+	return false
 
 func reset_after_defeat() -> void:
 	health = MAX_HEALTH
@@ -294,10 +318,17 @@ func _trigger_combat_action(action_name: StringName) -> void:
 		if _counter_ready_timer > 0.0:
 			_counter_ready_timer = 0.0
 			_start_attack(&"counter")
+		elif improvised_charges > 0:
+			_start_attack(&"improvised")
 		else:
 			_start_attack(&"light_1")
 	elif action_name == &"heavy_attack":
-		_start_attack(&"heavy_1")
+		if combat_director != null and combat_director.has_stunned_near(global_position, 1.75):
+			_start_attack(&"ground_finisher")
+		elif improvised_charges > 0:
+			_start_attack(&"improvised")
+		else:
+			_start_attack(&"heavy_1")
 
 func _start_attack(spec_id: StringName) -> void:
 	var spec: GameState.AttackSpec = _attack_specs.get(spec_id, null) as GameState.AttackSpec
@@ -514,3 +545,13 @@ func _ensure_visual_rig() -> void:
 		_visor_mesh.position = Vector3(0.0, 1.56, 0.26)
 		_visor_mesh.material_override = _mat_visor
 		add_child(_visor_mesh)
+
+		_weapon_mesh = MeshInstance3D.new()
+		_weapon_mesh.name = "ImprovisedWeapon"
+		var bar: BoxMesh = BoxMesh.new()
+		bar.size = Vector3(0.10, 0.10, 0.92)
+		_weapon_mesh.mesh = bar
+		_weapon_mesh.position = Vector3(0.42, 0.95, 0.34)
+		_weapon_mesh.material_override = _mat_visor
+		_weapon_mesh.visible = false
+		add_child(_weapon_mesh)

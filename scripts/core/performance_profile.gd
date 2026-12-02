@@ -73,6 +73,14 @@ func set_mode(next_mode: Mode) -> void:
 	_apply_profile()
 	profile_changed.emit(mode, mode_label())
 
+static func mode_from_int(value: int) -> Mode:
+	match clampi(value, 0, 2):
+		0:
+			return Mode.ECO
+		2:
+			return Mode.HIGH
+	return Mode.BALANCED
+
 func cycle_mode() -> void:
 	match mode:
 		Mode.ECO:

@@ -61,13 +61,17 @@ var _throw_wall_hit: bool = false
 
 var _body_mesh: MeshInstance3D
 var _vest_mesh: MeshInstance3D
+var _ring_mesh: MeshInstance3D
 var _mat_base: StandardMaterial3D
 var _mat_windup: StandardMaterial3D
 var _mat_hurt: StandardMaterial3D
 var _mat_stunned: StandardMaterial3D
 var _mat_surrendered: StandardMaterial3D
 var _mat_vest: StandardMaterial3D
+var _mat_ring_windup: StandardMaterial3D
+var _mat_ring_lock: StandardMaterial3D
 var _active_mat: StandardMaterial3D
+var _is_target_locked: bool = false
 
 func configure(
 	p_player: Node3D,
@@ -118,6 +122,10 @@ func is_surrendered() -> bool:
 
 func is_stunned() -> bool:
 	return state == State.STUNNED
+
+func set_target_locked(locked: bool) -> void:
+	_is_target_locked = locked
+	_update_ring_visual()
 
 func alert_to_player() -> void:
 	if state in [State.DEFEATED, State.SURRENDERED]:
@@ -423,8 +431,23 @@ func _set_state(next_state: State) -> void:
 	if state == next_state:
 		return
 	state = next_state
+	if _body_mesh != null and state != State.SURRENDERED:
+		_body_mesh.scale.y = 0.78 if state == State.STUNNED else 1.0
 	if _flash_timer <= 0.0:
 		_apply_state_material()
+	_update_ring_visual()
+
+func _update_ring_visual() -> void:
+	if _ring_mesh == null:
+		return
+	if state in [State.WINDUP, State.ATTACK]:
+		_ring_mesh.visible = true
+		_ring_mesh.material_override = _mat_ring_windup
+	elif _is_target_locked and is_targetable():
+		_ring_mesh.visible = true
+		_ring_mesh.material_override = _mat_ring_lock
+	else:
+		_ring_mesh.visible = false
 
 func _apply_state_material() -> void:
 	if _body_mesh == null:
@@ -456,6 +479,8 @@ func _build_cached_materials() -> void:
 	_mat_stunned = _make_mat(Color("#8c999e"), 0.90)
 	_mat_surrendered = _make_mat(Color("#9db6ac"), 0.90)
 	_mat_vest = _make_mat(vest_color, 0.82)
+	_mat_ring_windup = _make_mat(Color("#c93b2b"), 0.40)
+	_mat_ring_lock = _make_mat(Color("#d98a2b"), 0.45)
 
 func _make_mat(color: Color, roughness: float) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -498,3 +523,14 @@ func _ensure_visual_rig() -> void:
 		_vest_mesh.position = Vector3(0.0, 1.0, 0.0)
 		_vest_mesh.material_override = _mat_vest
 		add_child(_vest_mesh)
+
+		_ring_mesh = MeshInstance3D.new()
+		_ring_mesh.name = "TelegraphRing"
+		var disc: CylinderMesh = CylinderMesh.new()
+		disc.top_radius = 0.64
+		disc.bottom_radius = 0.66
+		disc.height = 0.03
+		_ring_mesh.mesh = disc
+		_ring_mesh.position = Vector3(0.0, 0.02, 0.0)
+		_ring_mesh.visible = false
+		add_child(_ring_mesh)

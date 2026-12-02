@@ -41,6 +41,9 @@ var _elapsed_run_s: float = 0.0
 var _active_interrogation_enemy: EnemyController
 var _active_dialogue_kind: StringName = StringName()
 var _force_touch_ui: bool = false
+var _onboarding_step: int = 0
+var _onboarding_moved: bool = false
+var _onboarding_fought: bool = false
 
 func _ready() -> void:
 	factions = GAME_STATE_SCRIPT.build_factions()
@@ -184,6 +187,8 @@ func _enter_main_menu() -> void:
 	_paused = false
 	get_tree().paused = false
 	_clear_actors()
+	if camera_rig != null:
+		camera_rig.set_menu_overview()
 	mobile_controls.visible = false
 	hud.show_main_menu(SAVE_SCRIPT.has_checkpoint())
 
@@ -214,7 +219,11 @@ func _spawn_run(from_checkpoint: bool) -> void:
 		city_memory.from_dict(SAVE_SCRIPT.default_data()["city_memory"] as Dictionary)
 		_elapsed_run_s = 0.0
 
+	world_builder.reset_pickups()
 	world_builder.apply_city_memory(city_memory)
+	_onboarding_step = 3 if from_checkpoint else 0
+	_onboarding_moved = from_checkpoint
+	_onboarding_fought = from_checkpoint
 
 	player = PLAYER_SCRIPT.new() as PlayerController
 	player.name = "PlayerNico"
@@ -253,14 +262,14 @@ func _spawn_run(from_checkpoint: bool) -> void:
 func _spawn_encounter_squad() -> void:
 	# Zone A patrol: 1 lookout (Campana), 2 Punteros, 1 Choque; Zone B extra guard if city memory escalated.
 	var defs: Array[Dictionary] = [
-		{"pos": Vector3(-1.2, 0.05, -0.8), "arch": EnemyController.Archetype.PUNTERO, "lookout": true},
-		{"pos": Vector3(5.6, 0.05, -2.8), "arch": EnemyController.Archetype.PUNTERO, "lookout": false},
-		{"pos": Vector3(7.4, 0.05, 2.8), "arch": EnemyController.Archetype.CHOQUE, "lookout": false},
-		{"pos": Vector3(15.2, 0.05, -1.6), "arch": EnemyController.Archetype.PUNTERO, "lookout": false},
-		{"pos": Vector3(21.0, 0.05, 1.4), "arch": EnemyController.Archetype.CHOQUE, "lookout": false},
+		{"pos": Vector3(-1.2, 0.05, -0.8), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": true},
+		{"pos": Vector3(5.6, 0.05, -2.8), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": false},
+		{"pos": Vector3(7.4, 0.05, 2.8), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false},
+		{"pos": Vector3(15.2, 0.05, -1.6), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": false},
+		{"pos": Vector3(21.0, 0.05, 1.4), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false},
 	]
 	if city_memory.knockouts_count >= 2 and not city_memory.lookout_spared:
-		defs.append({"pos": Vector3(14.5, 0.05, 2.6), "arch": EnemyController.Archetype.CHOQUE, "lookout": false})
+		defs.append({"pos": Vector3(14.5, 0.05, 2.6), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false})
 
 	for idx: int in range(defs.size()):
 		var d: Dictionary = defs[idx]
@@ -268,7 +277,8 @@ func _spawn_encounter_squad() -> void:
 		enemy.name = "Rival_%02d" % idx
 		enemy.position = d["pos"] as Vector3
 		add_child(enemy)
-		enemy.configure(player, combat_director, performance_profile, d["arch"] as EnemyController.Archetype, bool(d["lookout"]))
+		var arch: EnemyController.Archetype = EnemyController.Archetype.CHOQUE if int(d["arch"]) == int(EnemyController.Archetype.CHOQUE) else EnemyController.Archetype.PUNTERO
+		enemy.configure(player, combat_director, performance_profile, arch, bool(d["lookout"]))
 		enemy.defeated.connect(_on_enemy_defeated)
 		enemy.surrendered.connect(_on_enemy_surrendered)
 		enemy.environmental_impact.connect(_on_environmental_impact)
@@ -300,6 +310,16 @@ func _on_player_attack_hit_window(spec: GameState.AttackSpec, origin: Vector3, f
 		player.apply_hit_stop(spec.hit_stop_s)
 		camera_rig.add_trauma(0.28 if spec.breaks_guard else 0.14)
 		audio_fx.play_sfx(&"hit_heavy" if spec.breaks_guard else &"hit_light")
+		if not _onboarding_fought:
+			_onboarding_fought = true
+		if spec.id == &"improvised":
+			var broke: bool = player.consume_improvised_charge()
+			if broke:
+				hud.show_toast("Se partió el arma improvisada.", 2.0)
+		elif spec.id == &"counter":
+			hud.show_toast("¡CONTRA LIMPIA!", 1.4)
+		elif spec.id == &"ground_finisher":
+			hud.show_toast("¡REMATE EN EL PISO!", 1.5)
 
 func _on_player_throw_requested(origin: Vector3, facing: Vector3) -> void:
 	var stunned: EnemyController = _find_stunned_enemy(1.75)
@@ -337,7 +357,11 @@ func _on_player_interact() -> void:
 	match item_id:
 		&"breaker":
 			city_memory.record_breaker_cut()
-			world_builder.apply_city_memory(city_memory)
+			world_builder.reset_pickups()
+	world_builder.apply_city_memory(city_memory)
+	_onboarding_step = 3 if from_checkpoint else 0
+	_onboarding_moved = from_checkpoint
+	_onboarding_fought = from_checkpoint
 			world_builder.set_interactable_enabled(&"breaker", false)
 			player_signature.record_signal(&"awareness", 0.07)
 			player_signature.record_signal(&"evasion", 0.04)
@@ -352,7 +376,11 @@ func _on_player_interact() -> void:
 			hud.show_toast("Golpeaste la persiana: la patrulla mira hacia la esquina.", 3.2)
 		&"planilla":
 			city_memory.record_planilla_found()
-			world_builder.apply_city_memory(city_memory)
+			world_builder.reset_pickups()
+	world_builder.apply_city_memory(city_memory)
+	_onboarding_step = 3 if from_checkpoint else 0
+	_onboarding_moved = from_checkpoint
+	_onboarding_fought = from_checkpoint
 			player_signature.record_signal(&"awareness", 0.08)
 			audio_fx.play_sfx(&"clue")
 			hud.show_toast("Planilla 74 recuperada: sello de 23:18, antes del corte de luz.", 3.8)
@@ -377,6 +405,43 @@ func _on_player_interact() -> void:
 				_save_checkpoint()
 			else:
 				hud.show_toast("Portón cerrado: despejá el pasaje o buscá el postigo lateral.", 3.0)
+		&"pickup_fierro":
+			world_builder.consume_pickup(&"pickup_fierro")
+			player.equip_improvised_weapon("Fierro", 3)
+			audio_fx.play_sfx(&"clue")
+			hud.show_toast("Agarraste un fierro de obra (3 golpes pesados de mayor alcance).", 3.0)
+		&"pickup_palo":
+			world_builder.consume_pickup(&"pickup_palo")
+			player.equip_improvised_weapon("Palo", 3)
+			audio_fx.play_sfx(&"clue")
+			hud.show_toast("Agarraste un palo del club (3 golpes pesados de mayor alcance).", 3.0)
+		&"witness_cacho":
+			_active_dialogue_kind = &"cacho"
+			get_tree().paused = true
+			var cacho_intro: String = "Cacho 'Rengo' Benítez (cuidacoches): 'Yo vi tres... no, cinco de verde bajar por la térmica antes del corte. Acá no pasó nada, Tano.'"
+			if player_signature.get_dominant_axis() == &"evasion":
+				cacho_intro = "Cacho 'Rengo' Benítez (susurrando): 'Te vi cruzar por la sombra, pibe. Si no hacés bulla, mirá atrás de los cajones cerca del muro.'"
+			hud.show_dialogue(
+				"CACHO 'RENGO' BENÍTEZ — ESQUINA",
+				cacho_intro,
+				[
+					{"id": &"cacho_calm", "label": "Seguirle el juego y preguntarle por la caja térmica"},
+					{"id": &"cacho_press", "label": "Apretarlo por el cambio de relato ('tres o cinco')"},
+				]
+			)
+		&"witness_turco":
+			_active_dialogue_kind = &"turco"
+			get_tree().paused = true
+			var turco_choices: Array[Dictionary] = [
+				{"id": &"turco_bluff", "label": "Escuchar su excusa del transformador municipal"},
+			]
+			if city_memory.has_planilla:
+				turco_choices.insert(0, {"id": &"turco_expose", "label": "Mostrarle la Planilla 74 (sello 23:18, antes del corte)"})
+			hud.show_dialogue(
+				"EL TURCO MAIDANA — BUFET DEL CLUB",
+				"Turco Maidana: '¿Qué querés ahora, Nico? Saltó el transformador de la avenida y tuvimos que suspender todo.'",
+				turco_choices
+			)
 		&"witness_mili":
 			_active_dialogue_kind = &"mili"
 			get_tree().paused = true
@@ -416,6 +481,29 @@ func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 				_active_interrogation_enemy.take_damage(99.0, player.get_facing_dir(), 4.0, true, true)
 			hud.show_toast("Tomaste el dato a la fuerza; la guardia del club cerró filas.", 3.6)
 		_active_interrogation_enemy = null
+		_save_checkpoint()
+	elif _active_dialogue_kind == &"cacho":
+		var pressed: bool = choice_id == &"cacho_press"
+		city_memory.record_cacho_witness(pressed)
+		world_builder.set_interactable_enabled(&"witness_cacho", false)
+		if pressed:
+			player_signature.record_signal(&"aggression", 0.05)
+			hud.show_toast("Cacho: '¡Pará! Me tiraron unos pesos para no mirar la persiana del quiosco.'", 3.8)
+		else:
+			player_signature.record_signal(&"awareness", 0.06)
+			hud.show_toast("Cacho señaló la caja de térmicas y el muro oscuro del norte.", 3.6)
+		_save_checkpoint()
+	elif _active_dialogue_kind == &"turco":
+		var exposed: bool = choice_id == &"turco_expose"
+		city_memory.record_turco_confrontation(exposed)
+		world_builder.set_interactable_enabled(&"witness_turco", false)
+		if exposed:
+			player_signature.record_signal(&"technique", 0.08)
+			player_signature.record_signal(&"leadership", 0.06)
+			hud.show_toast("El Turco se quedó helado con el sello 23:18. La verdad ya salió a la luz.", 4.2)
+		else:
+			player_signature.record_signal(&"survival", 0.04)
+			hud.show_toast("El Turco cerró la persiana del bufet sin darte respuestas.", 3.4)
 		_save_checkpoint()
 	elif _active_dialogue_kind == &"mili":
 		var calmed: bool = choice_id == &"mili_calm"
@@ -519,7 +607,7 @@ func _save_checkpoint() -> bool:
 func _apply_loaded_settings() -> void:
 	var s: Dictionary = _save_data.get("settings", {}) as Dictionary
 	var perf_mode: int = int(s.get("performance_mode", 1))
-	performance_profile.set_mode(clampi(perf_mode, 0, 2) as PerformanceProfile.Mode)
+	performance_profile.set_mode(PerformanceProfile.mode_from_int(perf_mode))
 	performance_profile.set_auto_adapt(bool(s.get("auto_adapt", true)))
 	performance_profile.set_desktop_high_fps(bool(s.get("desktop_high_fps", false)))
 	camera_rig.set_zoom(float(s.get("camera_zoom", 1.0)))
@@ -610,7 +698,7 @@ func _on_mute_toggled(enabled: bool) -> void:
 func _on_rebind_key_requested(action_name: StringName) -> void:
 	var key_int: int = int(hud.get_meta(&"last_rebind_key", KEY_NONE))
 	if key_int != KEY_NONE:
-		input_router.rebind_action_key(action_name, key_int as Key)
+		input_router.rebind_action_key(action_name, key_int)
 		(_save_data["settings"] as Dictionary)["key_bindings"] = input_router.export_bindings()
 		SAVE_SCRIPT.save_data(_save_data)
 	_sync_settings_ui()
@@ -644,11 +732,34 @@ func _alive_zone_a_count() -> int:
 	return count
 
 func _current_objective_text() -> String:
+	if _onboarding_step < 3:
+		if not _onboarding_moved and player != null and player.velocity.length() > 1.0:
+			_onboarding_moved = true
+			_onboarding_step = 1
+		elif _onboarding_step == 1 and (_onboarding_fought or city_memory.breaker_cut or city_memory.shutter_decoy_used):
+			_onboarding_step = 2
+		elif _onboarding_step == 2 and city_memory.has_planilla:
+			_onboarding_step = 3
+		match _onboarding_step:
+			0:
+				return "INICIO: Movete hacia el pasaje o metete en los nichos negros del muro norte."
+			1:
+				return "OPCIÓN: Usá %s/%s/%s/%s para pelear o %s en la térmica para pasar en silencio." % [
+					input_router.get_binding_label(&"light_attack"),
+					input_router.get_binding_label(&"heavy_attack"),
+					input_router.get_binding_label(&"block"),
+					input_router.get_binding_label(&"dodge"),
+					input_router.get_binding_label(&"interact"),
+				]
+			2:
+				return "PISTA: Buscá el Tubo de la Planilla 74 junto a los cajones del pasaje."
 	if not city_memory.has_planilla:
 		return "OBJETIVO: Recuperar el Tubo de la Planilla 74 en el Pasaje (sigilo o combate)."
 	if player != null and player.global_position.x < 12.0:
 		return "OBJETIVO: Cruzar al Patio del Club por el Postigo lateral o el Portón central."
-	return "OBJETIVO: Hablar con Mili en la boletería o alcanzar la Salida de Emergencia."
+	if not city_memory.turco_confronted:
+		return "OBJETIVO: Carear al Turco Maidana / hablar con Mili o ir a la Salida de Emergencia."
+	return "OBJETIVO: Alcanzar la Salida de Emergencia con la verdad del apagón."
 
 func _clear_actors() -> void:
 	if combat_director != null:

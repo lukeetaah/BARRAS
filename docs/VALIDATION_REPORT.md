@@ -9,7 +9,8 @@ Se inspeccionó el directorio activo (`BARRAS`), el estado de Git (no es un repo
 Verificación estática ejecutada mediante `python work/verify_barras_static.py` tras la última edición:
 
 - **Archivos obligatorios y documentación del comité:** 13 documentos bajo `docs/` + `AGENTS.md`, `README.md`, `project.godot`, `export_presets.cfg`, `scenes/main.tscn`, `scenes/benchmark.tscn` — **OK**.
-- **Scripts GDScript:** 17 archivos `.gd` verificados con paréntesis/corchetes/llaves balanceados, indentación consistente con tabuladores, `class_name` únicos, rutas `preload("res://...")` válidas, sin sombreado de `floor()` ni referencias prohibidas de red/LABURANTE — **OK**.
+- **Scripts GDScript:** 17 archivos `.gd` verificados con paréntesis/corchetes/llaves balanceados, indentación consistente con tabuladores, `class_name` únicos, rutas `preload("res://...")` válidas, sin casts `as <Enum>`, sin conexiones rotas a métodos locales, sin sombreado de `floor()` ni referencias prohibidas de red/LABURANTE — **OK**.
+- **Combate y UI responsiva:** Cadenas de `AttackSpec` consistentes (`light_1..3`, `heavy_1`, `counter`, `throw`, `improvised`, `ground_finisher`) y paneles modales contenidos en `CenterContainer` + `ScrollContainer` con márgenes `safe_area` — **OK**.
 - **Escenas `.tscn`:** `scenes/main.tscn` y `scenes/benchmark.tscn` apuntan a scripts existentes — **OK**.
 - **Presupuesto de facciones:** Las 8 facciones ficticias en `scripts/core/game_state.gd` suman exactamente **35 puntos** cada una — **OK**.
 - **Configuración de proyecto y export offline:** `project.godot` declara `config/name="BARRAS"`, `window/stretch/aspect="expand"`, `emulate_mouse_from_touch=false` y renderer provisional `gl_compatibility`; `export_presets.cfg` prepara presets Windows Desktop y Android con `permissions/internet=false` y `permissions/access_network_state=false` — **OK**.

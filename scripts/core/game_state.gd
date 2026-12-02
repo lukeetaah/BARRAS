@@ -96,6 +96,8 @@ static func build_attack_specs() -> Dictionary:
 		&"heavy_1": _make_attack(&"heavy_1", 24.0, 0.22, 0.14, 0.34, 2.25, 55.0, 9.0, 0.085, 4.2, 16.0, true, true, &"", &""),
 		&"counter": _make_attack(&"counter", 28.0, 0.06, 0.12, 0.22, 2.20, 75.0, 8.5, 0.095, 5.5, 0.0, true, true, &"", &""),
 		&"throw": _make_attack(&"throw", 14.0, 0.12, 0.16, 0.24, 1.45, 60.0, 10.5, 0.060, 2.0, 10.0, true, true, &"", &""),
+		&"improvised": _make_attack(&"improvised", 26.0, 0.12, 0.14, 0.24, 2.55, 80.0, 9.5, 0.090, 4.6, 8.0, true, true, &"", &""),
+		&"ground_finisher": _make_attack(&"ground_finisher", 30.0, 0.16, 0.14, 0.30, 1.80, 70.0, 6.0, 0.105, 3.0, 12.0, true, true, &"", &""),
 	}
 
 static func _make_attack(

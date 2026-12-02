@@ -106,7 +106,7 @@ func reset_all() -> void:
 			_held_actions[action_name] = false
 			action_released.emit(action_name as StringName)
 
-func rebind_action_key(action_name: StringName, keycode: Key) -> void:
+func rebind_action_key(action_name: StringName, keycode: int) -> void:
 	_key_bindings[action_name] = keycode
 	_rebuild_action_events(action_name)
 
@@ -118,7 +118,7 @@ func get_binding_label(action_name: StringName) -> String:
 	var keycode: int = int(_key_bindings.get(action_name, KEY_NONE))
 	if keycode == KEY_NONE:
 		return "-"
-	return OS.get_keycode_string(keycode as Key)
+	return OS.get_keycode_string(keycode)
 
 func export_bindings() -> Dictionary:
 	var out: Dictionary = {}
@@ -152,7 +152,7 @@ func _rebuild_action_events(action_name: StringName) -> void:
 	else:
 		InputMap.action_erase_events(action_name)
 	var key_event: InputEventKey = InputEventKey.new()
-	key_event.physical_keycode = int(_key_bindings[action_name]) as Key
+	key_event.physical_keycode = int(_key_bindings[action_name])
 	InputMap.action_add_event(action_name, key_event)
 
 func _ensure_secondary_events() -> void:
@@ -164,7 +164,7 @@ func _ensure_secondary_events() -> void:
 	}
 	for action_name: StringName in extra_keys.keys():
 		var ev: InputEventKey = InputEventKey.new()
-		ev.physical_keycode = int(extra_keys[action_name]) as Key
+		ev.physical_keycode = int(extra_keys[action_name])
 		if not InputMap.action_has_event(action_name, ev):
 			InputMap.action_add_event(action_name, ev)
 

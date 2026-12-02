@@ -89,6 +89,7 @@ func find_assist_target(origin: Vector3, facing_dir: Vector3, max_range: float =
 	return best
 
 func toggle_or_cycle_lock(origin: Vector3, max_range: float = 9.0) -> Node3D:
+	_set_lock_visual(locked_target_id, false)
 	var candidates: Array[Node3D] = []
 	for enemy: Node3D in enemies:
 		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
@@ -104,11 +105,20 @@ func toggle_or_cycle_lock(origin: Vector3, max_range: float = 9.0) -> Node3D:
 			if candidates[i].get_instance_id() == locked_target_id:
 				if i + 1 < candidates.size():
 					locked_target_id = candidates[i + 1].get_instance_id()
+					_set_lock_visual(locked_target_id, true)
 					return candidates[i + 1]
 				locked_target_id = -1
 				return null
 	locked_target_id = candidates[0].get_instance_id()
+	_set_lock_visual(locked_target_id, true)
 	return candidates[0]
+
+func _set_lock_visual(eid: int, locked: bool) -> void:
+	if eid == -1:
+		return
+	for enemy: Node3D in enemies:
+		if is_instance_valid(enemy) and enemy.get_instance_id() == eid and enemy.has_method("set_target_locked"):
+			enemy.call("set_target_locked", locked)
 
 func get_locked_target() -> Node3D:
 	if locked_target_id == -1:
@@ -142,6 +152,13 @@ func get_active_threat_near(origin: Vector3, radius: float) -> Node3D:
 			if enemy.has_method("is_winding_up") and bool(enemy.call("is_winding_up")):
 				return enemy
 	return null
+
+func has_stunned_near(origin: Vector3, radius: float) -> bool:
+	for enemy: Node3D in enemies:
+		if is_instance_valid(enemy) and enemy.global_position.distance_to(origin) <= radius:
+			if enemy.has_method("is_stunned") and bool(enemy.call("is_stunned")):
+				return true
+	return false
 
 func _prune_tokens() -> void:
 	var valid_ids: Dictionary = {}

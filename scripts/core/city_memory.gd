@@ -13,6 +13,8 @@ var lookout_spared: bool = false
 var gate_forced: bool = false
 var wicket_unlocked: bool = false
 var mili_calmed: bool = false
+var cacho_talked: bool = false
+var turco_confronted: bool = false
 var route_taken: String = ""
 var knockouts_count: int = 0
 var rumors: Array[String] = []
@@ -80,6 +82,25 @@ func record_mili_conversation(calmed: bool) -> void:
 		_add_rumor("Mili se cerró en la boletería tras el cruce; anotó la patente del flete pero desconfía.")
 	memory_changed.emit(&"mili_talked")
 
+func record_cacho_witness(pressed: bool) -> void:
+	cacho_talked = true
+	if pressed:
+		_shift_rep(&"los_del_anden", -6)
+		_add_rumor("Cacho 'Rengo' Benítez admitió que recibió billete para mirar para otro lado en la esquina.")
+	else:
+		_shift_rep(&"los_del_anden", 5)
+		_add_rumor("Cacho cambió su cuenta ('tres... no, cinco de verde'), pero señaló el poste de la térmica.")
+	memory_changed.emit(&"cacho_talked")
+
+func record_turco_confrontation(exposed_with_planilla: bool) -> void:
+	turco_confronted = true
+	if exposed_with_planilla:
+		_shift_rep(&"la_guardia", 12)
+		_add_rumor("El Turco Maidana quedó expuesto con el sello 23:18 de la Planilla 74 frente al bufet.")
+	else:
+		_add_rumor("El Turco Maidana insistió con la falla del transformador y cerró la persiana del bufet.")
+	memory_changed.emit(&"turco_confronted")
+
 func _shift_rep(faction_id: StringName, delta_val: int) -> void:
 	var current: int = int(faction_reputation.get(faction_id, 50))
 	faction_reputation[faction_id] = clampi(current + delta_val, 0, 100)
@@ -101,6 +122,8 @@ func to_dict() -> Dictionary:
 		"gate_forced": gate_forced,
 		"wicket_unlocked": wicket_unlocked,
 		"mili_calmed": mili_calmed,
+		"cacho_talked": cacho_talked,
+		"turco_confronted": turco_confronted,
 		"route_taken": route_taken,
 		"knockouts_count": knockouts_count,
 		"faction_reputation": rep_out,
@@ -118,6 +141,8 @@ func from_dict(data: Dictionary) -> void:
 	gate_forced = bool(data.get("gate_forced", false))
 	wicket_unlocked = bool(data.get("wicket_unlocked", false))
 	mili_calmed = bool(data.get("mili_calmed", false))
+	cacho_talked = bool(data.get("cacho_talked", false))
+	turco_confronted = bool(data.get("turco_confronted", false))
 	route_taken = String(data.get("route_taken", ""))
 	knockouts_count = int(data.get("knockouts_count", 0))
 	var rep_var: Variant = data.get("faction_reputation", {})

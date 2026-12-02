@@ -19,7 +19,11 @@ var main_gate_mesh: MeshInstance3D
 var side_wicket_body: StaticBody3D
 var side_wicket_mesh: MeshInstance3D
 var planilla_node: Node3D
+var fierro_node: Node3D
+var palo_node: Node3D
+var cacho_node: Node3D
 var mili_node: Node3D
+var turco_node: Node3D
 var directional_light: DirectionalLight3D
 
 func build_world(camera_rig: CameraRig, perf_profile: PerformanceProfile) -> void:
@@ -67,6 +71,9 @@ func apply_city_memory(memory: CityMemory) -> void:
 	if planilla_node != null:
 		planilla_node.visible = not memory.has_planilla
 	set_interactable_enabled(&"planilla", not memory.has_planilla)
+	set_interactable_enabled(&"witness_cacho", not memory.cacho_talked)
+	set_interactable_enabled(&"witness_mili", not memory.mili_calmed)
+	set_interactable_enabled(&"witness_turco", not memory.turco_confronted)
 
 	if memory.wicket_unlocked and side_wicket_body != null:
 		side_wicket_body.collision_layer = 0
@@ -93,6 +100,23 @@ func open_side_wicket() -> void:
 	if side_wicket_mesh != null:
 		side_wicket_mesh.visible = false
 	set_interactable_enabled(&"side_wicket", false)
+
+func consume_pickup(item_id: StringName) -> void:
+	set_interactable_enabled(item_id, false)
+	if item_id == &"pickup_fierro" and fierro_node != null:
+		fierro_node.visible = false
+	elif item_id == &"pickup_palo" and palo_node != null:
+		palo_node.visible = false
+
+func reset_pickups() -> void:
+	if fierro_node != null:
+		fierro_node.visible = true
+	if palo_node != null:
+		palo_node.visible = true
+	set_interactable_enabled(&"pickup_fierro", true)
+	set_interactable_enabled(&"pickup_palo", true)
+	set_interactable_enabled(&"breaker", true)
+	set_interactable_enabled(&"shutter", true)
 
 func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	var world_env: WorldEnvironment = WorldEnvironment.new()
@@ -200,6 +224,11 @@ func _build_zone_a_pasaje(camera_rig: CameraRig) -> void:
 	planilla_node.add_child(tube)
 	add_child(planilla_node)
 
+	# Improvised pickup 1: Fierro de obra near west railway buttress.
+	fierro_node = _spawn_pickup_bar("PickupFierro", Vector3(-4.8, 0.25, -4.8), _materials["concrete_light"] as Material)
+	# Witness 1: Cacho "Rengo" Benitez (cuidacoches at west corner).
+	cacho_node = _spawn_witness_npc("WitnessCacho", Vector3(-10.2, 0.0, -3.4), _materials["dark_concrete"] as Material, _materials["fluor_green"] as Material)
+
 func _build_zone_b_patio(camera_rig: CameraRig) -> void:
 	# Court markings on Club Social El Relampago patio.
 	_spawn_visual_box("CourtBorderN", Vector3(20.0, 0.02, -5.8), Vector3(13.0, 0.04, 0.2), _materials["concrete_light"] as Material)
@@ -209,39 +238,65 @@ func _build_zone_b_patio(camera_rig: CameraRig) -> void:
 	_spawn_static_box("PatioTable", Vector3(19.5, 0.5, 2.8), Vector3(2.0, 1.0, 1.2), _materials["concrete_light"] as Material, camera_rig)
 
 	# Mili Pereyra (witness NPC).
-	mili_node = Node3D.new()
-	mili_node.name = "WitnessMili"
-	mili_node.position = Vector3(18.5, 0.0, -4.6)
-	var m_body: MeshInstance3D = MeshInstance3D.new()
-	var m_cap: CapsuleMesh = CapsuleMesh.new()
-	m_cap.radius = 0.32
-	m_cap.height = 1.62
-	m_body.mesh = m_cap
-	m_body.position.y = 0.81
-	m_body.material_override = _materials["concrete_light"] as Material
-	mili_node.add_child(m_body)
-	var m_scarf: MeshInstance3D = MeshInstance3D.new()
-	var m_box: BoxMesh = BoxMesh.new()
-	m_box.size = Vector3(0.55, 0.28, 0.42)
-	m_scarf.mesh = m_box
-	m_scarf.position.y = 1.25
-	m_scarf.material_override = _materials["amber_trim"] as Material
-	mili_node.add_child(m_scarf)
-	add_child(mili_node)
+	mili_node = _spawn_witness_npc("WitnessMili", Vector3(18.5, 0.0, -4.6), _materials["concrete_light"] as Material, _materials["amber_trim"] as Material)
+	# El Turco Maidana (bufetero NPC near east side).
+	turco_node = _spawn_witness_npc("WitnessTurco", Vector3(23.2, 0.0, -5.2), _materials["petroleum"] as Material, _materials["signal_red"] as Material)
+	# Improvised pickup 2: Palo de club near Patio table.
+	palo_node = _spawn_pickup_bar("PickupPalo", Vector3(18.2, 0.25, 3.6), _materials["amber_trim"] as Material)
 
 	# Emergency exit door frame on east edge.
 	_spawn_visual_box("SalidaFrame", Vector3(27.6, 1.3, 0.0), Vector3(0.5, 2.6, 2.8), _materials["signal_red"] as Material)
 
 func _build_interactables() -> void:
 	_interactables = [
+		{"id": &"witness_cacho", "label": "HABLAR CON CACHO", "pos": Vector3(-10.2, 0.0, -3.4), "enabled": true},
 		{"id": &"breaker", "label": "APAGAR TÉRMICA", "pos": Vector3(-7.4, 0.0, 4.3), "enabled": true},
 		{"id": &"shutter", "label": "GOLPEAR PERSIANA", "pos": Vector3(-0.6, 0.0, 8.0), "enabled": true},
+		{"id": &"pickup_fierro", "label": "AGARRAR FIERRO", "pos": Vector3(-4.8, 0.0, -4.8), "enabled": true},
 		{"id": &"planilla", "label": "TOMAR PLANILLA 74", "pos": Vector3(2.2, 0.0, -5.6), "enabled": true},
 		{"id": &"side_wicket", "label": "DESTRABAR POSTIGO", "pos": Vector3(11.1, 0.0, -6.5), "enabled": true},
 		{"id": &"main_gate", "label": "ABRIR PORTÓN", "pos": Vector3(11.1, 0.0, 0.0), "enabled": true},
+		{"id": &"pickup_palo", "label": "AGARRAR PALO", "pos": Vector3(18.2, 0.0, 3.6), "enabled": true},
 		{"id": &"witness_mili", "label": "HABLAR CON MILI", "pos": Vector3(18.5, 0.0, -3.7), "enabled": true},
+		{"id": &"witness_turco", "label": "ENCARAR AL TURCO", "pos": Vector3(23.2, 0.0, -4.3), "enabled": true},
 		{"id": &"escape_exit", "label": "SALIR DEL CLUB", "pos": Vector3(26.6, 0.0, 0.0), "enabled": true},
 	]
+
+func _spawn_pickup_bar(node_name: String, pos: Vector3, mat: Material) -> Node3D:
+	var holder: Node3D = Node3D.new()
+	holder.name = node_name
+	holder.position = pos
+	var bar: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(0.14, 0.14, 1.05)
+	bar.mesh = box
+	bar.rotation_degrees.y = 28.0
+	bar.material_override = mat
+	holder.add_child(bar)
+	add_child(holder)
+	return holder
+
+func _spawn_witness_npc(node_name: String, pos: Vector3, body_mat: Material, accent_mat: Material) -> Node3D:
+	var npc: Node3D = Node3D.new()
+	npc.name = node_name
+	npc.position = pos
+	var body: MeshInstance3D = MeshInstance3D.new()
+	var cap: CapsuleMesh = CapsuleMesh.new()
+	cap.radius = 0.32
+	cap.height = 1.62
+	body.mesh = cap
+	body.position.y = 0.81
+	body.material_override = body_mat
+	npc.add_child(body)
+	var accent: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(0.56, 0.28, 0.42)
+	accent.mesh = box
+	accent.position.y = 1.24
+	accent.material_override = accent_mat
+	npc.add_child(accent)
+	add_child(npc)
+	return npc
 
 func _spawn_static_box(node_name: String, pos: Vector3, box_size: Vector3, mat: Material, camera_rig: CameraRig) -> void:
 	var pair: Array = _spawn_static_box_ref(node_name, pos, box_size, mat)

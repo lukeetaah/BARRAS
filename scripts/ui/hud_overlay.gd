@@ -30,6 +30,7 @@ var _hud_controls: Label
 var _toast_label: Label
 var _toast_timer: float = 0.0
 
+var _modal_center: CenterContainer
 var _menu_panel: PanelContainer
 var _continue_btn: Button
 var _pause_panel: PanelContainer
@@ -279,12 +280,17 @@ func _build_layout() -> void:
 	_toast_label.visible = false
 	overlay_root.add_child(_toast_label)
 
-	_build_main_menu(overlay_root)
-	_build_pause_menu(overlay_root)
-	_build_settings_panel(overlay_root)
-	_build_dossier_panel(overlay_root)
-	_build_dialogue_panel(overlay_root)
-	_build_outcome_panel(overlay_root)
+	_modal_center = CenterContainer.new()
+	_modal_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_modal_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay_root.add_child(_modal_center)
+
+	_build_main_menu(_modal_center)
+	_build_pause_menu(_modal_center)
+	_build_settings_panel(_modal_center)
+	_build_dossier_panel(_modal_center)
+	_build_dialogue_panel(_modal_center)
+	_build_outcome_panel(_modal_center)
 
 func _build_main_menu(parent: Control) -> void:
 	_menu_panel = _make_centered_panel(parent, 440.0)
@@ -318,9 +324,14 @@ func _build_pause_menu(parent: Control) -> void:
 	vb.add_child(_make_button("Volver al menú principal", func() -> void: quit_to_menu_requested.emit()))
 
 func _build_settings_panel(parent: Control) -> void:
-	_settings_panel = _make_centered_panel(parent, 480.0)
+	_settings_panel = _make_centered_panel(parent, 500.0)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(468.0, 320.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_settings_panel.add_child(scroll)
 	var vb: VBoxContainer = VBoxContainer.new()
-	_settings_panel.add_child(vb)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(vb)
 	var title: Label = _make_label(20, Color("#d8a34b"))
 	title.text = "AJUSTES TÉCNICOS Y CONTROLES"
 	vb.add_child(title)
@@ -407,7 +418,8 @@ func _arm_rebind(action_name: StringName, btn: Button) -> void:
 func _make_centered_panel(parent: Control, min_w: float) -> PanelContainer:
 	var panel: PanelContainer = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _panel_style)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	panel.custom_minimum_size = Vector2(min_w, 0.0)
 	panel.visible = false
 	parent.add_child(panel)

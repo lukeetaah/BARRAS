@@ -12,6 +12,8 @@ var zoom_factor: float = 1.0
 var _shake_trauma: float = 0.0
 var _occluders: Array[Dictionary] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _menu_overview_active: bool = false
+var _menu_drift_t: float = 0.0
 
 func _ready() -> void:
 	_rng.randomize()
@@ -24,10 +26,18 @@ func _ready() -> void:
 	add_child(camera)
 
 func set_target(target: Node3D) -> void:
+	_menu_overview_active = false
 	follow_target = target
 	if follow_target != null:
 		camera.global_position = follow_target.global_position + base_offset * zoom_factor
 		camera.look_at(follow_target.global_position + look_offset, Vector3.UP)
+
+func set_menu_overview() -> void:
+	follow_target = null
+	_menu_overview_active = true
+	if camera != null:
+		camera.global_position = Vector3(-4.0, 11.8, 12.2)
+		camera.look_at(Vector3(0.5, 0.6, -1.0), Vector3.UP)
 
 func set_zoom(factor: float) -> void:
 	zoom_factor = clampf(factor, 0.78, 1.32)
@@ -52,7 +62,13 @@ func clear_occluders() -> void:
 	_occluders.clear()
 
 func _process(delta: float) -> void:
-	if follow_target == null or camera == null:
+	if camera == null:
+		return
+	if _menu_overview_active or follow_target == null:
+		_menu_drift_t += delta * 0.22
+		var menu_pos: Vector3 = Vector3(-3.5 + sin(_menu_drift_t) * 2.2, 11.8, 12.0)
+		camera.global_position = camera.global_position.lerp(menu_pos, 1.0 - exp(-delta * 2.5))
+		camera.look_at(Vector3(0.5, 0.6, -1.0), Vector3.UP)
 		return
 	var target_pos: Vector3 = follow_target.global_position
 	var lead: Vector3 = Vector3.ZERO

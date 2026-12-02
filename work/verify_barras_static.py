@@ -101,6 +101,16 @@ def check_gdscripts() -> list[str]:
         if re.search(r"\bvar\s+floor\s*:", text):
             errors.append(f"{rel}: shadows builtin floor()")
 
+        # Unsafe enum cast check (strict GDScript 4.x portability)
+        for bad_cast in re.findall(r"\bas\s+(?:[A-Za-z_][A-Za-z0-9_]*\.)?(Key|Mode|Archetype|InputDevice|CombatState|State)\b", text):
+            errors.append(f"{rel}: unsafe 'as {bad_cast}' enum cast")
+
+        # Verify local .connect(_handler) targets exist as functions in the same file
+        defined_funcs = set(re.findall(r"^func\s+([A-Za-z0-9_]+)\s*\(", text, flags=re.MULTILINE))
+        for target_fn in re.findall(r"\.connect\(\s*(_[A-Za-z0-9_]+)\s*\)", text):
+            if target_fn not in defined_funcs:
+                errors.append(f"{rel}: signal connected to missing local method {target_fn}")
+
         # Simple delimiter & indentation check
         stack: list[str] = []
         pairs = {"(": ")", "[": "]", "{": "}"}
@@ -156,6 +166,21 @@ def check_faction_budgets() -> list[str]:
     return errors
 
 
+def check_attack_chains_and_ui() -> list[str]:
+    errors = []
+    gs_text = (ROOT / "scripts/core/game_state.gd").read_text(encoding="utf-8")
+    spec_ids = set(re.findall(r'&"([a-z0-9_]+)":\s*_make_attack\(', gs_text))
+    for next_light, next_heavy in re.findall(r'_make_attack\([^\n]+,&"([^"]*)",\s*&"([^"]*)"\)', gs_text.replace(" ", "")):
+        if next_light and next_light not in spec_ids:
+            errors.append(f"game_state.gd: missing next_light AttackSpec &\"{next_light}\"")
+        if next_heavy and next_heavy not in spec_ids:
+            errors.append(f"game_state.gd: missing next_heavy AttackSpec &\"{next_heavy}\"")
+    hud_text = (ROOT / "scripts/ui/hud_overlay.gd").read_text(encoding="utf-8")
+    if "CenterContainer" not in hud_text or "ScrollContainer" not in hud_text:
+        errors.append("hud_overlay.gd: modals must use CenterContainer and ScrollContainer for multi-aspect fit")
+    return errors
+
+
 def main() -> int:
     all_errors = (
         check_required_files()
@@ -164,6 +189,7 @@ def main() -> int:
         + check_scenes()
         + check_gdscripts()
         + check_faction_budgets()
+        + check_attack_chains_and_ui()
     )
     if all_errors:
         print("STATIC QA FAILED:")
