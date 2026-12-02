@@ -2,32 +2,28 @@
 
 ## Alcance e Identidad
 
-Se inspeccionó el directorio activo (`BARRAS`), el estado de Git (no es un repositorio Git), las instrucciones previas (`AGENTS.md`) y el entorno local. Se confirmó que el workspace corresponde únicamente a **BARRAS** y no se modificó ni mezcló ningún archivo de LABURANTE ni de proyectos externos.
+Se inspeccionó el directorio activo (`BARRAS`), el estado Git y las instrucciones (`AGENTS.md`). Se confirmó que el workspace contiene únicamente **BARRAS** y no se modificó ni mezcló ningún archivo de LABURANTE ni de proyectos externos.
 
 ## Comprobaciones Ejecutadas
 
-Verificación estática ejecutada mediante `python work/verify_barras_static.py` tras la última edición:
+### 1. Revisión Estática (`python work/verify_barras_static.py`)
+- **Archivos obligatorios y documentación del comité:** 13 documentos bajo `docs/` + `AGENTS.md`, `README.md`, `project.godot`, `export_presets.cfg`, `icon.svg`, `scenes/main.tscn`, `scenes/benchmark.tscn` — **OK**.
+- **Scripts GDScript:** 17 archivos `.gd` verificados (delimitadores balanceados, indentación con tabuladores, `class_name` únicos, rutas `preload("res://...")` válidas, sin casts `as <Enum>`, sin conexiones rotas a métodos locales, sin sombreado de `floor()`, sin referencias de red ni LABURANTE) — **OK**.
+- **Presupuesto de facciones y combate:** las 8 facciones en `scripts/core/game_state.gd` suman **35 puntos** cada una; cadenas `AttackSpec` consistentes — **OK**.
 
-- **Archivos obligatorios y documentación del comité:** 13 documentos bajo `docs/` + `AGENTS.md`, `README.md`, `project.godot`, `export_presets.cfg`, `scenes/main.tscn`, `scenes/benchmark.tscn` — **OK**.
-- **Scripts GDScript:** 17 archivos `.gd` verificados con paréntesis/corchetes/llaves balanceados, indentación consistente con tabuladores, `class_name` únicos, rutas `preload("res://...")` válidas, sin casts `as <Enum>`, sin conexiones rotas a métodos locales, sin sombreado de `floor()` ni referencias prohibidas de red/LABURANTE — **OK**.
-- **Combate y UI responsiva:** Cadenas de `AttackSpec` consistentes (`light_1..3`, `heavy_1`, `counter`, `throw`, `improvised`, `ground_finisher`) y paneles modales contenidos en `CenterContainer` + `ScrollContainer` con márgenes `safe_area` — **OK**.
-- **Escenas `.tscn`:** `scenes/main.tscn` y `scenes/benchmark.tscn` apuntan a scripts existentes — **OK**.
-- **Presupuesto de facciones:** Las 8 facciones ficticias en `scripts/core/game_state.gd` suman exactamente **35 puntos** cada una — **OK**.
-- **Configuración de proyecto y export offline:** `project.godot` declara `config/name="BARRAS"`, `window/stretch/aspect="expand"`, `emulate_mouse_from_touch=false` y renderer provisional `gl_compatibility`; `export_presets.cfg` prepara presets Windows Desktop y Android con `permissions/internet=false` y `permissions/access_network_state=false` — **OK**.
+### 2. Validación en Motor Real Godot 4.7.2 y Exports Nativos (GitHub Actions run `46911905685`, commit `3f13fdb`)
+- **Motor utilizado:** `Godot Engine v4.7.2.stable.official.ed1daf0bf` + export templates `4.7.2.stable` verificados por SHA-512.
+- **Importación y arranque headless:** `--import`, `--quit` (`scenes/main.tscn`) y `scenes/benchmark.tscn --quit` completaron con **0 errores de parser o carga de scripts**.
+- **Export Windows Desktop (`--export-release "Windows Desktop"`):** generado `outputs/BARRAS-windows-x64/BARRAS.exe` (`109,147,648` bytes) + `BARRAS.pck` (`156,060` bytes).
+- **Export Android Debug (`--export-debug "Android"`):** generado `outputs/BARRAS-android-debug-apk/BARRAS_debug.apk` (`57,753,484` bytes), firmado con debug keystore y verificado con `aapt2 dump permissions` sin `android.permission.INTERNET`.
 
-## Bloqueadores de Entorno (Lo Que No Pudo Ejecutarse)
+## Lo Que Sigue Pendiente (Requiere Hardware Real)
 
-Al 2026-12-02, siguen ausentes en PATH y en el entorno inspeccionado:
-- **Godot 4.7.2 estable** (binario del editor/CLI y export templates oficiales).
-- **Java/JDK, Android SDK, `adb` y Gradle**.
-- **MSBuild** y entorno macOS/Xcode (para iOS).
-
-Por consiguiente:
-- No se ejecutaron `scenes/main.tscn` ni `scenes/benchmark.tscn` dentro de Godot 4.7.2.
-- No se comparó en hardware real el rendimiento entre los renderers `mobile` y `gl_compatibility`.
-- No se generaron binarios `.apk` (Android) ni `.exe` (Windows).
-- No se declara completado ni validado el vertical slice de 10–15 minutos, ni se afirman métricas de FPS, batería o estabilidad térmica de 20 minutos.
+- **Ejecución gráfica interactiva en Windows y Android:** los binarios `.exe` y `.apk` fueron compilados y empaquetados por Godot 4.7.2 headless, pero aún **no** fueron ejecutados en pantalla con GPU real ni probados manualmente en dispositivo físico Android (multitouch con dos pulgares, pausa/reanudación, lectura en `16:9` / `20:9`).
+- **Benchmark Mobile vs Compatibility:** `scenes/benchmark.tscn` aún requiere corrida en dispositivo Android gama baja/media y PC para decidir definitivamente `gl_compatibility` vs `mobile` (`ADR-001`).
+- **Estabilidad térmica y batería:** requiere corrida sostenida de al menos 20 minutos en hardware Android real.
+- **Firma de producción Android e iOS:** el APK actual es `debug`-signed para pruebas locales; un release de tienda requiere keystore propio del usuario, e iOS requiere macOS + Xcode.
 
 ## Conclusión
 
-La fundación modular completa de BARRAS y la documentación del comité quedaron integradas y aprobadas en revisión estática con 0 errores. El siguiente paso imprescindible es instalar Godot 4.7.2 estable + export templates (y el toolchain Android/JDK cuando se busque el APK) para ejecutar `docs/QA_CHECKLIST.md` y `docs/BENCHMARK_PROTOCOL.md`.
+La base de BARRAS compila limpia en **Godot 4.7.2 estable** y cuenta con builds nativos reproducibles de **Windows (`.exe`)** y **Android (`.apk` offline)**. El vertical slice completo de 10–15 minutos y los claims de FPS/batería/temperatura quedan supeditados a las pruebas reales en PC y teléfonos Android documentadas en `docs/QA_CHECKLIST.md` y `docs/BENCHMARK_PROTOCOL.md`.
