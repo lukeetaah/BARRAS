@@ -1,0 +1,132 @@
+name: BARRAS Godot 4.7.2 Build & Export
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "project.godot"
+      - "export_presets.cfg"
+      - "icon.svg"
+      - "scenes/**"
+      - "scripts/**"
+      - ".github/workflows/build-exports.yml"
+
+jobs:
+  build-exports:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout BARRAS
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android Build-Tools and Platform 35
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Cache Godot 4.7.2-stable binaries & templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot-cache
+          key: godot-4.7.2-stable-linux-x86_64-v1
+
+      - name: Download & verify Godot 4.7.2-stable and export templates
+        run: |
+          mkdir -p ~/godot-cache
+          cd ~/godot-cache
+          if [ ! -f Godot_v4.7.2-stable_linux.x86_64.zip ]; then
+            curl -fL -O "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          fi
+          if [ ! -f Godot_v4.7.2-stable_export_templates.tpz ]; then
+            curl -fL -O "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
+          fi
+          curl -fL -O "https://github.com/godotengine/godot/releases/download/4.7.2-stable/SHA512-SUMS.txt"
+          grep -E "Godot_v4\.7\.2-stable_(linux\.x86_64\.zip|export_templates\.tpz)$" SHA512-SUMS.txt | sha512sum -c -
+
+          unzip -oq Godot_v4.7.2-stable_linux.x86_64.zip -d ~/godot-bin
+          chmod +x ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64
+
+          mkdir -p ~/.local/share/godot/export_templates/4.7.2.stable
+          unzip -oq Godot_v4.7.2-stable_export_templates.tpz -d ~/godot-tpl-tmp
+          cp -r ~/godot-tpl-tmp/templates/* ~/.local/share/godot/export_templates/4.7.2.stable/
+          rm -rf ~/godot-tpl-tmp
+
+      - name: Configure Android debug keystore and Godot editor settings
+        run: |
+          mkdir -p ~/.android ~/.config/godot
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkey -v -keystore ~/.android/debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --quit || true
+          cat > ~/.config/godot/editor_settings-4.tres << EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          cp ~/.config/godot/editor_settings-4.tres ~/.config/godot/editor_settings-4.7.tres
+
+      - name: Import project & validate scripts/scenes in Godot 4.7.2
+        run: |
+          ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import 2>&1 | tee godot_import.log
+          ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --quit 2>&1 | tee godot_boot.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed to load script" godot_import.log godot_boot.log; then
+            echo "Godot 4.7.2 reported script/parse errors!"
+            exit 1
+          fi
+
+      - name: Export Windows Desktop (.exe + .pck)
+        run: |
+          mkdir -p outputs/win64
+          ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --export-release "Windows Desktop" outputs/win64/BARRAS.exe 2>&1 | tee export_win64.log
+          ls -lh outputs/win64/
+          test -s outputs/win64/BARRAS.exe
+          test -s outputs/win64/BARRAS.pck
+
+      - name: Export Android Debug APK (.apk)
+        run: |
+          mkdir -p outputs/android
+          ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --export-debug "Android" outputs/android/BARRAS_debug.apk 2>&1 | tee export_android.log
+          ls -lh outputs/android/
+          test -s outputs/android/BARRAS_debug.apk
+
+      - name: Verify APK offline permissions (no INTERNET)
+        run: |
+          AAPT2=$(find "${ANDROID_HOME}/build-tools" -name aapt2 | head -n 1)
+          if [ -n "$AAPT2" ]; then
+            "$AAPT2" dump permissions outputs/android/BARRAS_debug.apk | tee apk_permissions.log
+            if grep -q "android.permission.INTERNET" apk_permissions.log; then
+              echo "ERROR: android.permission.INTERNET must not be present!"
+              exit 1
+            fi
+          fi
+
+      - name: Upload Windows (.exe) Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BARRAS-windows-x64
+          path: outputs/win64/
+
+      - name: Upload Android (.apk) Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BARRAS-android-debug-apk
+          path: outputs/android/BARRAS_debug.apk

@@ -4,11 +4,7 @@
 export_presets.cfg~
 
 # Local build outputs & temporary save backups
-outputs/*.exe
-outputs/*.pck
-outputs/*.apk
-outputs/*.aab
-outputs/*.idsig
+outputs/*
 *.tmp
 *.bak
 
