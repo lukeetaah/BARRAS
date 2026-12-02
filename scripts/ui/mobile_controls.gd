@@ -193,6 +193,7 @@ func _recompute_layout() -> void:
 	var col_2: float = right_edge - btn_w
 	var col_1: float = col_2 - btn_w - gap
 	var col_0: float = col_1 - btn_w - gap
+	var super_y: float = top_y - btn_h - gap
 
 	_button_defs = [
 		{"label": "PIÑA", "action": &"light_attack", "rect": Rect2(col_0, base_y, btn_w, btn_h)},
@@ -201,6 +202,7 @@ func _recompute_layout() -> void:
 		{"label": "CUBRIR", "action": &"block", "rect": Rect2(col_0, top_y, btn_w, btn_h)},
 		{"label": "CORRER", "action": &"sprint", "rect": Rect2(col_1, top_y, btn_w, btn_h)},
 		{"label": interact_prompt, "action": &"interact", "rect": Rect2(col_2, top_y, btn_w, btn_h)},
+		{"label": "AVALANCHA", "action": &"super_move", "rect": Rect2(col_2, super_y, btn_w, btn_h * 0.78)},
 	]
 
 func _safe_margins(view_size: Vector2) -> Dictionary:

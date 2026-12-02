@@ -40,3 +40,15 @@ Registro oficial de decisiones del Director Ejecutivo frente a hallazgos y objec
 ### ADR-008: Foco iterativo en `.exe` Windows antes de retomar `.apk` Android
 - **Contexto:** Tras probar el primer `.exe`, el usuario reportó sensación prototípica ("cutre"), personajes tipo cápsula ("minions"), movilidad rígida y ausencia de soporte funcional de mouse. Pidió priorizar primero la calidad real del `.exe` (estética porteña realista tipo GTA IV / The Warriors, identidad de hinchada, elecciones claras y soporte completo de mouse) antes de continuar iterando el `.apk`.
 - **Decisión:** Mantener intacta la capa compartida (`InputRouter`, `MobileControls`, `PerformanceProfile`) para no romper portabilidad Android, pero concentrar los builds automáticos de push en el `.exe` de Windows (dejando el export Android bajo disparo manual `workflow_dispatch`) hasta alcanzar una experiencia sólida en escritorio.
+
+### ADR-009: Iluminación Noir legible en SDR (`gl_compatibility`)
+- **Contexto:** La versión `v3` bajó `ambient_light_energy` a `0.24`, usó `TONE_MAPPER_ACES` y niebla `0.022`, aplastando los negros y oscureciendo en exceso la calle en monitores SDR.
+- **Decisión:** Cambiar a `TONE_MAPPER_FILMIC` (`exposure >= 1.28`), subir luz ambiental (`0.62`), sumar luz de relleno direccional sin sombras (`0.38`), reducir niebla (`0.008`), desactivar sombras direccionales en `BALANCED` (manteniendo sombras de contacto + reflectores de estadio siempre encendidos) y elevar el piso de albedo de asfalto/ladrillo por encima de `0.14`.
+
+### ADR-010: VFX en pool sin asignaciones y HUD arcade tipo Street Fighter
+- **Contexto:** Los golpes sin chispas, ondas ni medidores arcade restaban impacto y legibilidad.
+- **Decisión:** Preasignar pools fijos para chispas 3D (`CombatVfxPool`), proyectiles parabólicos deflectables (`ProjectilePool`) y estilos cacheados en `HudOverlay` (barras de Salud, Aguante, Mística, Combo y Boss) con `MOUSE_FILTER_IGNORE`.
+
+### ADR-011: Claridad diegética de combate y bloqueo modal estricto
+- **Contexto:** El auditor hostil detectó bug en rebind de teclas, fugas de `ESC` en diálogos/pantalla final, cámara del menú detrás de edificios y puntería por mouse secuestrando ataques WASD.
+- **Decisión:** Corregir orden de emisión/meta en rebind, bloquear `ESC` en modales finales, ubicar cámara del menú dentro de la calle iluminada, exigir movimiento reciente del mouse para apuntar con cursor y marcar golpes rompe-guardia con telegrafía emisiva diferenciada.

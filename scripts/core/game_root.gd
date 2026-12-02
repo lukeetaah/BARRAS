@@ -1,6 +1,6 @@
 extends Node3D
 
-## BARRAS GameRoot: orchestrates shared gameplay, AI Combat Director, Player Signature, City Memory, and persistence.
+## BARRAS GameRoot: Contra x SF combat feel, pooled VFX & projectiles, referential Argentine barra story, and 4 endings.
 
 const GAME_STATE_SCRIPT: Script = preload("res://scripts/core/game_state.gd")
 const INPUT_SCRIPT: Script = preload("res://scripts/core/input_router.gd")
@@ -8,6 +8,8 @@ const PROFILE_SCRIPT: Script = preload("res://scripts/core/performance_profile.g
 const SAVE_SCRIPT: Script = preload("res://scripts/core/save_system.gd")
 const CAMERA_SCRIPT: Script = preload("res://scripts/core/camera_rig.gd")
 const DIRECTOR_SCRIPT: Script = preload("res://scripts/core/combat_director.gd")
+const VFX_POOL_SCRIPT: Script = preload("res://scripts/core/combat_vfx_pool.gd")
+const PROJ_POOL_SCRIPT: Script = preload("res://scripts/core/projectile_pool.gd")
 const SIGNATURE_SCRIPT: Script = preload("res://scripts/core/player_signature.gd")
 const MEMORY_SCRIPT: Script = preload("res://scripts/core/city_memory.gd")
 const AUDIO_SCRIPT: Script = preload("res://scripts/audio/procedural_audio.gd")
@@ -22,6 +24,8 @@ var input_router: InputRouter
 var performance_profile: PerformanceProfile
 var camera_rig: CameraRig
 var combat_director: CombatDirector
+var vfx_pool: CombatVfxPool
+var projectile_pool: ProjectilePool
 var player_signature: PlayerSignature
 var city_memory: CityMemory
 var audio_fx: ProceduralAudio
@@ -41,10 +45,6 @@ var _elapsed_run_s: float = 0.0
 var _active_interrogation_enemy: EnemyController
 var _active_dialogue_kind: StringName = StringName()
 var _force_touch_ui: bool = false
-var _onboarding_step: int = 0
-var _onboarding_moved: bool = false
-var _onboarding_fought: bool = false
-var _chosen_approach: String = ""
 var _orbit_dragging: bool = false
 var _story_beat_flags: Dictionary = {}
 var _boss_enemy: EnemyController
@@ -62,7 +62,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var kev: InputEventKey = event as InputEventKey
 		if kev.pressed and not kev.echo and kev.physical_keycode == KEY_F9:
 			_on_touch_ui_toggled(not _force_touch_ui)
-		elif kev.pressed and not kev.echo and kev.physical_keycode == KEY_TAB and not _in_menu and not _paused:
+		elif kev.pressed and not kev.echo and kev.physical_keycode == KEY_TAB and not _in_menu and not _paused and not hud.is_modal_open():
 			_paused = true
 			input_router.gameplay_input_enabled = false
 			input_router.reset_all()
@@ -95,18 +95,20 @@ func _process(delta: float) -> void:
 		return
 	_elapsed_run_s += delta
 
+	projectile_pool.step_projectiles(delta, player, enemies)
+
 	player.in_shadow_alcove = world_builder.is_in_shadow_alcove(player.global_position, city_memory.breaker_cut)
-	var nearest: Dictionary = world_builder.get_nearest_interactable(player.global_position, 2.2)
-	var surrendered_enemy: EnemyController = _find_surrendered_enemy(2.1)
-	var stunned_enemy: EnemyController = _find_stunned_enemy(1.7)
+	var nearest: Dictionary = world_builder.get_nearest_interactable(player.global_position, 2.4)
+	var surrendered_enemy: EnemyController = _find_surrendered_enemy(2.2)
+	var stunned_enemy: EnemyController = _find_stunned_enemy(1.8)
 
 	var prompt_text: String = ""
 	var touch_label: String = "VER"
 	if surrendered_enemy != null:
-		prompt_text = "[%s] Apretar / interrogar al %s" % [input_router.get_binding_label(&"interact"), surrendered_enemy.display_name]
+		prompt_text = "[%s] Apretar / interrogar a %s" % [input_router.get_binding_label(&"interact"), surrendered_enemy.display_name]
 		touch_label = "APRETAR"
 	elif stunned_enemy != null:
-		prompt_text = "[%s] Proyectar rival contra pared" % input_router.get_binding_label(&"interact")
+		prompt_text = "[%s] Proyectar rival · [%s] Remate en el piso" % [input_router.get_binding_label(&"interact"), input_router.get_binding_label(&"heavy_attack")]
 		touch_label = "TIRAR"
 	elif not nearest.is_empty():
 		prompt_text = "[%s] %s" % [input_router.get_binding_label(&"interact"), String(nearest["label"])]
@@ -117,35 +119,36 @@ func _process(delta: float) -> void:
 
 	if _elapsed_run_s >= 0.4 and not bool(_story_beat_flags.get("intro_1", false)):
 		_story_beat_flags["intro_1"] = true
-		hud.show_subtitle("Rama", "Le dieron un fierrazo al Tío Sosa y vendieron el Trapo Mayor. ¡El Carnicero te echó la culpa a vos, Tano!", 5.2)
-	elif _elapsed_run_s >= 6.0 and not bool(_story_beat_flags.get("intro_2", false)):
+		hud.show_subtitle("Rama", "Dejaron tirado al Tío Sosa y Los Borrachos del Tablón cortaron el pasaje. ¡Recuperá el Trapo Mayor!", 4.8)
+	elif _elapsed_run_s >= 5.6 and not bool(_story_beat_flags.get("intro_2", false)):
 		_story_beat_flags["intro_2"] = true
-		hud.show_subtitle("Nico", "El bolso quedó en el pasaje. Bajamos la térmica para pasar en sombra o los partimos al medio.", 4.8)
+		hud.show_subtitle("Nico", "Bajamos la térmica azul para pasar en sombra o agarramos el fierro y los reventamos.", 4.6)
 	elif player.global_position.x >= 12.2 and not bool(_story_beat_flags.get("zone_b", false)):
 		_story_beat_flags["zone_b"] = true
-		hud.show_subtitle("El Carnicero Ríos", "¡Miren quién cayó solo! ¡Al traidor lo limpiamos abajo de las bengalas, pibes!", 5.0)
+		hud.show_round_banner("ROUND 2 // EL PATIO DE LAS BENGALAS", "LA GUARDIA DEL RELÁMPAGO vs. LA DOCE DEL DOCKE", 2.8)
+		hud.show_subtitle("El Carnicero Ríos", "¡La Doce del Docke ya cobró el pase y el club es mío! ¡Vení si te da el cuero, Tano!", 5.0)
 	_update_story_waypoint()
 
-	var zone_name: String = "PASAJE DEL ANDÉN — 00:15" if player.global_position.x < 12.0 else "PATIO EL RELÁMPAGO — 00:22"
-	var rep_guardia: int = int(city_memory.faction_reputation.get(&"la_guardia", 55))
-	var prof_summary: Dictionary = player_signature.get_profile_summary()
-	var obj_text: String = _current_objective_text()
-	var ctrl_line: String = "%s: mover · %s: piña · %s: pesado · %s: cubrir · %s: esquive · Rueda/MidClick: cámara · TAB: expediente" % [
-		"Joystick" if input_router.active_device == InputRouter.InputDevice.TOUCH else "WASD + Mouse",
+	var zone_name: String = "PASAJE DEL TABLÓN — 00:15" if player.global_position.x < 12.0 else "PATIO EL RELÁMPAGO — 00:22"
+	var ctrl_line: String = "%s: mover · %s: piña (L-L-H Launcher!) · %s: pesado · %s: parry · %s: esquive · %s: Avalancha · Rueda/Mid: cámara" % [
+		"Joystick" if input_router.active_device == InputRouter.InputDevice.TOUCH else "WASD",
 		input_router.get_binding_label(&"light_attack"),
 		input_router.get_binding_label(&"heavy_attack"),
 		input_router.get_binding_label(&"block"),
 		input_router.get_binding_label(&"dodge"),
+		input_router.get_binding_label(&"super_move"),
 	]
 	hud.update_hud(
-		"%s  |  GUARDIA DEL RELÁMPAGO (Respeto %d)" % [zone_name, rep_guardia],
+		zone_name,
 		player.health,
 		PlayerController.MAX_HEALTH,
 		player.stamina,
+		player.mistica,
+		player.improvised_label,
+		player.improvised_charges,
 		_alive_enemy_count(),
 		performance_profile.mode_label(),
-		String(prof_summary["label"]).split(" ")[0],
-		obj_text,
+		_current_objective_text(),
 		prompt_text,
 		ctrl_line
 	)
@@ -162,6 +165,12 @@ func _build_core_nodes() -> void:
 
 	combat_director = DIRECTOR_SCRIPT.new() as CombatDirector
 	add_child(combat_director)
+
+	vfx_pool = VFX_POOL_SCRIPT.new() as CombatVfxPool
+	add_child(vfx_pool)
+
+	projectile_pool = PROJ_POOL_SCRIPT.new() as ProjectilePool
+	add_child(projectile_pool)
 
 	player_signature = SIGNATURE_SCRIPT.new() as PlayerSignature
 	add_child(player_signature)
@@ -188,6 +197,12 @@ func _connect_signals() -> void:
 	mobile_controls.move_changed.connect(input_router.set_touch_move)
 	mobile_controls.action_pressed.connect(input_router.press_touch_action)
 	mobile_controls.action_released.connect(input_router.release_touch_action)
+
+	combat_director.combo_changed.connect(hud.update_combo)
+	combat_director.boss_health_changed.connect(hud.update_boss_bar)
+
+	projectile_pool.projectile_hit_player.connect(_on_projectile_hit_player)
+	projectile_pool.projectile_deflected_hit.connect(_on_projectile_deflected_hit)
 
 	hud.start_new_game_requested.connect(_start_new_run)
 	hud.continue_game_requested.connect(_continue_saved_run)
@@ -248,9 +263,6 @@ func _spawn_run(from_checkpoint: bool) -> void:
 
 	world_builder.reset_pickups()
 	world_builder.apply_city_memory(city_memory)
-	_onboarding_step = 3 if from_checkpoint else 0
-	_onboarding_moved = from_checkpoint
-	_onboarding_fought = from_checkpoint
 
 	player = PLAYER_SCRIPT.new() as PlayerController
 	player.name = "PlayerNico"
@@ -267,7 +279,8 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	player.throw_requested.connect(_on_player_throw_requested)
 	player.interact_requested.connect(_on_player_interact)
 	player.target_lock_requested.connect(_on_target_lock_requested)
-	player.parry_landed.connect(func() -> void: camera_rig.add_trauma(0.32))
+	player.parry_landed.connect(_on_player_parry_landed)
+	player.super_triggered.connect(_on_player_super_triggered)
 	player.player_defeated.connect(_on_player_defeated)
 	player.sfx_requested.connect(audio_fx.play_sfx)
 	player.signature_event.connect(player_signature.record_signal)
@@ -281,26 +294,33 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	add_child(ally)
 	ally.configure(player, combat_director)
 
-	_spawn_encounter_squad()
+	_spawn_encounter_squad(from_checkpoint and cp_zone == "patio_club")
 	_refresh_touch_visibility()
 	_story_beat_flags.clear()
 	input_router.gameplay_input_enabled = true
 	hud.show_gameplay_hud()
 	if from_checkpoint:
-		hud.show_subtitle("Rama", "Seguimos en la quema, Tano. No aflojes ahora.", 3.5)
+		_story_beat_flags["intro_1"] = true
+		_story_beat_flags["intro_2"] = true
+		hud.show_round_banner("CONTINUÁS LA NOCHE", "NO AFLOJES — LA TRIBUNA MIRA", 2.4)
+	else:
+		hud.show_round_banner("ROUND 1 // PASAJE DEL TABLÓN", "LA GUARDIA DEL RELÁMPAGO vs. LOS BORRACHOS DEL TABLÓN SUR", 3.0)
 
-func _spawn_encounter_squad() -> void:
-	# Zone A patrol: 1 lookout (Campana), 2 Punteros, 1 Choque; Zone B: guard + Boss El Carnicero Rios.
+func _spawn_encounter_squad(skip_zone_a: bool = false) -> void:
 	_boss_enemy = null
-	var defs: Array[Dictionary] = [
-		{"pos": Vector3(-1.2, 0.05, -0.8), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": true, "boss": false},
-		{"pos": Vector3(5.6, 0.05, -2.8), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": false, "boss": false},
-		{"pos": Vector3(7.4, 0.05, 2.8), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": false},
-		{"pos": Vector3(15.2, 0.05, -1.8), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": false, "boss": false},
-		{"pos": Vector3(22.2, 0.05, 0.3), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": true},
-	]
-	if city_memory.knockouts_count >= 2 and not city_memory.lookout_spared:
-		defs.append({"pos": Vector3(15.0, 0.05, 2.4), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": false})
+	var defs: Array[Dictionary] = []
+	if not skip_zone_a:
+		defs.append({"pos": Vector3(-1.2, 0.05, -0.8), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": true, "boss": false})
+		defs.append({"pos": Vector3(5.6, 0.05, -2.8), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": false, "boss": false})
+		defs.append({"pos": Vector3(8.5, 0.05, -3.5), "arch": int(EnemyController.Archetype.BOTELLERO), "lookout": false, "boss": false})
+		defs.append({"pos": Vector3(7.4, 0.05, 2.8), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": false})
+
+	if not city_memory.carnicero_defeated and not city_memory.carnicero_exposed:
+		defs.append({"pos": Vector3(15.2, 0.05, -1.8), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": false, "boss": false})
+		defs.append({"pos": Vector3(24.5, 0.05, 2.6), "arch": int(EnemyController.Archetype.BOTELLERO), "lookout": false, "boss": false})
+		defs.append({"pos": Vector3(22.2, 0.05, 0.3), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": true})
+		if city_memory.knockouts_count >= 2 and not city_memory.lookout_spared:
+			defs.append({"pos": Vector3(15.0, 0.05, 2.4), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": false})
 
 	for idx: int in range(defs.size()):
 		var d: Dictionary = defs[idx]
@@ -308,18 +328,34 @@ func _spawn_encounter_squad() -> void:
 		enemy.name = "BossCarnicero" if bool(d["boss"]) else ("Rival_%02d" % idx)
 		enemy.position = d["pos"] as Vector3
 		add_child(enemy)
-		var arch: EnemyController.Archetype = EnemyController.Archetype.CHOQUE if int(d["arch"]) == int(EnemyController.Archetype.CHOQUE) else EnemyController.Archetype.PUNTERO
+		var arch_int: int = int(d["arch"])
+		var arch: EnemyController.Archetype = EnemyController.Archetype.PUNTERO
+		if arch_int == int(EnemyController.Archetype.CHOQUE):
+			arch = EnemyController.Archetype.CHOQUE
+		elif arch_int == int(EnemyController.Archetype.BOTELLERO):
+			arch = EnemyController.Archetype.BOTELLERO
 		enemy.configure(player, combat_director, performance_profile, arch, bool(d["lookout"]), bool(d["boss"]))
 		if bool(d["boss"]):
 			_boss_enemy = enemy
 		enemy.defeated.connect(_on_enemy_defeated)
 		enemy.surrendered.connect(_on_enemy_surrendered)
 		enemy.environmental_impact.connect(_on_environmental_impact)
+		enemy.projectile_requested.connect(_on_enemy_projectile_requested)
+		enemy.health_updated.connect(_on_enemy_health_updated)
 		enemies.append(enemy)
 		combat_director.register_enemy(enemy)
 
 func _on_player_attack_hit_window(spec: GameState.AttackSpec, origin: Vector3, facing: Vector3, hit_targets: Array[int]) -> void:
 	var cos_limit: float = cos(deg_to_rad(spec.half_angle_deg))
+	if projectile_pool.try_deflect_in_cone(origin, facing, spec.reach, cos_limit, enemies):
+		player.notify_attack_connected()
+		player.add_mistica(12.0)
+		vfx_pool.spawn_hit_spark(origin + facing * 1.1, &"deflect")
+		vfx_pool.spawn_shockwave(origin + facing * 1.1, 1.8, true)
+		camera_rig.add_trauma(0.24)
+		audio_fx.play_sfx(&"parry")
+		hud.show_toast("¡DEVOLVISTE EL BOTELLAZO!", 1.5)
+
 	var hit_any: bool = false
 	for enemy: EnemyController in enemies.duplicate():
 		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
@@ -330,58 +366,98 @@ func _on_player_attack_hit_window(spec: GameState.AttackSpec, origin: Vector3, f
 		var offset: Vector3 = enemy.global_position - origin
 		offset.y = 0.0
 		var dist: float = offset.length()
-		if dist > spec.reach + 0.42:
+		if dist > spec.reach + 0.45:
 			continue
 		var dot_val: float = 1.0 if dist < 0.05 else facing.dot(offset / dist)
 		if dot_val >= cos_limit:
 			hit_targets.append(eid)
 			hit_any = true
 			var push_dir: Vector3 = facing if dist < 0.05 else (offset / dist)
-			enemy.take_damage(spec.damage, push_dir, spec.knockback, spec.breaks_guard, spec.causes_knockdown)
+			enemy.take_damage(spec.damage, push_dir, spec.knockback, spec.breaks_guard, spec.causes_knockdown, spec.launch_y)
 			enemy.apply_hit_stop(spec.hit_stop_s)
+			vfx_pool.spawn_hit_spark(enemy.global_position, spec.id)
+			combat_director.register_combo_hit(1)
+			player.add_mistica(14.0 if spec.breaks_guard else 8.0)
+
 	if hit_any:
+		player.notify_attack_connected()
 		player.apply_hit_stop(spec.hit_stop_s)
-		camera_rig.add_trauma(0.28 if spec.breaks_guard else 0.14)
+		camera_rig.add_trauma(0.38 if spec.breaks_guard else 0.18)
+		if spec.launch_y >= 6.0:
+			camera_rig.add_fov_kick(-3.2)
 		audio_fx.play_sfx(&"hit_heavy" if spec.breaks_guard else &"hit_light")
-		if not _onboarding_fought:
-			_onboarding_fought = true
 		if spec.id == &"improvised":
-			var broke: bool = player.consume_improvised_charge()
-			if broke:
-				hud.show_toast("Se partió el arma improvisada.", 2.0)
+			if player.consume_improvised_charge():
+				hud.show_toast("Se partió el arma improvisada.", 1.8)
+		elif spec.id == &"launcher":
+			hud.show_toast("¡GANCHO AL MENTÓN!", 1.4)
 		elif spec.id == &"counter":
 			hud.show_toast("¡CONTRA LIMPIA!", 1.4)
 		elif spec.id == &"ground_finisher":
-			hud.show_toast("¡REMATE EN EL PISO!", 1.5)
+			hud.show_toast("¡REMATE EN EL PISO!", 1.4)
+
+func _on_player_parry_landed() -> void:
+	camera_rig.add_trauma(0.40)
+	camera_rig.add_fov_kick(-2.5)
+	vfx_pool.spawn_hit_spark(player.global_position + player.get_facing_dir() * 0.7, &"parry")
+	vfx_pool.spawn_shockwave(player.global_position, 2.2, true)
+	hud.show_toast("¡PARRY PERFECTO! Golpeá ahora para CONTRA!", 1.8)
+
+func _on_player_super_triggered(origin: Vector3, radius: float) -> void:
+	vfx_pool.spawn_shockwave(origin, radius, false)
+	camera_rig.add_trauma(0.65)
+	camera_rig.add_fov_kick(-4.5)
+	hud.show_toast("¡¡AVALANCHA DE LA TRIBUNA!!", 2.2)
+
+func _on_enemy_projectile_requested(origin: Vector3, target_pos: Vector3, attacker: EnemyController, damage: int) -> void:
+	projectile_pool.spawn_arc(origin, target_pos, attacker, damage)
+	audio_fx.play_sfx(&"dodge")
+
+func _on_projectile_hit_player(damage: int, attacker: Node3D) -> void:
+	if player != null:
+		player.receive_enemy_attack(attacker, damage, 5.5, false)
+		vfx_pool.spawn_hit_spark(player.global_position, &"heavy")
+
+func _on_projectile_deflected_hit(enemy: Node3D, hit_pos: Vector3) -> void:
+	vfx_pool.spawn_hit_spark(hit_pos, &"deflect")
+	combat_director.register_combo_hit(2)
+	if player != null:
+		player.add_mistica(12.0)
+	camera_rig.add_trauma(0.32)
+	audio_fx.play_sfx(&"hit_heavy")
+
+func _on_enemy_health_updated(enemy: EnemyController, current: int, maximum: int) -> void:
+	if enemy == _boss_enemy:
+		combat_director.notify_boss_status(enemy.display_name, current, maximum, current > 0)
 
 func _on_player_throw_requested(origin: Vector3, facing: Vector3) -> void:
-	var stunned: EnemyController = _find_stunned_enemy(1.75)
+	var stunned: EnemyController = _find_stunned_enemy(1.85)
 	if stunned != null:
 		player.start_throw_anim()
-		stunned.launch_throw(facing, 10.5)
+		stunned.launch_throw(facing, 11.0)
 		audio_fx.play_sfx(&"hit_heavy")
 
 func _on_player_interact() -> void:
-	var surrendered_enemy: EnemyController = _find_surrendered_enemy(2.2)
+	var surrendered_enemy: EnemyController = _find_surrendered_enemy(2.3)
 	if surrendered_enemy != null:
 		_active_interrogation_enemy = surrendered_enemy
 		_open_dialogue(
 			&"lookout",
-			"CAREO CON EL CAMPANA",
-			"Campana (jadeando): 'Pará, Tano, no pegues más. A mí me dijeron que mire el portón mientras cambiaban el candado a las 23:20.'",
+			"CAREO CON EL CAMPANA DE LOS BORRACHOS",
+			"Flaco Chispita (de rodillas): '¡No pegues más, Tano! El Carnicero Ríos nos pagó diez lucas para trabar el portón y tirar el Trapo Mayor atrás del contenedor.'",
 			[
-				{"id": &"interrogate_spare", "label": "Soltarlo si larga el nombre del bufetero (Sigilo/Trato)"},
-				{"id": &"interrogate_force", "label": "Exigir la llave del portón y rematarlo (Presión)"},
+				{"id": &"interrogate_spare", "label": "Soltarlo si nos deja pasar limpio (Respeto de calle)"},
+				{"id": &"interrogate_force", "label": "Bajarlo de un golpe y quedarte con las llaves (Choque)"},
 			]
 		)
 		return
 
-	var stunned_enemy: EnemyController = _find_stunned_enemy(1.75)
+	var stunned_enemy: EnemyController = _find_stunned_enemy(1.8)
 	if stunned_enemy != null:
 		_on_player_throw_requested(player.global_position, player.get_facing_dir())
 		return
 
-	var nearest: Dictionary = world_builder.get_nearest_interactable(player.global_position, 2.3)
+	var nearest: Dictionary = world_builder.get_nearest_interactable(player.global_position, 2.4)
 	if nearest.is_empty():
 		return
 
@@ -394,20 +470,20 @@ func _on_player_interact() -> void:
 			player_signature.record_signal(&"awareness", 0.07)
 			player_signature.record_signal(&"evasion", 0.04)
 			audio_fx.play_sfx(&"clue")
-			hud.show_toast("Térmica cortada: el pasaje quedó en penumbra y el club pasó a luz roja.", 3.6)
+			hud.show_subtitle("Rama", "Bajaste la térmica del pasaje: ahora pasá en sombra por los nichos del paredón.", 4.2)
 			_save_checkpoint()
 		&"shutter":
 			city_memory.record_shutter_decoy()
-			combat_director.notify_noise(nearest["pos"] as Vector3, 12.5)
+			combat_director.notify_noise(nearest["pos"] as Vector3, 13.0)
 			player_signature.record_signal(&"awareness", 0.06)
 			audio_fx.play_sfx(&"alert")
-			hud.show_toast("Golpeaste la persiana: la patrulla mira hacia la esquina.", 3.2)
+			hud.show_toast("¡Golpeaste la persiana! Los Borrachos miran hacia el kiosco.", 3.0)
 		&"trapo_mayor":
 			city_memory.record_planilla_found()
 			world_builder.apply_city_memory(city_memory)
 			player_signature.record_signal(&"awareness", 0.08)
 			audio_fx.play_sfx(&"clue")
-			hud.show_subtitle("Nico", "¡Acá está el Trapo Mayor! Ahora a cruzar al patio por el postigo o volando el portón.", 4.6)
+			hud.show_subtitle("Nico", "¡Tenemos el Trapo Mayor! Ahora al patio por el postigo o volando el portón.", 4.4)
 			_save_checkpoint()
 		&"side_wicket":
 			if city_memory.breaker_cut or city_memory.has_planilla or city_memory.lookout_interrogated:
@@ -415,17 +491,17 @@ func _on_player_interact() -> void:
 				world_builder.open_side_wicket()
 				player_signature.record_signal(&"evasion", 0.07)
 				audio_fx.play_sfx(&"clue")
-				hud.show_subtitle("Rama", "Postigo abierto en silencio. Ahí adentro está el Carnicero con la tribuna.", 4.2)
+				hud.show_subtitle("Rama", "Postigo abierto sin bulla. Adentro está El Carnicero con La Doce del Docke.", 4.2)
 				_save_checkpoint()
 			else:
-				hud.show_toast("El postigo está trabado: bajá la térmica o recuperá el Trapo primero.", 3.0)
+				hud.show_toast("El postigo está trabado: bajá la térmica o agarrá el Trapo primero.", 3.0)
 		&"main_gate":
 			if city_memory.lookout_interrogated or _alive_zone_a_count() == 0 or city_memory.has_planilla:
 				city_memory.record_gate_forced()
 				world_builder.open_main_gate()
 				player_signature.record_signal(&"aggression", 0.05)
 				audio_fx.play_sfx(&"hit_heavy")
-				hud.show_subtitle("Nico", "¡Abran paso! Entramos al patio a cobrarle al Carnicero.", 3.8)
+				hud.show_subtitle("Nico", "¡Abran el portón que volvió La Guardia del Relámpago!", 3.8)
 				_save_checkpoint()
 			else:
 				hud.show_toast("Portón cerrado: tumbá a la patrulla o destrabá el postigo lateral.", 3.0)
@@ -433,48 +509,48 @@ func _on_player_interact() -> void:
 			world_builder.consume_pickup(&"pickup_fierro")
 			player.equip_improvised_weapon("Fierro", 3)
 			audio_fx.play_sfx(&"clue")
-			hud.show_toast("Agarraste un fierro de obra (3 golpes pesados de mayor alcance).", 3.0)
+			hud.show_toast("Agarraste el FIERRO DE OBRA (3 golpes pesados de gran alcance).", 2.6)
 		&"pickup_palo":
 			world_builder.consume_pickup(&"pickup_palo")
 			player.equip_improvised_weapon("Palo", 3)
 			audio_fx.play_sfx(&"clue")
-			hud.show_toast("Agarraste un palo del club (3 golpes pesados de mayor alcance).", 3.0)
+			hud.show_toast("Agarraste el PALO DEL CLUB (3 golpes pesados de gran alcance).", 2.6)
 		&"witness_cacho":
-			var cacho_intro: String = "Cacho 'Rengo' Benítez: '¡No me metas en quilombo, Tano! Vi que tiraron el bolso del Trapo detrás de las vías antes que el Carnicero cierre el portón.'"
+			var cacho_intro: String = "Cacho 'Rengo' Benítez: '¡Están calientes Los Borrachos del Tablón, Tano! Tiraron el bolso con el Trapo detrás del contenedor. Cortá la térmica azul si querés pasar sin quilombo.'"
 			if player_signature.get_dominant_axis() == &"evasion":
-				cacho_intro = "Cacho 'Rengo' Benítez (bajo): 'Te vi en la sombra, pibe. Cortá la térmica azul de la vereda y agarrás el Trapo sin despertar a los del Viaducto.'"
+				cacho_intro = "Cacho 'Rengo' Benítez (bajo): 'Andás en sigilo, pibe. Bajá la térmica azul de la vereda y entrás por el postigo derecho al patio.'"
 			_open_dialogue(
 				&"cacho",
 				"CACHO 'RENGO' BENÍTEZ — CUIDACOCHES",
 				cacho_intro,
 				[
-					{"id": &"cacho_calm", "label": "Tirarle respeto de esquina y pedirle la data de la térmica"},
-					{"id": &"cacho_press", "label": "Apretarlo contra el auto para que largue quién pagó el corte"},
+					{"id": &"cacho_calm", "label": "Tirarle respeto de esquina y seguir su dato"},
+					{"id": &"cacho_press", "label": "Apretarlo contra el auto para que cante quién pagó"},
 				]
 			)
 		&"witness_turco":
 			var turco_choices: Array[Dictionary] = [
-				{"id": &"turco_bluff", "label": "Escuchar cómo intenta tapar al Carnicero Ríos"},
+				{"id": &"turco_bluff", "label": "Mandarlo a volar y resolverlo a las piñas"},
 			]
 			if city_memory.has_mili_video:
-				turco_choices.insert(0, {"id": &"turco_expose", "label": "CLAVAR EL VIDEO DE MILI ANTE LA TRIBUNA (Final 'La Cama del Siglo')"})
+				turco_choices.insert(0, {"id": &"turco_expose", "label": "MOSTRAR EL VIDEO DE MILI ANTE LA TRIBUNA (Final 'La Cama del Siglo')"})
 			_open_dialogue(
 				&"turco",
 				"EL TURCO MAIDANA — FRENTE A LA TRIBUNA",
-				"Turco Maidana (nervioso): '¡El Carnicero dice que vos entregaste el Trapo Mayor, Tano! ¿Tenés pruebas de lo contrario o viniste a pudrirla?'",
+				"Turco Maidana: '¡El Carnicero dice que vos vendiste el Trapo a La Doce del Docke! ¿Tenés pruebas o puro chamuyo, Tano?'",
 				turco_choices
 			)
 		&"witness_mili":
-			var intro: String = "Mili Pereyra (detrás de la reja): '¡Nico! Grabé todo con el celular: el Carnicero Ríos le pasó el bolso a dos de la Usina para sacarte del medio.'"
+			var intro: String = "Mili Pereyra (boletería): '¡Nico! Grabé con el celu al Carnicero Ríos entregándole el Trapo a La Doce del Docke para sacarte del medio.'"
 			if city_memory.knockouts_count >= 2:
-				intro = "Mili Pereyra (asustada): 'Escuché los botellazos desde acá... si bajás un cambio te paso el video donde se ve al Carnicero entregando el Trapo.'"
+				intro = "Mili Pereyra (tensa): 'Escuché los botellazos desde acá... bajá un cambio y te paso el video donde se ve todo.'"
 			_open_dialogue(
 				&"mili",
 				"MILI PEREYRA — BOLETERÍA",
 				intro,
 				[
-					{"id": &"mili_calm", "label": "Pedirle el video con calma para quemar al Carnicero frente a la banda"},
-					{"id": &"mili_press", "label": "Apurarla mal ('¡Pasame el teléfono ya o rompo la reja!')"},
+					{"id": &"mili_calm", "label": "Pedirle el video con calma para quemar al Carnicero"},
+					{"id": &"mili_press", "label": "Apurarla mal ('¡Pasame el celu ya o rompo la reja!')"},
 				]
 			)
 		&"escape_exit":
@@ -490,22 +566,6 @@ func _open_dialogue(kind: StringName, title_text: String, body_text: String, cho
 func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 	get_tree().paused = false
 	input_router.gameplay_input_enabled = true
-	if _active_dialogue_kind == &"opening_choice":
-		if choice_id == &"approach_sigilo":
-			_chosen_approach = "sigilo"
-			player_signature.record_signal(&"evasion", 0.05)
-			hud.show_toast("Ruta elegida: SIGILO. Andá a la caja azul de térmicas en la vereda sur.", 4.0)
-		elif choice_id == &"approach_bardo":
-			_chosen_approach = "bardo"
-			player_signature.record_signal(&"aggression", 0.05)
-			hud.show_toast("Ruta elegida: CHOQUE. Levantá el fierro junto al paredón y rompeles el cerco.", 4.0)
-		else:
-			_chosen_approach = "labia"
-			player_signature.record_signal(&"awareness", 0.05)
-			hud.show_toast("Ruta elegida: LABIA. Hablá primero con Cacho ahí en la esquina norte.", 4.0)
-		_active_dialogue_kind = StringName()
-		hud.show_gameplay_hud()
-		return
 	if _active_dialogue_kind == &"lookout":
 		if choice_id == &"interrogate_spare":
 			city_memory.record_lookout_outcome(true, true)
@@ -515,13 +575,13 @@ func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 				_active_interrogation_enemy.dismiss_peacefully()
 				combat_director.unregister_enemy(_active_interrogation_enemy)
 				enemies.erase(_active_interrogation_enemy)
-			hud.show_toast("El campana soltó que el Turco Maidana destrabó la lateral y se esfumó.", 3.8)
+			hud.show_subtitle("Nico", "Tomatelas, pibe. Ya sabemos que fue el Carnicero.", 3.8)
 		else:
 			city_memory.record_lookout_outcome(true, false)
 			player_signature.record_signal(&"aggression", 0.08)
 			if _active_interrogation_enemy != null and is_instance_valid(_active_interrogation_enemy):
-				_active_interrogation_enemy.take_damage(99.0, player.get_facing_dir(), 4.0, true, true)
-			hud.show_toast("Tomaste el dato a la fuerza; la guardia del club cerró filas.", 3.6)
+				_active_interrogation_enemy.take_damage(99.0, player.get_facing_dir(), 4.0, true, true, 4.5)
+			hud.show_subtitle("Nico", "Que se entere toda La Doce que volvimos.", 3.6)
 		_active_interrogation_enemy = null
 		_save_checkpoint()
 	elif _active_dialogue_kind == &"cacho":
@@ -530,10 +590,10 @@ func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 		world_builder.set_interactable_enabled(&"witness_cacho", false)
 		if pressed:
 			player_signature.record_signal(&"aggression", 0.05)
-			hud.show_toast("Cacho: '¡Pará! Me tiraron unos pesos para no mirar la persiana del quiosco.'", 3.8)
+			hud.show_subtitle("Cacho", "¡Fue el Carnicero con los de La Doce del Docke! ¡No me pegues más!", 3.8)
 		else:
 			player_signature.record_signal(&"awareness", 0.06)
-			hud.show_toast("Cacho señaló la caja de térmicas y el muro oscuro del norte.", 3.6)
+			hud.show_subtitle("Cacho", "Cortá la térmica azul ahí enfrente y tenés el camino despejado.", 3.6)
 		_save_checkpoint()
 	elif _active_dialogue_kind == &"turco":
 		var exposed: bool = choice_id == &"turco_expose"
@@ -547,14 +607,15 @@ func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 				_boss_enemy.dismiss_peacefully()
 				combat_director.unregister_enemy(_boss_enemy)
 				enemies.erase(_boss_enemy)
-			hud.show_subtitle("Tribuna", "¡El Carnicero nos vendió! ¡Corranlo del club! — El patio es tuyo, Tano.", 4.6)
+				combat_director.notify_boss_status(_boss_enemy.display_name, 0, _boss_enemy.max_health, false)
+			hud.show_subtitle("Tribuna", "¡El Carnicero nos vendió a La Doce! ¡Corranlo del club!", 4.6)
 			_save_checkpoint()
 			_active_dialogue_kind = StringName()
 			_finish_vertical_slice(true)
 			return
 		else:
 			player_signature.record_signal(&"survival", 0.04)
-			hud.show_subtitle("Turco Maidana", "Sin video no te cree nadie, Nico. Arreglate con el Carnicero.", 3.8)
+			hud.show_subtitle("Turco", "Sin pruebas te come el Carnicero, Nico.", 3.6)
 		_save_checkpoint()
 	elif _active_dialogue_kind == &"mili":
 		var calmed: bool = choice_id == &"mili_calm"
@@ -562,10 +623,10 @@ func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 		world_builder.set_interactable_enabled(&"witness_mili", false)
 		if calmed:
 			player_signature.record_signal(&"leadership", 0.08)
-			hud.show_subtitle("Mili", "Ahí tenés el video en el celu, Tano. Mostráselo al Turco frente a todos o salí por el portón.", 4.4)
+			hud.show_subtitle("Mili", "Ahí tenés el video. Mostráselo al Turco frente a todos y lo quemamos al Carnicero.", 4.4)
 		else:
 			player_signature.record_signal(&"aggression", 0.06)
-			hud.show_subtitle("Mili", "¡Salí de acá, loco! No te doy nada.", 3.6)
+			hud.show_subtitle("Mili", "¡No te doy nada si me apretás así!", 3.4)
 		_save_checkpoint()
 	_active_dialogue_kind = StringName()
 	hud.show_gameplay_hud()
@@ -578,15 +639,17 @@ func _on_enemy_defeated(enemy: EnemyController, was_knockout: bool) -> void:
 		player_signature.record_signal(&"aggression", 0.04)
 	if enemy == _boss_enemy:
 		city_memory.record_carnicero_outcome(false)
-		hud.show_subtitle("Rama", "¡Cayó el Carnicero Ríos! Agarrá la salida del club o hablá con la tribuna.", 4.5)
+		combat_director.notify_boss_status(enemy.display_name, 0, enemy.max_health, false)
+		hud.show_round_banner("¡K.O. AL CARNICERO RÍOS!", "EL PATIO ES DE LA GUARDIA — SALÍ POR EL PORTÓN ROJO", 3.4)
 		_save_checkpoint()
 
 func _on_enemy_surrendered(_enemy: EnemyController) -> void:
 	audio_fx.play_sfx(&"clue")
-	hud.show_toast("El campana cedió: acercate y usá VER/APRETAR para interrogarlo.", 3.5)
+	hud.show_toast("¡El Campana se rindió! Acercate y tocá [E] para apretarlo.", 3.5)
 
-func _on_environmental_impact(_enemy: EnemyController, _world_pos: Vector3) -> void:
-	camera_rig.add_trauma(0.40)
+func _on_environmental_impact(_enemy: EnemyController, world_pos: Vector3) -> void:
+	vfx_pool.spawn_hit_spark(world_pos, &"heavy")
+	camera_rig.add_trauma(0.45)
 	audio_fx.play_sfx(&"hit_heavy")
 	player_signature.record_signal(&"awareness", 0.05)
 
@@ -602,24 +665,24 @@ func _finish_vertical_slice(escaped: bool) -> void:
 
 	var ending_id: String = "final_quemado"
 	var ending_title: String = "FINAL 4/4 — TRAIDOR QUEMADO"
-	var ending_desc: String = "Caíste o escapaste sin el Trapo ni pruebas. El Carnicero se quedó con La Guardia del Relámpago."
+	var ending_desc: String = "Caíste o escapaste sin el Trapo ni pruebas. El Carnicero le vendió la tribuna a La Doce del Docke."
 	if escaped:
 		if city_memory.carnicero_exposed:
 			ending_id = "final_cama"
 			ending_title = "FINAL 2/4 — LA CAMA DEL SIGLO"
-			ending_desc = "Clavaste el video de Mili frente a toda la tribuna. Su propia banda corrió al Carnicero Ríos y limpiaste tu nombre sin regalar sangre."
+			ending_desc = "Clavaste el video de Mili frente a toda la tribuna. La propia banda corrió al Carnicero Ríos y limpiaste tu nombre."
 		elif city_memory.has_planilla and city_memory.carnicero_defeated:
 			ending_id = "final_capo"
 			ending_title = "FINAL 1/4 — EL NUEVO CAPO DE LA TRIBUNA"
-			ending_desc = "Recuperaste el Trapo Mayor y tumbaste al Carnicero Ríos mano a mano bajo las bengalas. La tribuna canta tu nombre."
+			ending_desc = "Recuperaste el Trapo Mayor y tumbaste al Carnicero Ríos mano a mano bajo las bengalas. La Guardia del Relámpago canta tu nombre."
 		elif city_memory.has_planilla and city_memory.knockouts_count == 0:
 			ending_id = "final_fantasma"
-			ending_title = "FINAL 3/4 — FANTASMA DEL BAJO"
-			ending_desc = "Cortaste la luz, recuperaste el Trapo Mayor con cero bajas y desapareciste en la noche dejando que la interna reviente sola."
+			ending_title = "FINAL 3/4 — FANTASMA DEL TABLÓN"
+			ending_desc = "Cortaste la térmica, esquivaste a Los Borrachos con 0 KOs, recuperaste el Trapo Mayor y desapareciste en la noche."
 		elif city_memory.has_planilla:
 			ending_id = "final_capo"
 			ending_title = "FINAL 1/4 — EL NUEVO CAPO DE LA TRIBUNA"
-			ending_desc = "Volviste al club con el Trapo Mayor en mano tras romper el cerco del pasaje."
+			ending_desc = "Volviste al club con el Trapo Mayor tras abrirte paso contra Los Borrachos y La Doce."
 
 	var unlocked: Array = _save_data.get("unlocked_endings", []) as Array
 	if not unlocked.has(ending_id):
@@ -642,6 +705,8 @@ func _finish_vertical_slice(escaped: bool) -> void:
 
 func _on_global_action_pressed(action_name: StringName) -> void:
 	if action_name == &"pause" and not _in_menu:
+		if hud.is_modal_open():
+			return
 		if _paused:
 			_resume_game()
 		else:
@@ -665,7 +730,7 @@ func _on_target_lock_requested() -> void:
 	if player != null and combat_director != null:
 		var locked: Node3D = combat_director.toggle_or_cycle_lock(player.global_position)
 		if locked != null:
-			hud.show_toast("Objetivo fijado: %s" % locked.name, 1.5)
+			hud.show_toast("Objetivo fijado: %s" % locked.name, 1.4)
 
 func _on_manual_save() -> void:
 	var ok: bool = _save_checkpoint()
@@ -818,12 +883,12 @@ func _alive_zone_a_count() -> int:
 
 func _current_objective_text() -> String:
 	if not city_memory.has_planilla:
-		return "OBJETIVO: Recuperar el TRAPO MAYOR en el pasaje (bajá la térmica para sigilo o agarrá el fierro)."
+		return "OBJETIVO: Recuperá el TRAPO MAYOR en el pasaje (térmica azul = sigilo · fierro = bardo)."
 	if player != null and player.global_position.x < 12.0:
-		return "OBJETIVO: Cruzar al patio del club (postigo lateral o portón central)."
+		return "OBJETIVO: Cruzá al patio del club (postigo lateral o portón central)."
 	if not city_memory.carnicero_defeated and not city_memory.carnicero_exposed:
 		if not city_memory.has_mili_video:
-			return "CLÍMAX: Tumbá al CARNICERO RÍOS o pedile el VIDEO a Mili en la boletería para quemarlo."
+			return "CLÍMAX: Tumbá al CARNICERO RÍOS o pedile el VIDEO a Mili en la boletería."
 		return "CLÍMAX: Mostrale el VIDEO al Turco frente a la tribuna o reventá al Carnicero."
 	return "OBJETIVO: Salí por el portón rojo del club para cerrar tu noche."
 
@@ -844,12 +909,15 @@ func _update_story_waypoint() -> void:
 		world_builder.set_waypoint(Vector3(26.6, 0.0, 0.0), true)
 
 func _clear_actors() -> void:
+	if projectile_pool != null:
+		projectile_pool.clear_all()
 	if combat_director != null:
 		combat_director.clear_all()
 	for enemy: EnemyController in enemies:
 		if is_instance_valid(enemy):
 			enemy.queue_free()
 	enemies.clear()
+	_boss_enemy = null
 	if ally != null and is_instance_valid(ally):
 		ally.queue_free()
 		ally = null

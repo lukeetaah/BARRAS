@@ -1,7 +1,7 @@
 class_name HudOverlay
 extends CanvasLayer
 
-## Responsive UI for BARRAS: main menu, live HUD, pause, settings/rebind, dossier, witness choices, and safe-area margins.
+## Street Fighter x Warriors responsive HUD: cached bars, Combo/Boss/Round banners, live subtitles, fixed key rebind, and safe areas.
 
 signal start_new_game_requested()
 signal continue_game_requested()
@@ -21,12 +21,30 @@ signal rebind_key_requested(action_name: StringName)
 signal dialogue_choice_selected(choice_id: StringName)
 
 var _root_margin: MarginContainer
-var _hud_panel: PanelContainer
-var _hud_header: Label
-var _hud_stats: Label
-var _hud_objective: Label
-var _hud_prompt: Label
-var _hud_controls: Label
+var _hud_layer_root: Control
+var _player_card: PanelContainer
+var _player_title: Label
+var _hp_bar: ProgressBar
+var _stamina_bar: ProgressBar
+var _mistica_bar: ProgressBar
+var _mistica_label: Label
+var _weapon_badge: Label
+var _combo_label: Label
+var _objective_label: Label
+
+var _boss_card: PanelContainer
+var _boss_name_label: Label
+var _boss_bar: ProgressBar
+
+var _round_banner_panel: PanelContainer
+var _round_banner_title: Label
+var _round_banner_sub: Label
+var _round_banner_timer: float = 0.0
+
+var _prompt_pill: PanelContainer
+var _prompt_label: Label
+var _controls_chip: Label
+
 var _toast_label: Label
 var _toast_timer: float = 0.0
 var _subtitle_panel: PanelContainer
@@ -61,16 +79,22 @@ var _btn_rebind_heavy: Button
 var _btn_rebind_dodge: Button
 var _waiting_rebind: StringName = StringName()
 
-var _last_stats_sig: String = ""
 var _last_obj_text: String = ""
 var _last_prompt_text: String = ""
 var _last_controls_text: String = ""
 var _panel_style: StyleBoxFlat
+var _banner_style: StyleBoxFlat
+var _bar_bg_style: StyleBoxFlat
+var _hp_fill_style: StyleBoxFlat
+var _stam_fill_style: StyleBoxFlat
+var _mistica_fill_style: StyleBoxFlat
+var _mistica_full_style: StyleBoxFlat
+var _boss_fill_style: StyleBoxFlat
 
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_panel_style = _make_panel_style()
+	_build_cached_styles()
 	_build_layout()
 	_apply_safe_areas()
 
@@ -87,22 +111,34 @@ func _process(delta: float) -> void:
 		_subtitle_timer = maxf(0.0, _subtitle_timer - delta)
 		if _subtitle_timer <= 0.0 and _subtitle_panel != null:
 			_subtitle_panel.visible = false
+	if _round_banner_timer > 0.0:
+		_round_banner_timer = maxf(0.0, _round_banner_timer - delta)
+		if _round_banner_timer <= 0.0 and _round_banner_panel != null:
+			_round_banner_panel.visible = false
 
 func _input(event: InputEvent) -> void:
 	if _waiting_rebind != StringName() and event is InputEventKey:
 		var kev: InputEventKey = event as InputEventKey
-		if kev.pressed and not kev.echo and kev.physical_keycode != KEY_ESCAPE:
+		if kev.pressed and not kev.echo:
 			var action_to_bind: StringName = _waiting_rebind
 			_waiting_rebind = StringName()
+			if kev.physical_keycode == KEY_ESCAPE:
+				set_meta(&"last_rebind_key", KEY_NONE)
+			else:
+				set_meta(&"last_rebind_key", int(kev.physical_keycode))
 			rebind_key_requested.emit(action_to_bind)
-			set_meta(&"last_rebind_key", int(kev.physical_keycode))
 			get_viewport().set_input_as_handled()
+
+func is_modal_open() -> bool:
+	return _dialogue_panel.visible or _outcome_panel.visible or _dossier_panel.visible or _menu_panel.visible
 
 func show_main_menu(can_continue: bool, unlocked_count: int = 0) -> void:
 	_hide_all_modals()
-	_hud_panel.visible = false
+	_hud_layer_root.visible = false
 	if _subtitle_panel != null:
 		_subtitle_panel.visible = false
+	if _round_banner_panel != null:
+		_round_banner_panel.visible = false
 	_menu_panel.visible = true
 	_continue_btn.visible = can_continue
 	if _menu_endings_label != null:
@@ -110,7 +146,7 @@ func show_main_menu(can_continue: bool, unlocked_count: int = 0) -> void:
 
 func show_gameplay_hud() -> void:
 	_hide_all_modals()
-	_hud_panel.visible = true
+	_hud_layer_root.visible = true
 
 func show_pause_menu() -> void:
 	_hide_all_modals()
@@ -125,7 +161,7 @@ func show_dossier(signature: PlayerSignature, memory: CityMemory, factions: Dict
 	_hide_all_modals()
 	var summary: Dictionary = signature.get_profile_summary()
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("PERFIL DINÁMICO: %s (confianza %d%%)" % [String(summary["label"]), roundi(float(summary["confidence"]) * 100.0)])
+	lines.append("PERFIL DE BARRA: %s (confianza %d%%)" % [String(summary["label"]), roundi(float(summary["confidence"]) * 100.0)])
 	lines.append(String(summary["note"]))
 	lines.append("")
 	lines.append("EJES DE CONDUCTA:")
@@ -136,12 +172,12 @@ func show_dossier(signature: PlayerSignature, memory: CityMemory, factions: Dict
 	for rumor: String in memory.rumors:
 		lines.append("  - %s" % rumor)
 	lines.append("")
-	lines.append("FACCIONES ACTIVAS (35 pts base):")
+	lines.append("HINCHADAS EN CONFLICTO (35 pts base):")
 	for fid: StringName in [&"la_guardia", &"los_del_anden", &"los_de_la_usina"]:
 		var spec: GameState.FactionSpec = factions.get(fid, null) as GameState.FactionSpec
 		if spec != null:
 			var rep: int = int(memory.faction_reputation.get(fid, 50))
-			lines.append("  • %s — Trato: %d/100" % [spec.display_name, rep])
+			lines.append("  • %s — Respeto: %d/100" % [spec.display_name, rep])
 	_dossier_body.text = "\n".join(lines)
 	_dossier_panel.visible = true
 
@@ -154,7 +190,7 @@ func show_dialogue(title_text: String, body_text: String, choices: Array[Diction
 	for choice: Dictionary in choices:
 		var btn: Button = Button.new()
 		btn.text = String(choice["label"])
-		btn.custom_minimum_size = Vector2(360.0, 44.0)
+		btn.custom_minimum_size = Vector2(420.0, 46.0)
 		var cid: StringName = choice["id"] as StringName
 		btn.pressed.connect(func() -> void:
 			_dialogue_panel.visible = false
@@ -168,7 +204,7 @@ func show_outcome(title_text: String, details: String) -> void:
 	_outcome_body.text = "%s\n\n%s" % [title_text, details]
 	_outcome_panel.visible = true
 
-func show_toast(msg: String, duration_s: float = 3.2) -> void:
+func show_toast(msg: String, duration_s: float = 2.6) -> void:
 	if _toast_label == null:
 		return
 	_toast_label.text = msg
@@ -182,33 +218,79 @@ func show_subtitle(speaker: String, line_text: String, duration_s: float = 4.6) 
 	_subtitle_panel.visible = true
 	_subtitle_timer = duration_s
 
+func show_round_banner(title_text: String, sub_text: String, duration_s: float = 2.8) -> void:
+	if _round_banner_panel == null:
+		return
+	_round_banner_title.text = title_text
+	_round_banner_sub.text = sub_text
+	_round_banner_panel.visible = true
+	_round_banner_timer = duration_s
+
+func update_combo(count: int, rank_label: String, _timer_ratio: float) -> void:
+	if _combo_label == null:
+		return
+	if count >= 2:
+		_combo_label.visible = true
+		_combo_label.text = "%d HITS!  [%s]" % [count, rank_label]
+	else:
+		_combo_label.visible = false
+
+func update_boss_bar(boss_name: String, current: int, maximum: int, active: bool) -> void:
+	if _boss_card == null:
+		return
+	_boss_card.visible = active and current > 0
+	if _boss_card.visible:
+		_boss_name_label.text = "%s   %d/%d" % [boss_name.to_upper(), current, maximum]
+		_boss_bar.max_value = float(maxi(1, maximum))
+		_boss_bar.value = float(current)
+
 func update_hud(
 	zone_title: String,
 	hp: int,
 	max_hp: int,
 	stamina: float,
+	mistica: float,
+	weapon_label: String,
+	weapon_charges: int,
 	enemies_alive: int,
 	perf_label: String,
-	profile_label: String,
 	objective_text: String,
 	prompt_text: String,
 	controls_line: String
 ) -> void:
-	var stats_sig: String = "%s|%d|%d|%d|%d|%s|%s" % [zone_title, hp, max_hp, roundi(stamina), enemies_alive, perf_label, profile_label]
-	if stats_sig != _last_stats_sig:
-		_last_stats_sig = stats_sig
-		_hud_header.text = "BARRAS // %s" % zone_title
-		_hud_stats.text = "SALUD %03d/%03d   AGUANTE %03d   RIVALES %02d   PERFIL %s   [%s]" % [hp, max_hp, roundi(stamina), enemies_alive, perf_label, profile_label]
+	_player_title.text = "NICO 'EL TANO'  //  %s  (Rivales: %d · %s)" % [zone_title, enemies_alive, perf_label]
+	_hp_bar.max_value = float(maxi(1, max_hp))
+	_hp_bar.value = float(hp)
+	_stamina_bar.value = stamina
+	_mistica_bar.value = mistica
+
+	if mistica >= 100.0:
+		_mistica_bar.add_theme_stylebox_override("fill", _mistica_full_style)
+		_mistica_label.text = "MÍSTICA 100% — ¡PRESIONÁ [R] PARA AVALANCHA!"
+		_mistica_label.add_theme_color_override("font_color", Color("#54e8ff"))
+	else:
+		_mistica_bar.add_theme_stylebox_override("fill", _mistica_fill_style)
+		_mistica_label.text = "MÍSTICA %d%%" % roundi(mistica)
+		_mistica_label.add_theme_color_override("font_color", Color("#f59e0b"))
+
+	if weapon_charges > 0:
+		_weapon_badge.visible = true
+		_weapon_badge.text = "ARMA: %s (x%d)" % [weapon_label.to_upper(), weapon_charges]
+	else:
+		_weapon_badge.visible = false
+
 	if objective_text != _last_obj_text:
 		_last_obj_text = objective_text
-		_hud_objective.text = objective_text
+		_objective_label.text = objective_text
+
 	if prompt_text != _last_prompt_text:
 		_last_prompt_text = prompt_text
-		_hud_prompt.text = prompt_text
-		_hud_prompt.visible = not prompt_text.is_empty()
+		_prompt_label.text = prompt_text
+		_prompt_pill.visible = not prompt_text.is_empty()
+
 	if controls_line != _last_controls_text:
 		_last_controls_text = controls_line
-		_hud_controls.text = controls_line
+		_controls_chip.text = controls_line
 
 func refresh_settings_labels(
 	perf_label: String,
@@ -248,18 +330,18 @@ func _apply_safe_areas() -> void:
 	var win_size: Vector2i = DisplayServer.window_get_size()
 	var safe: Rect2i = DisplayServer.get_display_safe_area()
 	if win_size.x <= 0 or win_size.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0:
-		_root_margin.add_theme_constant_override("margin_left", 20)
-		_root_margin.add_theme_constant_override("margin_top", 16)
-		_root_margin.add_theme_constant_override("margin_right", 20)
-		_root_margin.add_theme_constant_override("margin_bottom", 16)
+		_root_margin.add_theme_constant_override("margin_left", 18)
+		_root_margin.add_theme_constant_override("margin_top", 14)
+		_root_margin.add_theme_constant_override("margin_right", 18)
+		_root_margin.add_theme_constant_override("margin_bottom", 14)
 		return
 	var vp_size: Vector2 = get_viewport().get_visible_rect().size
 	var sx: float = vp_size.x / float(win_size.x)
 	var sy: float = vp_size.y / float(win_size.y)
-	_root_margin.add_theme_constant_override("margin_left", maxi(20, roundi(float(safe.position.x) * sx)))
-	_root_margin.add_theme_constant_override("margin_top", maxi(16, roundi(float(safe.position.y) * sy)))
-	_root_margin.add_theme_constant_override("margin_right", maxi(20, roundi(float(win_size.x - safe.end.x) * sx)))
-	_root_margin.add_theme_constant_override("margin_bottom", maxi(16, roundi(float(win_size.y - safe.end.y) * sy)))
+	_root_margin.add_theme_constant_override("margin_left", maxi(18, roundi(float(safe.position.x) * sx)))
+	_root_margin.add_theme_constant_override("margin_top", maxi(14, roundi(float(safe.position.y) * sy)))
+	_root_margin.add_theme_constant_override("margin_right", maxi(18, roundi(float(win_size.x - safe.end.x) * sx)))
+	_root_margin.add_theme_constant_override("margin_bottom", maxi(14, roundi(float(win_size.y - safe.end.y) * sy)))
 
 func _build_layout() -> void:
 	_root_margin = MarginContainer.new()
@@ -272,40 +354,108 @@ func _build_layout() -> void:
 	overlay_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root_margin.add_child(overlay_root)
 
-	# Top-left HUD bar.
-	_hud_panel = PanelContainer.new()
-	_hud_panel.add_theme_stylebox_override("panel", _panel_style)
-	_hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay_root.add_child(_hud_panel)
+	_hud_layer_root = Control.new()
+	_hud_layer_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hud_layer_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay_root.add_child(_hud_layer_root)
 
-	var hud_box: VBoxContainer = VBoxContainer.new()
-	hud_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_panel.add_child(hud_box)
+	# Top-Left Street Fighter Player Card
+	_player_card = PanelContainer.new()
+	_player_card.add_theme_stylebox_override("panel", _panel_style)
+	_player_card.custom_minimum_size = Vector2(360.0, 0.0)
+	_player_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_layer_root.add_child(_player_card)
 
-	_hud_header = _make_label(17, Color("#f2e8d5"))
-	_hud_stats = _make_label(15, Color("#d8a34b"))
-	_hud_objective = _make_label(14, Color("#9db6ac"))
-	_hud_prompt = _make_label(14, Color("#f4d06f"))
-	_hud_controls = _make_label(12, Color("#b8c2c7"))
-	hud_box.add_child(_hud_header)
-	hud_box.add_child(_hud_stats)
-	hud_box.add_child(_hud_objective)
-	hud_box.add_child(_hud_prompt)
-	hud_box.add_child(_hud_controls)
+	var pbox: VBoxContainer = VBoxContainer.new()
+	pbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_player_card.add_child(pbox)
 
-	_toast_label = _make_label(16, Color("#f2e8d5"))
+	_player_title = _make_label(14, Color("#f2e8d5"))
+	_hp_bar = _make_bar(14.0, _hp_fill_style, 100.0)
+	_stamina_bar = _make_bar(8.0, _stam_fill_style, 100.0)
+	_mistica_bar = _make_bar(9.0, _mistica_fill_style, 100.0)
+	_mistica_label = _make_label(12, Color("#f59e0b"))
+	_weapon_badge = _make_label(13, Color("#ffd15c"))
+	_weapon_badge.visible = false
+	_combo_label = _make_label(20, Color("#ffbe3d"))
+	_combo_label.visible = false
+	_objective_label = _make_label(13, Color("#b5e3c6"))
+	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	for w: Control in [_player_title, _hp_bar, _stamina_bar, _mistica_bar, _mistica_label, _weapon_badge, _combo_label, _objective_label]:
+		pbox.add_child(w)
+
+	# Top-Right Boss Card
+	_boss_card = PanelContainer.new()
+	_boss_card.add_theme_stylebox_override("panel", _panel_style)
+	_boss_card.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_boss_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_boss_card.custom_minimum_size = Vector2(320.0, 0.0)
+	_boss_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_card.visible = false
+	_hud_layer_root.add_child(_boss_card)
+
+	var bbox: VBoxContainer = VBoxContainer.new()
+	bbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_card.add_child(bbox)
+	_boss_name_label = _make_label(15, Color("#ff6b5e"))
+	_boss_bar = _make_bar(15.0, _boss_fill_style, 110.0)
+	bbox.add_child(_boss_name_label)
+	bbox.add_child(_boss_bar)
+
+	# Top-Center Animated Round / VS Banner
+	_round_banner_panel = PanelContainer.new()
+	_round_banner_panel.add_theme_stylebox_override("panel", _banner_style)
+	_round_banner_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_round_banner_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_round_banner_panel.position.y = 140.0
+	_round_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_round_banner_panel.visible = false
+	_hud_layer_root.add_child(_round_banner_panel)
+	var rbox: VBoxContainer = VBoxContainer.new()
+	rbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_round_banner_panel.add_child(rbox)
+	_round_banner_title = _make_label(22, Color("#ffd15c"))
+	_round_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_round_banner_sub = _make_label(14, Color("#f2e8d5"))
+	_round_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rbox.add_child(_round_banner_title)
+	rbox.add_child(_round_banner_sub)
+
+	# Bottom-Center Prompt Pill + Controls Strip
+	_prompt_pill = PanelContainer.new()
+	_prompt_pill.add_theme_stylebox_override("panel", _banner_style)
+	_prompt_pill.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_prompt_pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_prompt_pill.offset_top = -132.0
+	_prompt_pill.offset_bottom = -96.0
+	_prompt_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_prompt_pill.visible = false
+	_hud_layer_root.add_child(_prompt_pill)
+	_prompt_label = _make_label(15, Color("#ffd15c"))
+	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt_pill.add_child(_prompt_label)
+
+	_controls_chip = _make_label(12, Color("#cbd5db"))
+	_controls_chip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_controls_chip.offset_top = -22.0
+	_controls_chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hud_layer_root.add_child(_controls_chip)
+
+	_toast_label = _make_label(16, Color("#ffd15c"))
 	_toast_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_toast_label.position.y = 148.0
+	_toast_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast_label.position.y = 86.0
 	_toast_label.visible = false
 	overlay_root.add_child(_toast_label)
 
 	_subtitle_panel = PanelContainer.new()
 	_subtitle_panel.add_theme_stylebox_override("panel", _panel_style)
 	_subtitle_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_subtitle_panel.offset_left = 120.0
-	_subtitle_panel.offset_right = -120.0
-	_subtitle_panel.offset_top = -84.0
-	_subtitle_panel.offset_bottom = -20.0
+	_subtitle_panel.offset_left = 100.0
+	_subtitle_panel.offset_right = -100.0
+	_subtitle_panel.offset_top = -86.0
+	_subtitle_panel.offset_bottom = -28.0
 	_subtitle_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_subtitle_panel.visible = false
 	overlay_root.add_child(_subtitle_panel)
@@ -327,18 +477,21 @@ func _build_layout() -> void:
 	_build_outcome_panel(_modal_center)
 
 func _build_main_menu(parent: Control) -> void:
-	_menu_panel = _make_centered_panel(parent, 440.0)
+	_menu_panel = _make_centered_panel(parent, 470.0)
 	var vb: VBoxContainer = VBoxContainer.new()
 	_menu_panel.add_child(vb)
-	var title: Label = _make_label(30, Color("#d8a34b"))
+	var title: Label = _make_label(32, Color("#ffd15c"))
 	title.text = "BARRAS"
 	var sub: Label = _make_label(15, Color("#f2e8d5"))
-	sub.text = "La Noche del Trapo Robado — 00:15 hs"
+	sub.text = "La Noche del Clásico — Warriors de Buenos Aires"
 	_menu_endings_label = _make_label(13, Color("#9db6ac"))
 	_menu_endings_label.text = "Finales desbloqueados: 0 / 4"
+	var quick_hint: Label = _make_label(12, Color("#cbd5db"))
+	quick_hint.text = "WASD Mover · Click Izq Piña · Click Der Pesado/Launcher · F Parry · Espacio Esquive · R Avalancha"
 	vb.add_child(title)
 	vb.add_child(sub)
 	vb.add_child(_menu_endings_label)
+	vb.add_child(quick_hint)
 
 	_continue_btn = _make_button("Continuar último checkpoint", func() -> void: continue_game_requested.emit())
 	vb.add_child(_continue_btn)
@@ -352,12 +505,12 @@ func _build_pause_menu(parent: Control) -> void:
 	var vb: VBoxContainer = VBoxContainer.new()
 	_pause_panel.add_child(vb)
 	var title: Label = _make_label(22, Color("#f2e8d5"))
-	title.text = "PAUSA // PASAJE DEL ANDÉN"
+	title.text = "PAUSA // LA GUARDIA DEL RELÁMPAGO"
 	vb.add_child(title)
 	vb.add_child(_make_button("Reanudar", func() -> void: resume_requested.emit()))
 	vb.add_child(_make_button("Guardar checkpoint local", func() -> void: save_checkpoint_requested.emit()))
 	vb.add_child(_make_button("Ajustes gráficos y táctiles", func() -> void: show_settings_panel(false)))
-	vb.add_child(_make_button("Reiniciar encuentro", func() -> void: restart_requested.emit()))
+	vb.add_child(_make_button("Reiniciar noche", func() -> void: restart_requested.emit()))
 	vb.add_child(_make_button("Volver al menú principal", func() -> void: quit_to_menu_requested.emit()))
 
 func _build_settings_panel(parent: Control) -> void:
@@ -429,10 +582,10 @@ func _build_dossier_panel(parent: Control) -> void:
 	vb.add_child(_make_button("Volver", func() -> void: resume_requested.emit()))
 
 func _build_dialogue_panel(parent: Control) -> void:
-	_dialogue_panel = _make_centered_panel(parent, 520.0)
+	_dialogue_panel = _make_centered_panel(parent, 540.0)
 	var vb: VBoxContainer = VBoxContainer.new()
 	_dialogue_panel.add_child(vb)
-	_dialogue_title = _make_label(19, Color("#d8a34b"))
+	_dialogue_title = _make_label(19, Color("#ffd15c"))
 	_dialogue_text = _make_label(15, Color("#f2e8d5"))
 	_dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_dialogue_choices_box = VBoxContainer.new()
@@ -441,18 +594,18 @@ func _build_dialogue_panel(parent: Control) -> void:
 	vb.add_child(_dialogue_choices_box)
 
 func _build_outcome_panel(parent: Control) -> void:
-	_outcome_panel = _make_centered_panel(parent, 520.0)
+	_outcome_panel = _make_centered_panel(parent, 540.0)
 	var vb: VBoxContainer = VBoxContainer.new()
 	_outcome_panel.add_child(vb)
 	_outcome_body = _make_label(16, Color("#f2e8d5"))
 	_outcome_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(_outcome_body)
-	vb.add_child(_make_button("Jugar de nuevo", func() -> void: restart_requested.emit()))
+	vb.add_child(_make_button("Jugar otro camino", func() -> void: restart_requested.emit()))
 	vb.add_child(_make_button("Menú principal", func() -> void: quit_to_menu_requested.emit()))
 
 func _arm_rebind(action_name: StringName, btn: Button) -> void:
 	_waiting_rebind = action_name
-	btn.text = "Presioná una tecla..."
+	btn.text = "Presioná una tecla (ESC cancela)..."
 
 func _make_centered_panel(parent: Control, min_w: float) -> PanelContainer:
 	var panel: PanelContainer = PanelContainer.new()
@@ -477,11 +630,45 @@ func _make_label(font_size: int, color: Color) -> Label:
 	lbl.add_theme_color_override("font_color", color)
 	return lbl
 
-func _make_panel_style() -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = Color(0.04, 0.06, 0.08, 0.88)
-	box.border_color = Color("#d8a34b")
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(10)
-	box.set_content_margin_all(14)
-	return box
+func _make_bar(height_px: float, fill_style: StyleBoxFlat, max_v: float) -> ProgressBar:
+	var bar: ProgressBar = ProgressBar.new()
+	bar.show_percentage = false
+	bar.min_value = 0.0
+	bar.max_value = max_v
+	bar.value = max_v
+	bar.custom_minimum_size = Vector2(0.0, height_px)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("background", _bar_bg_style)
+	bar.add_theme_stylebox_override("fill", fill_style)
+	return bar
+
+func _build_cached_styles() -> void:
+	_panel_style = StyleBoxFlat.new()
+	_panel_style.bg_color = Color(0.05, 0.08, 0.11, 0.88)
+	_panel_style.border_color = Color("#f59e0b")
+	_panel_style.set_border_width_all(1)
+	_panel_style.set_corner_radius_all(8)
+	_panel_style.set_content_margin_all(12)
+
+	_banner_style = StyleBoxFlat.new()
+	_banner_style.bg_color = Color(0.07, 0.05, 0.06, 0.92)
+	_banner_style.border_color = Color("#dc2626")
+	_banner_style.set_border_width_all(2)
+	_banner_style.set_corner_radius_all(8)
+	_banner_style.set_content_margin_all(10)
+
+	_bar_bg_style = StyleBoxFlat.new()
+	_bar_bg_style.bg_color = Color(0.10, 0.12, 0.15, 0.95)
+	_bar_bg_style.set_corner_radius_all(3)
+
+	_hp_fill_style = _make_bar_fill(Color("#22c55e"))
+	_stam_fill_style = _make_bar_fill(Color("#14b8a6"))
+	_mistica_fill_style = _make_bar_fill(Color("#f59e0b"))
+	_mistica_full_style = _make_bar_fill(Color("#54e8ff"))
+	_boss_fill_style = _make_bar_fill(Color("#ef4444"))
+
+func _make_bar_fill(col: Color) -> StyleBoxFlat:
+	var s: StyleBoxFlat = StyleBoxFlat.new()
+	s.bg_color = col
+	s.set_corner_radius_all(3)
+	return s

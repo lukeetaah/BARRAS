@@ -1,15 +1,53 @@
 class_name CombatDirector
 extends Node
 
-## Coordinates enemy attack tokens, ring slots, noise alerts, and soft mobile/gamepad target assist.
+## Coordinates attack tokens, ring slots, noise alerts, Street Fighter combo meter, boss HP signal, and soft target assist.
 
 const MAX_ATTACK_TOKENS: int = 2
+const COMBO_TIMEOUT_S: float = 2.8
+
+signal combo_changed(count: int, rank_label: String, timer_ratio: float)
+signal boss_health_changed(boss_name: String, current: int, maximum: int, active: bool)
 
 var player: Node3D
 var enemies: Array[Node3D] = []
 var active_token_holders: Array[int] = []
 var locked_target_id: int = -1
 var target_assist_enabled: bool = true
+var combo_count: int = 0
+var _combo_timer: float = 0.0
+
+func _process(delta: float) -> void:
+	if combo_count > 0:
+		_combo_timer -= delta
+		if _combo_timer <= 0.0:
+			reset_combo()
+		else:
+			combo_changed.emit(combo_count, _combo_rank(combo_count), _combo_timer / COMBO_TIMEOUT_S)
+
+func register_combo_hit(hits: int = 1) -> void:
+	combo_count += hits
+	_combo_timer = COMBO_TIMEOUT_S
+	combo_changed.emit(combo_count, _combo_rank(combo_count), 1.0)
+
+func reset_combo() -> void:
+	if combo_count == 0:
+		return
+	combo_count = 0
+	_combo_timer = 0.0
+	combo_changed.emit(0, "", 0.0)
+
+func _combo_rank(n: int) -> String:
+	if n >= 12:
+		return "MÍSTICA PURA"
+	if n >= 7:
+		return "AL ROJO"
+	if n >= 3:
+		return "PICANTE"
+	return "CALENTANDO"
+
+func notify_boss_status(boss_name: String, current: int, maximum: int, active: bool) -> void:
+	boss_health_changed.emit(boss_name, current, maximum, active)
 
 func register_player(p_player: Node3D) -> void:
 	player = p_player
@@ -31,6 +69,8 @@ func clear_all() -> void:
 	enemies.clear()
 	active_token_holders.clear()
 	locked_target_id = -1
+	reset_combo()
+	boss_health_changed.emit("", 0, 1, false)
 
 func request_attack_token(enemy: Node3D) -> bool:
 	if enemy == null:

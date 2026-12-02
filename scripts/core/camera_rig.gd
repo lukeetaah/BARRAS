@@ -1,10 +1,12 @@
 class_name CameraRig
 extends Node3D
 
-## Gritty GTA-inspired oblique 3/4 Camera3D with zoom, middle-drag yaw orbit, ground cursor raycast, and front-wall occlusion fade.
+## Punchy oblique 3/4 Camera3D with in-street menu framing, AABB-aware occlusion fading, FOV kicks, and zoom/orbit.
 
-@export var base_offset: Vector3 = Vector3(0.0, 7.6, 8.6)
+@export var base_offset: Vector3 = Vector3(0.0, 6.8, 7.8)
 @export var look_offset: Vector3 = Vector3(0.0, 1.05, 0.0)
+
+const BASE_FOV: float = 48.0
 
 var camera: Camera3D
 var follow_target: Node3D
@@ -12,6 +14,7 @@ var zoom_factor: float = 1.0
 var yaw_deg: float = 0.0
 var _sprint_zoom: float = 0.0
 var _shake_trauma: float = 0.0
+var _fov_kick: float = 0.0
 var _occluders: Array[Dictionary] = []
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _menu_overview_active: bool = false
@@ -21,7 +24,7 @@ func _ready() -> void:
 	_rng.randomize()
 	camera = Camera3D.new()
 	camera.name = "ObliqueCamera"
-	camera.fov = 46.0
+	camera.fov = BASE_FOV
 	camera.near = 0.2
 	camera.far = 95.0
 	camera.current = true
@@ -38,11 +41,12 @@ func set_menu_overview() -> void:
 	follow_target = null
 	_menu_overview_active = true
 	if camera != null:
-		camera.global_position = Vector3(-5.0, 7.2, 9.8)
-		camera.look_at(Vector3(1.5, 1.0, -1.2), Vector3.UP)
+		# Positioned INSIDE the lit street looking down the cobblestone alley (never behind buildings)
+		camera.global_position = Vector3(-4.2, 4.4, 3.6)
+		camera.look_at(Vector3(3.5, 1.3, -1.8), Vector3.UP)
 
 func set_zoom(factor: float) -> void:
-	zoom_factor = clampf(factor, 0.76, 1.38)
+	zoom_factor = clampf(factor, 0.78, 1.36)
 
 func adjust_zoom(delta_zoom: float) -> void:
 	set_zoom(zoom_factor + delta_zoom)
@@ -55,6 +59,9 @@ func set_sprint_pullback(is_sprinting: bool) -> void:
 
 func add_trauma(amount: float) -> void:
 	_shake_trauma = clampf(_shake_trauma + amount, 0.0, 1.0)
+
+func add_fov_kick(degrees: float) -> void:
+	_fov_kick = clampf(_fov_kick + degrees, -6.0, 6.0)
 
 func get_move_basis_vectors() -> Array[Vector3]:
 	var yaw_rad: float = deg_to_rad(yaw_deg)
@@ -91,27 +98,31 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 	if _menu_overview_active or follow_target == null:
-		_menu_drift_t += delta * 0.20
-		var menu_pos: Vector3 = Vector3(-4.5 + sin(_menu_drift_t) * 2.8, 6.8, 9.6)
-		camera.global_position = camera.global_position.lerp(menu_pos, 1.0 - exp(-delta * 2.2))
-		camera.look_at(Vector3(1.5, 1.1, -1.0), Vector3.UP)
+		_menu_drift_t += delta * 0.22
+		var menu_pos: Vector3 = Vector3(-4.0 + sin(_menu_drift_t) * 2.2, 4.4, 3.6)
+		camera.global_position = camera.global_position.lerp(menu_pos, 1.0 - exp(-delta * 2.4))
+		camera.look_at(Vector3(3.5, 1.3, -1.8), Vector3.UP)
 		return
 
 	var target_pos: Vector3 = follow_target.global_position
 	var lead: Vector3 = Vector3.ZERO
 	if follow_target is CharacterBody3D:
 		var vel: Vector3 = (follow_target as CharacterBody3D).velocity
-		lead = Vector3(vel.x, 0.0, vel.z) * 0.22
+		lead = Vector3(vel.x, 0.0, vel.z) * 0.18
 
 	var desired_zoom: float = zoom_factor + _sprint_zoom
 	var desired_pos: Vector3 = target_pos + lead + _rotated_offset() * desired_zoom
-	camera.global_position = camera.global_position.lerp(desired_pos, 1.0 - exp(-delta * 7.5))
+	camera.global_position = camera.global_position.lerp(desired_pos, 1.0 - exp(-delta * 9.0))
+
+	if absf(_fov_kick) > 0.02:
+		_fov_kick = lerpf(_fov_kick, 0.0, clampf(delta * 12.0, 0.0, 1.0))
+	camera.fov = BASE_FOV + _fov_kick
 
 	var shake_offset: Vector3 = Vector3.ZERO
 	if _shake_trauma > 0.001:
-		var mag: float = _shake_trauma * _shake_trauma * 0.24
-		shake_offset = Vector3(_rng.randf_range(-mag, mag), _rng.randf_range(-mag * 0.4, mag * 0.4), _rng.randf_range(-mag, mag))
-		_shake_trauma = maxf(0.0, _shake_trauma - delta * 2.6)
+		var mag: float = _shake_trauma * 0.34
+		shake_offset = Vector3(_rng.randf_range(-mag, mag), _rng.randf_range(-mag * 0.45, mag * 0.45), _rng.randf_range(-mag, mag))
+		_shake_trauma = maxf(0.0, _shake_trauma - delta * 3.2)
 
 	camera.global_position += shake_offset
 	camera.look_at(target_pos + look_offset, Vector3.UP)
@@ -131,11 +142,16 @@ func _update_occluders(target_pos: Vector3) -> void:
 		var mesh: MeshInstance3D = entry["mesh"] as MeshInstance3D
 		if not is_instance_valid(mesh):
 			continue
+		var aabb: AABB = mesh.get_aabb()
 		var mp: Vector3 = mesh.global_position
-		var to_mesh: Vector2 = Vector2(mp.x - cam_pos.x, mp.z - cam_pos.z)
+		var half_x: float = aabb.size.x * 0.5
+		var half_z: float = aabb.size.z * 0.5
+		var closest_x: float = clampf(target_pos.x, mp.x - half_x, mp.x + half_x)
+		var closest_z: float = clampf(target_pos.z, mp.z - half_z, mp.z + half_z)
+		var to_mesh: Vector2 = Vector2(closest_x - cam_pos.x, closest_z - cam_pos.z)
 		var along: float = to_mesh.dot(cam_dir)
 		var perp: float = absf(to_mesh.x * (-cam_dir.y) + to_mesh.y * cam_dir.x)
-		var blocks_view: bool = along > 0.5 and along < flat_dist - 0.35 and perp < 3.4
+		var blocks_view: bool = along > 0.3 and along < flat_dist - 0.25 and perp < 2.2
 		var was_faded: bool = bool(entry["is_faded"])
 		if blocks_view != was_faded:
 			entry["is_faded"] = blocks_view

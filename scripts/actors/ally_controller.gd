@@ -101,10 +101,12 @@ func _ensure_visual_rig() -> void:
 		add_child(_rig)
 		_rig.build_rig({
 			"build_scale": 0.99,
-			"jacket_color": Color("#1b4353"),
-			"stripe_color": Color("#d98a2b"),
+			"jacket_color": Color("#0f766e"),
+			"stripe_color": Color("#f59e0b"),
 			"pants_color": Color("#1d2024"),
 			"skin_color": Color("#c49776"),
 			"shoe_color": Color("#111316"),
 			"headgear": "cap",
+			"beard_style": "stubble",
+			"jersey_pattern": "vertical_stripes",
 		})

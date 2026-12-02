@@ -1,11 +1,11 @@
 class_name EnemyController
 extends CharacterBody3D
 
-## Articulated rival brawler AI with hinchada identity, ground telegraph rings, surrender, throws, and KO collapse.
+## Contra x SF rival brawler AI: Los Borrachos (Puntero/Botellero), La Doce del Docke (Choque), Boss El Carnicero Rios, air juggles, emissive telegraphs.
 
 const RIG_SCRIPT: Script = preload("res://scripts/actors/humanoid_rig.gd")
 
-enum Archetype { PUNTERO, CHOQUE }
+enum Archetype { PUNTERO, CHOQUE, BOTELLERO }
 enum State {
 	IDLE,
 	OBSERVE,
@@ -26,6 +26,8 @@ enum State {
 signal defeated(enemy: EnemyController, was_knockout: bool)
 signal surrendered(enemy: EnemyController)
 signal environmental_impact(enemy: EnemyController, world_pos: Vector3)
+signal projectile_requested(origin: Vector3, target_pos: Vector3, attacker: EnemyController, damage: int)
+signal health_updated(enemy: EnemyController, current: int, maximum: int)
 
 const GRAVITY: float = 24.0
 
@@ -46,7 +48,7 @@ var move_speed: float = 4.35
 var attack_range: float = 1.65
 var attack_damage: int = 10
 var windup_duration: float = 0.44
-var detection_range: float = 11.0
+var detection_range: float = 11.5
 
 var state: State = State.IDLE
 var _think_timer: float = 0.0
@@ -67,6 +69,7 @@ var _is_target_locked: bool = false
 var _rig: HumanoidRig
 var _ring_mesh: MeshInstance3D
 var _mat_ring_windup: StandardMaterial3D
+var _mat_ring_unblockable: StandardMaterial3D
 var _mat_ring_lock: StandardMaterial3D
 
 func configure(
@@ -88,31 +91,41 @@ func configure(
 	if is_boss:
 		faction_id = &"la_guardia"
 		display_name = "El Carnicero Ríos"
-		max_health = 96
+		max_health = 110
 		max_poise = 36.0
-		move_speed = 3.55
-		attack_range = 1.95
+		move_speed = 3.65
+		attack_range = 2.0
 		attack_damage = 19
-		windup_duration = 0.58
-		detection_range = 8.5
+		windup_duration = 0.60
+		detection_range = 9.0
 	elif archetype == Archetype.CHOQUE:
 		faction_id = &"los_de_la_usina"
-		display_name = "Pesado de la Usina"
-		max_health = 64
-		max_poise = 28.0
-		move_speed = 3.30
+		display_name = "Pesado de La Doce"
+		max_health = 66
+		max_poise = 26.0
+		move_speed = 3.35
 		attack_range = 1.85
 		attack_damage = 16
-		windup_duration = 0.68
+		windup_duration = 0.66
+	elif archetype == Archetype.BOTELLERO:
+		faction_id = &"los_del_anden"
+		display_name = "Tirabengalas del Tablón"
+		max_health = 30
+		max_poise = 6.0
+		move_speed = 4.15
+		attack_range = 9.5
+		attack_damage = 13
+		windup_duration = 0.56
+		detection_range = 12.5
 	else:
 		faction_id = &"los_del_anden"
-		display_name = "Campana del Viaducto" if is_lookout else "Puntero del Andén"
-		max_health = 34
+		display_name = "Campana de Los Borrachos" if is_lookout else "Puntero del Tablón"
+		max_health = 36
 		max_poise = 8.0
-		move_speed = 4.35
-		attack_range = 1.55
+		move_speed = 4.45
+		attack_range = 1.60
 		attack_damage = 9
-		windup_duration = 0.42
+		windup_duration = 0.44
 
 	health = max_health
 	poise = max_poise
@@ -155,7 +168,7 @@ func apply_stagger(duration_s: float) -> void:
 	if state == State.DEFEATED:
 		return
 	_release_token()
-	_state_timer = duration_s
+	_state_timer = maxf(_state_timer, duration_s)
 	_set_state(State.STUNNED)
 
 func launch_throw(dir: Vector3, speed: float) -> void:
@@ -192,26 +205,28 @@ func _physics_process(delta: float) -> void:
 		if _flash_timer <= 0.0:
 			_apply_state_visual()
 
+	var airborne: bool = not is_on_floor() or velocity.y > 0.1
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
-	else:
-		velocity.y = minf(0.0, velocity.y)
+	elif velocity.y < 0.0:
+		velocity.y = 0.0
 
 	_think_timer -= delta
-	if _think_timer <= 0.0:
+	if _think_timer <= 0.0 and not airborne:
 		_think_timer = _get_think_interval()
 		_evaluate_ai_decision()
 
 	_run_state_tick(delta)
 	_apply_separation_steering()
 
+	var kb_drag: float = 6.0 if airborne else 22.0
 	if state == State.THROWN:
 		velocity.x = _knockback_vel.x
 		velocity.z = _knockback_vel.z
 	elif _knockback_vel.length_squared() > 0.04:
 		velocity.x = _knockback_vel.x
 		velocity.z = _knockback_vel.z
-		_knockback_vel = _knockback_vel.move_toward(Vector3.ZERO, 22.0 * delta)
+		_knockback_vel = _knockback_vel.move_toward(Vector3.ZERO, kb_drag * delta)
 	else:
 		velocity.x = move_toward(velocity.x, _desired_move.x, 24.0 * delta)
 		velocity.z = move_toward(velocity.z, _desired_move.z, 24.0 * delta)
@@ -244,6 +259,8 @@ func _evaluate_ai_decision() -> void:
 	if not _alerted:
 		if dist <= effective_detect:
 			_alerted = true
+			if is_boss:
+				health_updated.emit(self, health, max_health)
 			_set_state(State.APPROACH)
 		elif _investigate_timer > 0.0:
 			_set_state(State.OBSERVE)
@@ -252,6 +269,16 @@ func _evaluate_ai_decision() -> void:
 			_set_state(State.IDLE)
 			_desired_move = Vector3.ZERO
 			return
+
+	if archetype == Archetype.BOTELLERO:
+		if dist < 3.4:
+			_set_state(State.FLANK)
+			return
+		if dist <= attack_range and combat_director != null and combat_director.request_attack_token(self):
+			_start_windup()
+			return
+		_set_state(State.APPROACH if dist > attack_range else State.CIRCLE)
+		return
 
 	if dist > attack_range + 1.8:
 		_set_state(State.APPROACH)
@@ -293,12 +320,15 @@ func _run_state_tick(delta: float) -> void:
 			_desired_move = dir * move_speed
 			rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), 10.0 * delta)
 		State.CIRCLE, State.FLANK:
-			var slot: Vector3 = combat_director.get_ring_slot_position(self, 3.0) if combat_director != null else target.global_position
-			var to_slot: Vector3 = slot - global_position
-			to_slot.y = 0.0
-			var tangent: Vector3 = Vector3(-dir.z, 0.0, dir.x) * _flank_sign
-			var steer: Vector3 = (to_slot.normalized() * 0.65 + tangent * 0.65).normalized()
-			_desired_move = steer * (move_speed * 0.72)
+			if archetype == Archetype.BOTELLERO and to_target.length() < 4.2:
+				_desired_move = -dir * (move_speed * 0.85)
+			else:
+				var slot: Vector3 = combat_director.get_ring_slot_position(self, 3.0) if combat_director != null else target.global_position
+				var to_slot: Vector3 = slot - global_position
+				to_slot.y = 0.0
+				var tangent: Vector3 = Vector3(-dir.z, 0.0, dir.x) * _flank_sign
+				var steer: Vector3 = (to_slot.normalized() * 0.65 + tangent * 0.65).normalized()
+				_desired_move = steer * (move_speed * 0.72)
 			rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), 9.0 * delta)
 		State.WINDUP:
 			_desired_move = Vector3.ZERO
@@ -309,15 +339,18 @@ func _run_state_tick(delta: float) -> void:
 				_state_timer = 0.14
 				_set_state(State.ATTACK)
 		State.ATTACK:
-			_desired_move = dir * (move_speed * 0.65)
+			_desired_move = dir * (move_speed * 0.65 if archetype != Archetype.BOTELLERO else 0.0)
 			_state_timer -= delta
 			if not _attack_dealt:
 				_attack_dealt = true
-				if to_target.length() <= attack_range + 0.45 and target.has_method("receive_enemy_attack"):
-					target.call("receive_enemy_attack", self, attack_damage, 4.5 if archetype == Archetype.PUNTERO else 7.2, archetype == Archetype.CHOQUE)
+				if archetype == Archetype.BOTELLERO:
+					projectile_requested.emit(global_position + Vector3(0.0, 1.35, 0.0), target.global_position, self, attack_damage)
+				elif to_target.length() <= attack_range + 0.45 and target.has_method("receive_enemy_attack"):
+					var unblockable: bool = is_boss or archetype == Archetype.CHOQUE
+					target.call("receive_enemy_attack", self, attack_damage, 4.5 if archetype == Archetype.PUNTERO else 7.2, unblockable)
 			if _state_timer <= 0.0:
 				_release_token()
-				_state_timer = 0.65
+				_state_timer = 0.95 if archetype == Archetype.BOTELLERO else 0.62
 				_set_state(State.RECOVER)
 		State.RECOVER:
 			_desired_move = Vector3.ZERO
@@ -338,7 +371,7 @@ func _run_state_tick(delta: float) -> void:
 		State.STUNNED:
 			_desired_move = Vector3.ZERO
 			_state_timer -= delta
-			if _state_timer <= 0.0:
+			if _state_timer <= 0.0 and is_on_floor():
 				poise = max_poise
 				_set_state(State.APPROACH)
 		State.SURRENDERED:
@@ -379,36 +412,52 @@ func _check_throw_collisions() -> void:
 				_throw_wall_hit = true
 				_knockback_vel = Vector3.ZERO
 				environmental_impact.emit(self, global_position)
-				take_damage(14.0, Vector3.ZERO, 0.0, true, true)
+				take_damage(14.0, Vector3.ZERO, 0.0, true, true, 3.8)
 				apply_stagger(0.95)
 				return
 		elif collider is EnemyController and collider != self:
 			_throw_wall_hit = true
+			var hit_vec: Vector3 = _knockback_vel.normalized()
+			_knockback_vel = Vector3.ZERO
 			var other: EnemyController = collider as EnemyController
-			other.take_damage(10.0, _knockback_vel.normalized(), 4.5, true, false)
+			other.take_damage(12.0, hit_vec, 5.5, true, true, 4.2)
 			environmental_impact.emit(self, global_position)
+			return
 
-func take_damage(amount: float, hit_dir: Vector3, knockback: float, breaks_guard: bool, causes_knockdown: bool) -> void:
+func take_damage(amount: float, hit_dir: Vector3, knockback: float, breaks_guard: bool, causes_knockdown: bool, launch_y: float = 0.0) -> void:
 	if state == State.DEFEATED:
 		return
 	_alerted = true
 	if combat_director != null:
 		combat_director.alert_nearby(global_position, 6.5)
 
-	var dmg: int = roundi(amount)
-	if archetype == Archetype.CHOQUE and state == State.DEFEND and not breaks_guard:
-		dmg = maxi(1, roundi(amount * 0.35))
+	var airborne: bool = not is_on_floor() or velocity.y > 0.25
+	var dmg: int = roundi(amount * (1.25 if airborne else 1.0))
+	if (archetype == Archetype.CHOQUE or is_boss) and state == State.DEFEND and not breaks_guard:
+		dmg = maxi(1, roundi(float(dmg) * 0.35))
 		_flash_jacket(&"block", 0.14)
 	else:
 		health = maxi(0, health - dmg)
 		_flash_jacket(&"hurt", 0.15)
+	health_updated.emit(self, health, max_health)
 
 	poise -= amount * (1.2 if breaks_guard else 0.7)
 	if hit_dir.length_squared() > 0.01:
 		_knockback_vel = hit_dir.normalized() * knockback
 
+	if launch_y > 0.0:
+		velocity.y = launch_y
+		_release_token()
+		_state_timer = maxf(_state_timer, 0.75)
+		_set_state(State.STUNNED)
+	elif airborne:
+		velocity.y = maxf(velocity.y, 4.4)
+		_state_timer = maxf(_state_timer, 0.55)
+
 	if is_lookout and health > 0 and health <= 12 and state != State.SURRENDERED:
 		_release_token()
+		collision_layer = 0
+		collision_mask = 1
 		_set_state(State.SURRENDERED)
 		surrendered.emit(self)
 		return
@@ -425,7 +474,7 @@ func take_damage(amount: float, hit_dir: Vector3, knockback: float, breaks_guard
 	if poise <= 0.0 or causes_knockdown or breaks_guard:
 		poise = max_poise
 		apply_stagger(0.85 if causes_knockdown else 0.55)
-	elif archetype == Archetype.CHOQUE and (health % 3 == 0):
+	elif (archetype == Archetype.CHOQUE or is_boss) and (health % 3 == 0):
 		_state_timer = 0.55
 		_set_state(State.DEFEND)
 
@@ -469,7 +518,8 @@ func _update_ring_visual() -> void:
 		return
 	if state in [State.WINDUP, State.ATTACK]:
 		_ring_mesh.visible = true
-		_ring_mesh.material_override = _mat_ring_windup
+		var unblockable: bool = is_boss or archetype == Archetype.CHOQUE
+		_ring_mesh.material_override = _mat_ring_unblockable if unblockable else _mat_ring_windup
 	elif _is_target_locked and is_targetable():
 		_ring_mesh.visible = true
 		_ring_mesh.material_override = _mat_ring_lock
@@ -499,13 +549,17 @@ func _update_rig_pose(delta: float) -> void:
 	_rig.update_pose(pose, speed_norm, delta)
 
 func _build_ring_materials() -> void:
-	_mat_ring_windup = _make_mat(Color("#c93b2b"), 0.40)
-	_mat_ring_lock = _make_mat(Color("#d98a2b"), 0.45)
+	_mat_ring_windup = _make_emissive_mat(Color("#ff3824"), 2.4)
+	_mat_ring_unblockable = _make_emissive_mat(Color("#ff29a6"), 3.0)
+	_mat_ring_lock = _make_emissive_mat(Color("#f59e0b"), 2.2)
 
-func _make_mat(color: Color, roughness: float) -> StandardMaterial3D:
+func _make_emissive_mat(color: Color, energy: float) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.albedo_color = color
-	mat.roughness = roughness
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = energy
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return mat
 
 func _ensure_visual_rig() -> void:
@@ -517,8 +571,8 @@ func _ensure_visual_rig() -> void:
 		var shape_node: CollisionShape3D = CollisionShape3D.new()
 		shape_node.name = "CollisionShape3D"
 		var capsule: CapsuleShape3D = CapsuleShape3D.new()
-		capsule.radius = 0.34 if archetype == Archetype.PUNTERO else 0.40
-		capsule.height = 1.74 if archetype == Archetype.PUNTERO else 1.84
+		capsule.radius = 0.34 if archetype != Archetype.CHOQUE else 0.40
+		capsule.height = 1.74 if archetype != Archetype.CHOQUE else 1.84
 		shape_node.shape = capsule
 		shape_node.position.y = capsule.height * 0.5
 		add_child(shape_node)
@@ -529,43 +583,64 @@ func _ensure_visual_rig() -> void:
 		add_child(_rig)
 		if is_boss:
 			_rig.build_rig({
-				"build_scale": 1.24,
-				"jacket_color": Color("#1b1114"),
-				"stripe_color": Color("#d42e24"),
-				"pants_color": Color("#131518"),
-				"skin_color": Color("#b48363"),
+				"build_scale": 1.26,
+				"jacket_color": Color("#1c191c"),
+				"stripe_color": Color("#dc2626"),
+				"pants_color": Color("#14161a"),
+				"skin_color": Color("#b88664"),
 				"shoe_color": Color("#0b0c0e"),
 				"headgear": "none",
+				"beard_style": "thick_beard",
+				"jersey_pattern": "boss_vest",
 			})
 		elif archetype == Archetype.CHOQUE:
+			# La Doce del Docke (Royal Blue & Gold horizontal band)
 			_rig.build_rig({
-				"build_scale": 1.15,
-				"jacket_color": Color("#263b2f"),
-				"stripe_color": Color("#c93b2b"),
-				"pants_color": Color("#17191c"),
-				"skin_color": Color("#b88969"),
-				"shoe_color": Color("#0c0d0f"),
-				"headgear": "beanie",
+				"build_scale": 1.16,
+				"jacket_color": Color("#1d4ed8"),
+				"stripe_color": Color("#facc15"),
+				"pants_color": Color("#171b21"),
+				"skin_color": Color("#ba8b6b"),
+				"shoe_color": Color("#0e1013"),
+				"headgear": "piluso",
+				"beard_style": "goatee",
+				"jersey_pattern": "horizontal_band",
+			})
+		elif archetype == Archetype.BOTELLERO:
+			# Tirabengalas (Los Borrachos del Tablon Sur, bandana)
+			_rig.build_rig({
+				"build_scale": 0.94,
+				"jacket_color": Color("#f4f4f5"),
+				"stripe_color": Color("#dc2626"),
+				"pants_color": Color("#1c2026"),
+				"skin_color": Color("#c99b7a"),
+				"shoe_color": Color("#141518"),
+				"headgear": "bandana",
+				"beard_style": "none",
+				"jersey_pattern": "diagonal_sash",
 			})
 		else:
+			# Puntero (Los Borrachos del Tablon Sur, diagonal sash)
 			_rig.build_rig({
-				"build_scale": 0.96,
-				"jacket_color": Color("#4a1f26"),
-				"stripe_color": Color("#d9822b"),
+				"build_scale": 0.98,
+				"jacket_color": Color("#f4f4f5"),
+				"stripe_color": Color("#dc2626"),
 				"pants_color": Color("#1d2024"),
 				"skin_color": Color("#c49776"),
 				"shoe_color": Color("#121316"),
 				"headgear": "cap" if is_lookout else "hood",
+				"beard_style": "stubble",
+				"jersey_pattern": "diagonal_sash",
 			})
 
 	if get_node_or_null("TelegraphRing") == null:
 		_ring_mesh = MeshInstance3D.new()
 		_ring_mesh.name = "TelegraphRing"
 		var disc: CylinderMesh = CylinderMesh.new()
-		disc.top_radius = 0.64
-		disc.bottom_radius = 0.66
+		disc.top_radius = 0.68
+		disc.bottom_radius = 0.72
 		disc.height = 0.03
 		_ring_mesh.mesh = disc
-		_ring_mesh.position = Vector3(0.0, 0.02, 0.0)
+		_ring_mesh.position = Vector3(0.0, 0.025, 0.0)
 		_ring_mesh.visible = false
 		add_child(_ring_mesh)

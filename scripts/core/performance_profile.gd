@@ -148,10 +148,8 @@ func _apply_profile() -> void:
 			Mode.ECO:
 				_directional_light.shadow_enabled = false
 			Mode.BALANCED:
-				_directional_light.shadow_enabled = true
-				_directional_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-				_directional_light.directional_shadow_max_distance = 24.0
+				_directional_light.shadow_enabled = false
 			Mode.HIGH:
 				_directional_light.shadow_enabled = true
 				_directional_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-				_directional_light.directional_shadow_max_distance = 34.0
+				_directional_light.directional_shadow_max_distance = 36.0

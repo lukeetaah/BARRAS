@@ -1,7 +1,7 @@
 class_name InputRouter
 extends Node
 
-## Unified input abstraction for keyboard, full mouse aim/clicks, gamepad, and physical multitouch.
+## Unified input abstraction for keyboard, smart mouse aim/clicks, gamepad, and physical multitouch.
 
 enum InputDevice { KEYBOARD_MOUSE, GAMEPAD, TOUCH }
 
@@ -12,6 +12,7 @@ signal input_device_changed(device: InputDevice)
 const ACTIONS: Array[StringName] = [
 	&"light_attack",
 	&"heavy_attack",
+	&"super_move",
 	&"dodge",
 	&"block",
 	&"sprint",
@@ -23,6 +24,7 @@ const ACTIONS: Array[StringName] = [
 var touch_move: Vector2 = Vector2.ZERO
 var active_device: InputDevice = InputDevice.KEYBOARD_MOUSE
 var mouse_screen_pos: Vector2 = Vector2.ZERO
+var last_mouse_aim_ms: int = 0
 var gameplay_input_enabled: bool = false
 var _held_actions: Dictionary = {}
 var _key_bindings: Dictionary = {
@@ -32,6 +34,7 @@ var _key_bindings: Dictionary = {
 	&"move_down": KEY_S,
 	&"light_attack": KEY_J,
 	&"heavy_attack": KEY_K,
+	&"super_move": KEY_R,
 	&"dodge": KEY_SPACE,
 	&"block": KEY_F,
 	&"sprint": KEY_SHIFT,
@@ -49,8 +52,10 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		mouse_screen_pos = mm.position
-		_set_active_device(InputDevice.KEYBOARD_MOUSE)
+		if mm.relative.length_squared() > 1.0:
+			mouse_screen_pos = mm.position
+			last_mouse_aim_ms = Time.get_ticks_msec()
+			_set_active_device(InputDevice.KEYBOARD_MOUSE)
 		return
 	elif event is InputEventKey:
 		var key_ev: InputEventKey = event as InputEventKey
@@ -60,6 +65,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		mouse_screen_pos = mb.position
+		if mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			last_mouse_aim_ms = Time.get_ticks_msec()
 		_set_active_device(InputDevice.KEYBOARD_MOUSE)
 		if not gameplay_input_enabled:
 			return
@@ -82,6 +89,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_action_held(action_name, false)
 			action_released.emit(action_name)
 			return
+
+func has_recent_mouse_aim() -> bool:
+	if active_device != InputDevice.KEYBOARD_MOUSE:
+		return false
+	return (Time.get_ticks_msec() - last_mouse_aim_ms) <= 1800
 
 func get_move_vector() -> Vector2:
 	if not gameplay_input_enabled:
@@ -133,9 +145,9 @@ func get_binding_label(action_name: StringName) -> String:
 		return _gamepad_label(action_name)
 	match action_name:
 		&"light_attack":
-			return "Click Izq / %s" % OS.get_keycode_string(int(_key_bindings.get(action_name, KEY_J)))
+			return "Click Izq/%s" % OS.get_keycode_string(int(_key_bindings.get(action_name, KEY_J)))
 		&"heavy_attack":
-			return "Click Der / %s" % OS.get_keycode_string(int(_key_bindings.get(action_name, KEY_K)))
+			return "Click Der/%s" % OS.get_keycode_string(int(_key_bindings.get(action_name, KEY_K)))
 	var keycode: int = int(_key_bindings.get(action_name, KEY_NONE))
 	if keycode == KEY_NONE:
 		return "-"
@@ -201,6 +213,7 @@ func _ensure_secondary_events() -> void:
 
 	_add_joy_button(&"light_attack", JOY_BUTTON_X)
 	_add_joy_button(&"heavy_attack", JOY_BUTTON_Y)
+	_add_joy_button(&"super_move", JOY_BUTTON_LEFT_STICK)
 	_add_joy_button(&"dodge", JOY_BUTTON_B)
 	_add_joy_button(&"block", JOY_BUTTON_LEFT_SHOULDER)
 	_add_joy_button(&"sprint", JOY_BUTTON_RIGHT_SHOULDER)
@@ -233,6 +246,8 @@ func _touch_label(action_name: StringName) -> String:
 			return "PIÑA"
 		&"heavy_attack":
 			return "PESADO"
+		&"super_move":
+			return "AVALANCHA"
 		&"dodge":
 			return "ESQUIVE"
 		&"block":
@@ -250,17 +265,19 @@ func _touch_label(action_name: StringName) -> String:
 func _gamepad_label(action_name: StringName) -> String:
 	match action_name:
 		&"light_attack":
-			return "X / Cuad."
+			return "X/Cuad"
 		&"heavy_attack":
-			return "Y / Triáng."
+			return "Y/Triáng"
+		&"super_move":
+			return "L3"
 		&"dodge":
-			return "B / Círc."
+			return "B/Círc"
 		&"block":
-			return "LB / L1"
+			return "LB/L1"
 		&"sprint":
-			return "RB / R1"
+			return "RB/R1"
 		&"interact":
-			return "A / Cruz"
+			return "A/Cruz"
 		&"target_lock":
 			return "R3"
 		&"pause":
