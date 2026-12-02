@@ -226,6 +226,9 @@ func show_round_banner(title_text: String, sub_text: String, duration_s: float =
 	_round_banner_panel.visible = true
 	_round_banner_timer = duration_s
 
+func show_technique_callout(label_text: String) -> void:
+	show_toast(label_text, 0.9)
+
 func update_combo(count: int, rank_label: String, _timer_ratio: float) -> void:
 	if _combo_label == null:
 		return

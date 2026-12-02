@@ -130,7 +130,7 @@ func _process(delta: float) -> void:
 	_update_story_waypoint()
 
 	var zone_name: String = "PASAJE DEL TABLÓN — 00:15" if player.global_position.x < 12.0 else "PATIO EL RELÁMPAGO — 00:22"
-	var ctrl_line: String = "%s: mover · %s: piña (L-L-H Launcher!) · %s: pesado · %s: parry · %s: esquive · %s: Avalancha · Rueda/Mid: cámara" % [
+	var ctrl_line: String = "%s: mover · Arrastrar Click Izq: Ganchos / Uppercut / Patada · %s: piña · %s: pesado · %s: parry · %s: esquive · %s: Avalancha" % [
 		"Joystick" if input_router.active_device == InputRouter.InputDevice.TOUCH else "WASD",
 		input_router.get_binding_label(&"light_attack"),
 		input_router.get_binding_label(&"heavy_attack"),
@@ -284,6 +284,7 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	player.player_defeated.connect(_on_player_defeated)
 	player.sfx_requested.connect(audio_fx.play_sfx)
 	player.signature_event.connect(player_signature.record_signal)
+	player.technique_callout.connect(hud.show_technique_callout)
 
 	combat_director.register_player(player)
 	camera_rig.set_target(player)

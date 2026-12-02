@@ -7,6 +7,7 @@ enum InputDevice { KEYBOARD_MOUSE, GAMEPAD, TOUCH }
 
 signal action_pressed(action_name: StringName)
 signal action_released(action_name: StringName)
+signal mouse_flick_attack(swipe_vec: Vector2)
 signal input_device_changed(device: InputDevice)
 
 const ACTIONS: Array[StringName] = [
@@ -27,6 +28,9 @@ var mouse_screen_pos: Vector2 = Vector2.ZERO
 var last_mouse_aim_ms: int = 0
 var gameplay_input_enabled: bool = false
 var _held_actions: Dictionary = {}
+var _mouse_left_held: bool = false
+var _mouse_swipe_accum: Vector2 = Vector2.ZERO
+var _last_flick_ms: int = 0
 var _key_bindings: Dictionary = {
 	&"move_left": KEY_A,
 	&"move_right": KEY_D,
@@ -56,6 +60,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			mouse_screen_pos = mm.position
 			last_mouse_aim_ms = Time.get_ticks_msec()
 			_set_active_device(InputDevice.KEYBOARD_MOUSE)
+			if gameplay_input_enabled and not get_tree().paused and (_mouse_left_held or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
+				_mouse_swipe_accum += mm.relative
+				var now_ms: int = Time.get_ticks_msec()
+				if _mouse_swipe_accum.length() >= 28.0 and (now_ms - _last_flick_ms) >= 170:
+					var dir: Vector2 = _mouse_swipe_accum.normalized()
+					_mouse_swipe_accum = Vector2.ZERO
+					_last_flick_ms = now_ms
+					mouse_flick_attack.emit(dir)
 		return
 	elif event is InputEventKey:
 		var key_ev: InputEventKey = event as InputEventKey
@@ -65,7 +77,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		mouse_screen_pos = mb.position
-		if mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_mouse_left_held = mb.pressed
+			_mouse_swipe_accum = Vector2.ZERO
+			last_mouse_aim_ms = Time.get_ticks_msec()
+		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			last_mouse_aim_ms = Time.get_ticks_msec()
 		_set_active_device(InputDevice.KEYBOARD_MOUSE)
 		if not gameplay_input_enabled:
@@ -127,6 +143,8 @@ func is_action_held(action_name: StringName) -> bool:
 
 func reset_all() -> void:
 	touch_move = Vector2.ZERO
+	_mouse_left_held = false
+	_mouse_swipe_accum = Vector2.ZERO
 	var held_keys: Array = _held_actions.keys()
 	for action_name: Variant in held_keys:
 		if bool(_held_actions[action_name]):

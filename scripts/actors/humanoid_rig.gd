@@ -14,6 +14,9 @@ enum Pose {
 	DODGE,
 	WINDUP,
 	STRIKE,
+	STRIKE_LEFT,
+	STRIKE_UPPERCUT,
+	STRIKE_KICK,
 	HURT,
 	SURRENDERED,
 	DEFEATED,
@@ -239,7 +242,7 @@ func set_jacket_state(state_name: StringName) -> void:
 func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 	if hips == null:
 		return
-	var blend_speed: float = 34.0 if pose in [Pose.WINDUP, Pose.STRIKE, Pose.DODGE] else 18.0
+	var blend_speed: float = 36.0 if pose in [Pose.WINDUP, Pose.STRIKE, Pose.STRIKE_LEFT, Pose.STRIKE_UPPERCUT, Pose.STRIKE_KICK, Pose.DODGE] else 18.0
 	var blend: float = clampf(delta * blend_speed, 0.0, 1.0)
 
 	var target_hips_y: float = 0.94
@@ -315,6 +318,33 @@ func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 			el_x = -0.56
 			sr_x = -1.62
 			er_x = -0.06
+		Pose.STRIKE_LEFT:
+			target_hips_y = 0.89
+			target_spine_ry = -0.68
+			target_spine_rx = 0.24
+			sl_x = -1.65
+			el_x = -0.22
+			sr_x = -0.50
+			er_x = -1.10
+		Pose.STRIKE_UPPERCUT:
+			target_hips_y = 0.99
+			target_spine_ry = 0.44
+			target_spine_rx = -0.14
+			sl_x = 0.20
+			el_x = -0.75
+			sr_x = -2.35
+			er_x = -1.15
+		Pose.STRIKE_KICK:
+			target_hips_y = 0.92
+			target_hips_rx = -0.16
+			target_spine_ry = -0.52
+			target_spine_rx = -0.22
+			sl_x = -0.75
+			sr_x = 0.45
+			hl_x = 0.28
+			kl_x = 0.22
+			hr_x = -1.68
+			kr_x = 0.08
 		Pose.HURT:
 			target_hips_y = 0.87
 			target_spine_rx = -0.38

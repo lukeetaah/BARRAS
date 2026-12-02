@@ -100,6 +100,11 @@ static func build_attack_specs() -> Dictionary:
 		&"improvised": _make_attack(&"improvised", 28.0, 0.09, 0.12, 0.20, 2.65, 85.0, 10.5, 0.095, 6.4, 7.0, true, true, 4.2, &"", &""),
 		&"ground_finisher": _make_attack(&"ground_finisher", 34.0, 0.12, 0.14, 0.24, 1.95, 75.0, 6.5, 0.110, 3.5, 10.0, true, true, 0.0, &"", &""),
 		&"super_aoe": _make_attack(&"super_aoe", 42.0, 0.06, 0.14, 0.24, 4.60, 180.0, 11.0, 0.135, 0.0, 0.0, true, true, 8.0, &"", &""),
+		&"hook_left": _make_attack(&"hook_left", 15.0, 0.04, 0.09, 0.11, 2.20, 84.0, 4.8, 0.055, 6.6, 4.0, false, false, 0.0, &"hook_right", &"uppercut"),
+		&"hook_right": _make_attack(&"hook_right", 19.0, 0.05, 0.10, 0.13, 2.30, 84.0, 7.2, 0.070, 7.0, 5.0, false, false, 1.8, &"hook_left", &"uppercut"),
+		&"uppercut": _make_attack(&"uppercut", 25.0, 0.06, 0.12, 0.16, 2.25, 72.0, 3.2, 0.095, 7.2, 7.0, true, true, 8.2, &"hook_left", &"roundhouse_kick"),
+		&"roundhouse_kick": _make_attack(&"roundhouse_kick", 23.0, 0.08, 0.12, 0.18, 2.55, 105.0, 10.5, 0.090, 6.4, 8.0, true, true, 3.8, &"hook_right", &""),
+		&"clinch_headbutt": _make_attack(&"clinch_headbutt", 27.0, 0.05, 0.10, 0.16, 1.75, 65.0, 9.0, 0.110, 8.2, 6.0, true, true, 4.5, &"uppercut", &""),
 	}
 
 static func _make_attack(

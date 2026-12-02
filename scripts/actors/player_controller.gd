@@ -33,6 +33,7 @@ signal parry_landed()
 signal player_defeated()
 signal sfx_requested(cue_name: StringName)
 signal signature_event(axis: StringName, delta_val: float)
+signal technique_callout(label_text: String)
 
 const BASE_SPEED: float = 6.2
 const SPRINT_SPEED: float = 8.8
@@ -59,6 +60,8 @@ var improvised_label: String = ""
 var _attack_specs: Dictionary = {}
 var _current_attack: GameState.AttackSpec
 var _buffered_action: StringName = StringName()
+var _buffered_gesture: StringName = StringName()
+var _buffered_gesture_callout: String = ""
 var _buffer_timer: float = 0.0
 var _state_timer: float = 0.0
 var _hit_stop_timer: float = 0.0
@@ -91,6 +94,8 @@ func setup(router: InputRouter, director: CombatDirector, cam_rig: CameraRig = n
 		router.action_pressed.connect(_on_action_pressed)
 	if not router.action_released.is_connected(_on_action_released):
 		router.action_released.connect(_on_action_released)
+	if not router.mouse_flick_attack.is_connected(_on_mouse_flick_attack):
+		router.mouse_flick_attack.connect(_on_mouse_flick_attack)
 
 func set_spawn_point(pos: Vector3) -> void:
 	_spawn_position = Vector3(pos.x, 0.05, pos.z)
@@ -167,6 +172,8 @@ func _physics_process(delta: float) -> void:
 	_buffer_timer = maxf(0.0, _buffer_timer - delta)
 	if _buffer_timer <= 0.0:
 		_buffered_action = StringName()
+		_buffered_gesture = StringName()
+		_buffered_gesture_callout = ""
 
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(0.0, _flash_timer - delta)
@@ -266,7 +273,15 @@ func _process_locomotion(delta: float) -> void:
 		if mouse_aim.length_squared() > 0.01:
 			rotation.y = lerp_angle(rotation.y, atan2(mouse_aim.x, mouse_aim.z), 26.0 * delta)
 
-	if _buffered_action != StringName():
+	if _buffered_gesture != StringName():
+		var next_g: StringName = _buffered_gesture
+		var next_call: String = _buffered_gesture_callout
+		_buffered_gesture = StringName()
+		_buffered_gesture_callout = ""
+		_start_attack(next_g)
+		if not next_call.is_empty():
+			technique_callout.emit(next_call)
+	elif _buffered_action != StringName():
 		var next_action: StringName = _buffered_action
 		_buffered_action = StringName()
 		_trigger_combat_action(next_action)
@@ -325,6 +340,15 @@ func _process_attack_recovery(delta: float) -> void:
 		_set_state(CombatState.IDLE)
 
 func _try_consume_combo_cancel() -> bool:
+	if _buffered_gesture != StringName():
+		var g_id: StringName = _buffered_gesture
+		var g_call: String = _buffered_gesture_callout
+		_buffered_gesture = StringName()
+		_buffered_gesture_callout = ""
+		_start_attack(g_id)
+		if not g_call.is_empty():
+			technique_callout.emit(g_call)
+		return true
 	if _buffered_action == &"dodge":
 		_buffered_action = StringName()
 		_start_dodge()
@@ -358,6 +382,44 @@ func _process_hitstun(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, 0.0, 26.0 * delta)
 	if _state_timer <= 0.0:
 		_set_state(CombatState.IDLE)
+
+func _on_mouse_flick_attack(swipe_vec: Vector2) -> void:
+	if state == CombatState.DEFEATED or state == CombatState.HITSTUN:
+		return
+	var spec_id: StringName = &"hook_right"
+	var callout: String = "VOLEA DERECHA!"
+	if absf(swipe_vec.x) >= absf(swipe_vec.y) * 1.15:
+		if swipe_vec.x < 0.0:
+			spec_id = &"hook_left"
+			callout = "GANCHO DE IZQUIERDA!"
+		else:
+			spec_id = &"hook_right"
+			callout = "VOLEA DERECHA!"
+	else:
+		if swipe_vec.y < 0.0:
+			if combat_director != null and combat_director.has_stunned_near(global_position, 1.35):
+				spec_id = &"clinch_headbutt"
+				callout = "CABEZAZO PORTEÑO!"
+			else:
+				spec_id = &"uppercut"
+				callout = "UPPERCUT AL MENTÓN!"
+		else:
+			spec_id = &"roundhouse_kick"
+			callout = "PATADA CIRCULAR!"
+
+	if state in [CombatState.ATTACK_STARTUP, CombatState.ATTACK_ACTIVE, CombatState.ATTACK_RECOVERY]:
+		if _hit_confirmed_this_swing or state == CombatState.ATTACK_RECOVERY:
+			_buffered_action = StringName()
+			_buffered_gesture = StringName()
+			_start_attack(spec_id)
+			technique_callout.emit(callout)
+		else:
+			_buffered_gesture = spec_id
+			_buffered_gesture_callout = callout
+			_buffer_timer = 0.22
+		return
+	_start_attack(spec_id)
+	technique_callout.emit(callout)
 
 func _on_action_pressed(action_name: StringName) -> void:
 	if state == CombatState.DEFEATED:
@@ -423,9 +485,9 @@ func _start_attack(spec_id: StringName) -> void:
 	_state_timer = spec.startup_s
 	_hit_confirmed_this_swing = false
 	_set_state(CombatState.ATTACK_STARTUP)
-	if spec_id in [&"heavy_1", &"launcher", &"counter", &"ground_finisher", &"super_aoe"]:
+	if spec_id in [&"heavy_1", &"launcher", &"counter", &"ground_finisher", &"super_aoe", &"uppercut", &"roundhouse_kick", &"clinch_headbutt"]:
 		signature_event.emit(&"aggression", 0.025)
-	if spec_id in [&"counter", &"launcher"]:
+	if spec_id in [&"counter", &"launcher", &"uppercut", &"hook_left", &"hook_right"]:
 		signature_event.emit(&"technique", 0.05)
 
 func start_throw_anim() -> void:
@@ -594,6 +656,13 @@ func _update_rig_pose(delta: float) -> void:
 			pose = HumanoidRig.Pose.WINDUP
 		CombatState.ATTACK_ACTIVE, CombatState.ATTACK_RECOVERY, CombatState.THROW:
 			pose = HumanoidRig.Pose.STRIKE
+			if _current_attack != null:
+				if _current_attack.id in [&"hook_left", &"light_2"]:
+					pose = HumanoidRig.Pose.STRIKE_LEFT
+				elif _current_attack.id in [&"uppercut", &"launcher"]:
+					pose = HumanoidRig.Pose.STRIKE_UPPERCUT
+				elif _current_attack.id in [&"roundhouse_kick", &"ground_finisher"]:
+					pose = HumanoidRig.Pose.STRIKE_KICK
 		CombatState.HITSTUN:
 			pose = HumanoidRig.Pose.HURT
 		CombatState.DEFEATED:
