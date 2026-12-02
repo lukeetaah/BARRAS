@@ -1,71 +1,67 @@
 class_name PortenoMaterials
 extends RefCounted
 
-## Fileteado Noir material library: custom GLSL ShaderMaterials + cached PBR accents (zero per-frame allocations).
+## Rockstar-inspired lean realistic PBR library: pre-baked 256x256 textures, fast analytical wet puddles, zero cartoon outlines.
 
 const SHADER_STREET: Shader = preload("res://shaders/wet_street.gdshader")
-const SHADER_FACADE: Shader = preload("res://shaders/fileteado_facade.gdshader")
 const SHADER_WINDOW: Shader = preload("res://shaders/window_parallax.gdshader")
 const SHADER_TRAPO: Shader = preload("res://shaders/billowing_trapo.gdshader")
 const SHADER_FLAME: Shader = preload("res://shaders/fire_flame.gdshader")
-const SHADER_CHARACTER: Shader = preload("res://shaders/noir_character.gdshader")
-const SHADER_OUTLINE: Shader = preload("res://shaders/ink_outline.gdshader")
 
 var materials: Dictionary = {}
-var _shared_outline_mat: ShaderMaterial
 
 func build_all() -> void:
 	if not materials.is_empty():
 		return
 
-	_shared_outline_mat = ShaderMaterial.new()
-	_shared_outline_mat.shader = SHADER_OUTLINE
-	_shared_outline_mat.set_shader_parameter("ink_color", Color("#070910"))
-	_shared_outline_mat.set_shader_parameter("outline_width", 1.15)
+	var puddle_tex: ImageTexture = _build_puddle_mask()
+	materials["asphalt_wet"] = _build_wet_asphalt(puddle_tex)
+	materials["cobblestone"] = _build_cobblestone(puddle_tex)
+	materials["sidewalk_tiles"] = _build_sidewalk_tiles(puddle_tex)
 
-	materials["asphalt_wet"] = _street_mat(0, Color("#242930"), Color("#0a1017"), Color("#2988d9"), 0.58, 0.90)
-	materials["cobblestone"] = _street_mat(1, Color("#3a414a"), Color("#0d141d"), Color("#f59e0b"), 0.52, 0.85)
-	materials["sidewalk_tiles"] = _street_mat(2, Color("#565c61"), Color("#161a20"), Color("#38bdf8"), 0.25, 0.65)
+	materials["brick_wall"] = _build_brick_wall()
+	materials["plaster_wall"] = _build_plaster_wall()
+	materials["corrugated_shutter"] = _build_corrugated_shutter()
+	materials["mural_club"] = _build_club_mural()
 
-	materials["brick_wall"] = _facade_mat(0, Color("#73382e"), Color("#332c2a"), 0.0)
-	materials["plaster_wall"] = _facade_mat(1, Color("#5c6369"), Color("#543129"), 0.0)
-	materials["corrugated_shutter"] = _facade_mat(2, Color("#59626b"), Color("#2c3238"), 0.62)
-	materials["mural_club"] = _facade_mat(3, Color("#0f766e"), Color("#f59e0b"), 0.04)
-
-	materials["banner_borrachos"] = _trapo_mat(Color("#f4f4f5"), Color("#dc2626"), true)
-	materials["banner_doce"] = _trapo_mat(Color("#1d4ed8"), Color("#facc15"), false)
-	materials["banner_guardia"] = _trapo_mat(Color("#0f766e"), Color("#f59e0b"), false)
+	materials["banner_borrachos"] = _trapo_mat(Color("#ecece9"), Color("#c42525"), true)
+	materials["banner_doce"] = _trapo_mat(Color("#1d45a8"), Color("#eab308"), false)
+	materials["banner_guardia"] = _trapo_mat(Color("#0f5e58"), Color("#d98a1e"), false)
 
 	materials["window_warm"] = _window_mat(Color("#ffba66"), Color("#4bc2ff"), 0.0)
-	materials["window_tv"] = _window_mat(Color("#ffba66"), Color("#4bc2ff"), 0.72)
+	materials["window_tv"] = _window_mat(Color("#ffba66"), Color("#4bc2ff"), 0.65)
 
 	var flame_mat: ShaderMaterial = ShaderMaterial.new()
 	flame_mat.shader = SHADER_FLAME
 	materials["flame_shader"] = flame_mat
 
-	materials["drum_rust"] = _noir_prop_mat(Color("#5c3a2c"), 0.74, 0.38, Color("#ff8a3d"))
-	materials["dark_metal"] = _noir_prop_mat(Color("#2a323b"), 0.36, 0.68, Color("#5cb8ff"))
-	materials["concrete_curb"] = _noir_prop_mat(Color("#6b7278"), 0.86, 0.0, Color("#78a6d4"))
-	materials["deep_shadow"] = _flat_mat(Color("#0a0f16"), 0.95, 0.0)
-	materials["road_paint_white"] = _flat_mat(Color("#d8dfe3"), 0.62, 0.0)
-	materials["road_paint_yellow"] = _flat_mat(Color("#e8ad25"), 0.58, 0.0)
-	materials["car_sedan_dark"] = _noir_prop_mat(Color("#193447"), 0.16, 0.55, Color("#60c8ff"))
-	materials["car_sedan_grey"] = _noir_prop_mat(Color("#4f5963"), 0.20, 0.50, Color("#ffd180"))
-	materials["car_glass"] = _flat_mat(Color("#0c1721"), 0.05, 0.35)
-	materials["car_rim"] = _flat_mat(Color("#aeb8bf"), 0.22, 0.88)
-	materials["car_headlight"] = _emissive_mat(Color("#fff6db"), Color("#ffe6a8"), 4.2)
-	materials["car_taillight"] = _emissive_mat(Color("#ff3428"), Color("#ff2418"), 3.6)
-	materials["lamp_amber"] = _emissive_mat(Color("#ffe29e"), Color("#ff9c33"), 4.2)
-	materials["lamp_halide"] = _emissive_mat(Color("#ecf6ff"), Color("#bfe0ff"), 4.8)
-	materials["neon_green"] = _emissive_mat(Color("#9ef7b2"), Color("#45e06f"), 3.8)
-	materials["neon_red"] = _emissive_mat(Color("#ff5b4d"), Color("#e82e20"), 4.2)
-	materials["neon_blue"] = _emissive_mat(Color("#78dcff"), Color("#28a5e0"), 3.8)
-	materials["ember_glow"] = _emissive_mat(Color("#ff4c1f"), Color("#e02b0b"), 3.2)
-	materials["pickup_glow"] = _emissive_mat(Color("#ffd15c"), Color("#f59e0b"), 3.2)
+	materials["drum_rust"] = _flat_mat(Color("#4f3328"), 0.72, 0.40)
+	materials["dark_metal"] = _flat_mat(Color("#252c33"), 0.36, 0.72)
+	materials["wood_crate"] = _flat_mat(Color("#6b4c32"), 0.82, 0.0)
+	materials["trash_bag"] = _flat_mat(Color("#14191f"), 0.28, 0.08)
+	materials["tree_bark"] = _flat_mat(Color("#382b23"), 0.92, 0.0)
+	materials["tree_leaves"] = _flat_mat(Color("#1d3b27"), 0.78, 0.0)
+	materials["concrete_curb"] = _flat_mat(Color("#63696e"), 0.86, 0.0)
+	materials["deep_shadow"] = _flat_mat(Color("#0c1117"), 0.94, 0.0)
+	materials["road_paint_white"] = _flat_mat(Color("#cfd6da"), 0.68, 0.0)
+	materials["road_paint_yellow"] = _flat_mat(Color("#d99e26"), 0.65, 0.0)
+	materials["car_sedan_dark"] = _flat_mat(Color("#162c3b"), 0.14, 0.58)
+	materials["car_sedan_grey"] = _flat_mat(Color("#495259"), 0.18, 0.52)
+	materials["car_glass"] = _flat_mat(Color("#0c161f"), 0.04, 0.35)
+	materials["car_rim"] = _flat_mat(Color("#adb6bd"), 0.22, 0.88)
+	materials["car_headlight"] = _emissive_mat(Color("#fff6db"), Color("#ffe6a8"), 3.6)
+	materials["car_taillight"] = _emissive_mat(Color("#e82c22"), Color("#ff2418"), 3.2)
+	materials["lamp_amber"] = _emissive_mat(Color("#ffe29e"), Color("#ff9c33"), 3.8)
+	materials["lamp_halide"] = _emissive_mat(Color("#ecf6ff"), Color("#bfe0ff"), 4.2)
+	materials["neon_green"] = _emissive_mat(Color("#9ef7b2"), Color("#45e06f"), 3.2)
+	materials["neon_red"] = _emissive_mat(Color("#ff5b4d"), Color("#e82e20"), 3.6)
+	materials["neon_blue"] = _emissive_mat(Color("#78dcff"), Color("#28a5e0"), 3.2)
+	materials["ember_glow"] = _emissive_mat(Color("#ff4c1f"), Color("#e02b0b"), 3.0)
+	materials["pickup_glow"] = _emissive_mat(Color("#ffd15c"), Color("#f59e0b"), 2.8)
 	materials["occluder_faded"] = _transparent_mat(Color(0.24, 0.28, 0.34, 0.16), 0.90)
-	materials["lamp_halo"] = _transparent_mat(Color(0.95, 0.68, 0.28, 0.045), 0.95)
-	materials["headlight_cone"] = _transparent_mat(Color(1.0, 0.92, 0.72, 0.055), 0.95)
-	materials["skyline_dark"] = _flat_mat(Color("#080e18"), 0.95, 0.0)
+	materials["lamp_halo"] = _transparent_mat(Color(0.95, 0.68, 0.28, 0.04), 0.95)
+	materials["headlight_cone"] = _transparent_mat(Color(1.0, 0.92, 0.72, 0.045), 0.95)
+	materials["skyline_dark"] = _flat_mat(Color("#090f18"), 0.95, 0.0)
 
 func get_mat(key: String) -> Material:
 	return materials.get(key, materials["concrete_curb"]) as Material
@@ -74,50 +70,214 @@ static func make_character_mat(
 	color: Color,
 	roughness: float,
 	metallic_val: float,
-	rim_col: Color = Color("#58c4ff"),
+	_rim_col: Color = Color("#58c4ff"),
 	flash_col: Color = Color("#ff4433"),
 	flash_amt: float = 0.0,
 	stealth_amt: float = 0.0,
-	with_outline: bool = true
-) -> ShaderMaterial:
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = SHADER_CHARACTER
-	m.set_shader_parameter("base_color", color)
-	m.set_shader_parameter("rim_color", rim_col)
-	m.set_shader_parameter("roughness_val", roughness)
-	m.set_shader_parameter("metallic_val", metallic_val)
-	m.set_shader_parameter("rim_strength", 0.92)
-	m.set_shader_parameter("halftone_strength", 0.30)
-	m.set_shader_parameter("flash_color", flash_col)
-	m.set_shader_parameter("flash_amount", flash_amt)
-	m.set_shader_parameter("stealth_amount", stealth_amt)
-	if with_outline:
-		var out_m: ShaderMaterial = ShaderMaterial.new()
-		out_m.shader = SHADER_OUTLINE
-		out_m.set_shader_parameter("ink_color", Color("#06080e"))
-		out_m.set_shader_parameter("outline_width", 1.1)
-		m.next_pass = out_m
+	_with_outline: bool = false
+) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	var col: Color = color
+	if stealth_amt > 0.01:
+		var lum: float = col.r * 0.299 + col.g * 0.587 + col.b * 0.114
+		col = col.lerp(Color(lum * 0.45, lum * 0.52, lum * 0.65, 1.0), stealth_amt)
+	m.albedo_color = col.lerp(flash_col, flash_amt * 0.55)
+	m.roughness = roughness
+	m.metallic = metallic_val
+	if flash_amt > 0.01:
+		m.emission_enabled = true
+		m.emission = flash_col
+		m.emission_energy_multiplier = flash_amt * 1.15
 	return m
 
-func _street_mat(mode_idx: int, dry: Color, damp: Color, bounce: Color, puddle: float, rain: float) -> ShaderMaterial:
+func _build_puddle_mask() -> ImageTexture:
+	var size: int = 256
+	var img: Image = Image.create(size, size, false, Image.FORMAT_L8)
+	for y: int in range(size):
+		for x: int in range(size):
+			var fx: float = float(x) / float(size) * TAU
+			var fy: float = float(y) / float(size) * TAU
+			var w: float = (sin(fx * 2.0 + cos(fy * 2.0)) * cos(fy * 2.0 - sin(fx)) + 1.0) * 0.5
+			var n: float = _hash2(int(x / 4), int(y / 4), 13) * 0.22
+			var v: float = clampf(w * 0.85 + n, 0.0, 1.0)
+			img.set_pixel(x, y, Color(v, v, v, 1.0))
+	return ImageTexture.create_from_image(img)
+
+func _build_wet_asphalt(puddle_tex: ImageTexture) -> ShaderMaterial:
+	var size: int = 256
+	var albedo: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(size * size)
+	for y: int in range(size):
+		for x: int in range(size):
+			var n: float = _hash2(x, y, 17)
+			var crack_v: float = absf(sin(float(x) * 0.045 + cos(float(y) * 0.04) * 2.2))
+			var crack: float = 0.65 if crack_v < 0.06 else 1.0
+			var v: float = lerpf(0.15, 0.22, n) * crack
+			albedo.set_pixel(x, y, Color(v * 0.92, v * 0.96, v * 1.04, 1.0))
+			heights[y * size + x] = n * 0.45 * crack
+	return _street_shader_mat(albedo, heights, size, puddle_tex, 0.22, 0.55)
+
+func _build_cobblestone(puddle_tex: ImageTexture) -> ShaderMaterial:
+	var size: int = 256
+	var albedo: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(size * size)
+	var cw: int = 32
+	var ch: int = 20
+	for y: int in range(size):
+		var row: int = int(y / ch)
+		var x_off: int = (cw / 2) if (row % 2 == 1) else 0
+		for x: int in range(size):
+			var lx: int = (x + x_off) % cw
+			var ly: int = y % ch
+			var col_id: int = int(((x + x_off) % size) / cw)
+			var sr: float = _hash2(col_id, row, 91)
+			var ex: float = minf(float(lx), float(cw - 1 - lx))
+			var ey: float = minf(float(ly), float(ch - 1 - ly))
+			var bevel: float = clampf(minf(ex, ey) / 4.0, 0.0, 1.0)
+			var grain: float = _hash2(x, y, 33) * 0.08
+			var tone: float = lerpf(0.10, 0.27 + sr * 0.11, bevel) + grain * 0.35
+			albedo.set_pixel(x, y, Color(tone * 0.98, tone * 0.97, tone * 1.03, 1.0))
+			heights[y * size + x] = bevel * (0.78 + sr * 0.22) + grain
+	return _street_shader_mat(albedo, heights, size, puddle_tex, 0.26, 0.48)
+
+func _build_sidewalk_tiles(puddle_tex: ImageTexture) -> ShaderMaterial:
+	var size: int = 256
+	var albedo: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(size * size)
+	for y: int in range(size):
+		for x: int in range(size):
+			var tx: int = x % 64
+			var ty: int = y % 64
+			var groove: float = 0.0 if (tx < 3 or ty < 3 or tx == 32 or ty == 32) else 1.0
+			var dirt: float = _hash2(x, y, 51) * 0.09
+			var c: float = lerpf(0.18, 0.36, groove) - dirt
+			albedo.set_pixel(x, y, Color(c * 1.03, c * 1.00, c * 0.94, 1.0))
+			heights[y * size + x] = groove * 0.65 - dirt
+	return _street_shader_mat(albedo, heights, size, puddle_tex, 0.20, 0.24)
+
+func _street_shader_mat(albedo: Image, heights: PackedFloat32Array, size: int, puddle_tex: ImageTexture, uv_scale: float, puddle_strength: float) -> ShaderMaterial:
+	albedo.generate_mipmaps()
+	var n_img: Image = _heights_to_normal(heights, size)
+	n_img.generate_mipmaps()
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = SHADER_STREET
-	m.set_shader_parameter("surface_mode", mode_idx)
-	m.set_shader_parameter("dry_color", dry)
-	m.set_shader_parameter("damp_color", damp)
-	m.set_shader_parameter("neon_bounce", bounce)
-	m.set_shader_parameter("puddle_level", puddle)
-	m.set_shader_parameter("rain_intensity", rain)
+	m.set_shader_parameter("albedo_tex", ImageTexture.create_from_image(albedo))
+	m.set_shader_parameter("normal_tex", ImageTexture.create_from_image(n_img))
+	m.set_shader_parameter("puddle_tex", puddle_tex)
+	m.set_shader_parameter("uv_scale", uv_scale)
+	m.set_shader_parameter("puddle_strength", puddle_strength)
 	return m
 
-func _facade_mat(mode_idx: int, prim: Color, sec: Color, metal: float) -> ShaderMaterial:
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = SHADER_FACADE
-	m.set_shader_parameter("facade_mode", mode_idx)
-	m.set_shader_parameter("primary_color", prim)
-	m.set_shader_parameter("secondary_color", sec)
-	m.set_shader_parameter("metallic_val", metal)
-	return m
+func _build_brick_wall() -> StandardMaterial3D:
+	var size: int = 256
+	var albedo: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var rough: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(size * size)
+	for y: int in range(size):
+		var row: int = int(y / 18)
+		var x_off: int = 18 if (row % 2 == 1) else 0
+		var damp: float = clampf(0.65 + float(y) / float(size) * 0.35, 0.65, 1.0)
+		for x: int in range(size):
+			var bx: int = (x + x_off) % 36
+			var by: int = y % 18
+			var mortar: float = 0.0 if (bx < 3 or by < 3) else 1.0
+			var v: float = _hash2(int((x + x_off) / 36), row, 71)
+			albedo.set_pixel(x, y, Color(lerpf(0.22, 0.44 + v * 0.12, mortar) * damp, lerpf(0.20, 0.23 + v * 0.05, mortar) * damp, lerpf(0.19, 0.20 + v * 0.04, mortar) * damp, 1.0))
+			var rv: float = lerpf(0.94, 0.80, mortar)
+			rough.set_pixel(x, y, Color(rv, rv, rv, 1.0))
+			heights[y * size + x] = mortar * 0.78
+	return _pbr_mat(albedo, rough, heights, size, Vector3(3.0, 2.0, 1.0), 0.95)
+
+func _build_plaster_wall() -> StandardMaterial3D:
+	var size: int = 256
+	var albedo: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var rough: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(size * size)
+	for y: int in range(size):
+		var damp: float = clampf(0.68 + float(size - y) / float(size) * 0.32, 0.68, 1.0)
+		for x: int in range(size):
+			var n: float = _hash2(x, y, 103) * 0.10
+			var c: float = (0.36 + n) * damp
+			albedo.set_pixel(x, y, Color(c * 1.02, c * 0.98, c * 0.92, 1.0))
+			rough.set_pixel(x, y, Color(0.86, 0.86, 0.86, 1.0))
+			heights[y * size + x] = n * 2.2
+	return _pbr_mat(albedo, rough, heights, size, Vector3(2.5, 2.0, 1.0), 0.48)
+
+func _build_corrugated_shutter() -> StandardMaterial3D:
+	var size: int = 128
+	var albedo: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var rough: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(size * size)
+	for y: int in range(size):
+		var wave: float = (sin(float(y) * TAU / 12.0) + 1.0) * 0.5
+		for x: int in range(size):
+			var rust: float = clampf((_hash2(int(x / 5), int(y / 6), 19) - 0.66) * 2.4, 0.0, 1.0)
+			var base: float = lerpf(0.24, 0.45, wave)
+			albedo.set_pixel(x, y, Color(base + rust * 0.14, base + rust * 0.05, base + 0.03, 1.0))
+			var rv: float = lerpf(0.38, 0.82, rust)
+			rough.set_pixel(x, y, Color(rv, rv, rv, 1.0))
+			heights[y * size + x] = wave
+	var mat: StandardMaterial3D = _pbr_mat(albedo, rough, heights, size, Vector3(2.0, 2.0, 1.0), 1.1)
+	mat.metallic = 0.62
+	return mat
+
+func _build_club_mural() -> StandardMaterial3D:
+	var size: int = 256
+	var albedo: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var rough: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(size * size)
+	for y: int in range(size):
+		for x: int in range(size):
+			var grime: float = _hash2(x, y, 41) * 0.08
+			var col: Color = Color(0.06, 0.44, 0.40, 1.0)
+			if y > 80 and y < 176:
+				col = Color(0.90, 0.86, 0.76, 1.0)
+			if y >= 112 and y <= 144:
+				col = Color(0.92, 0.60, 0.08, 1.0)
+			var dx: int = absi(x - 128)
+			var dy: int = absi(y - 128)
+			if dx + dy < 38:
+				col = Color(0.84, 0.18, 0.16, 1.0)
+			albedo.set_pixel(x, y, col.darkened(grime))
+			rough.set_pixel(x, y, Color(0.78, 0.78, 0.78, 1.0))
+			heights[y * size + x] = grime * 2.0
+	return _pbr_mat(albedo, rough, heights, size, Vector3(1.0, 1.0, 1.0), 0.32)
+
+func _pbr_mat(albedo: Image, rough: Image, heights: PackedFloat32Array, size: int, uv_scale: Vector3, normal_scale: float) -> StandardMaterial3D:
+	albedo.generate_mipmaps()
+	rough.generate_mipmaps()
+	var normal_img: Image = _heights_to_normal(heights, size)
+	normal_img.generate_mipmaps()
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_texture = ImageTexture.create_from_image(albedo)
+	mat.roughness_texture = ImageTexture.create_from_image(rough)
+	mat.normal_enabled = true
+	mat.normal_scale = normal_scale
+	mat.normal_texture = ImageTexture.create_from_image(normal_img)
+	mat.uv1_scale = uv_scale
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return mat
+
+func _heights_to_normal(heights: PackedFloat32Array, size: int) -> Image:
+	var img: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y: int in range(size):
+		var ym: int = (y - 1 + size) % size
+		var yp: int = (y + 1) % size
+		for x: int in range(size):
+			var xm: int = (x - 1 + size) % size
+			var xp: int = (x + 1) % size
+			var dx: float = (heights[y * size + xp] - heights[y * size + xm]) * 2.2
+			var dy: float = (heights[yp * size + x] - heights[ym * size + x]) * 2.2
+			var n: Vector3 = Vector3(-dx, -dy, 1.0).normalized()
+			img.set_pixel(x, y, Color(n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, n.z * 0.5 + 0.5, 1.0))
+	return img
 
 func _trapo_mat(prim: Color, stripe: Color, diag: bool) -> ShaderMaterial:
 	var m: ShaderMaterial = ShaderMaterial.new()
@@ -125,8 +285,8 @@ func _trapo_mat(prim: Color, stripe: Color, diag: bool) -> ShaderMaterial:
 	m.set_shader_parameter("col_primary", prim)
 	m.set_shader_parameter("col_stripe", stripe)
 	m.set_shader_parameter("diagonal_sash", diag)
-	m.set_shader_parameter("wind_speed", 3.4)
-	m.set_shader_parameter("wind_amp", 0.14)
+	m.set_shader_parameter("wind_speed", 3.0)
+	m.set_shader_parameter("wind_amp", 0.12)
 	return m
 
 func _window_mat(warm: Color, tv: Color, tv_mix: float) -> ShaderMaterial:
@@ -137,17 +297,10 @@ func _window_mat(warm: Color, tv: Color, tv_mix: float) -> ShaderMaterial:
 	m.set_shader_parameter("tv_mix", tv_mix)
 	return m
 
-func _noir_prop_mat(color: Color, roughness: float, metallic: float, rim: Color) -> ShaderMaterial:
-	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = SHADER_CHARACTER
-	m.set_shader_parameter("base_color", color)
-	m.set_shader_parameter("rim_color", rim)
-	m.set_shader_parameter("roughness_val", roughness)
-	m.set_shader_parameter("metallic_val", metallic)
-	m.set_shader_parameter("rim_strength", 0.55)
-	m.set_shader_parameter("halftone_strength", 0.15)
-	m.next_pass = _shared_outline_mat
-	return m
+func _hash2(x: int, y: int, seed_val: int) -> float:
+	var n: int = (x * 374761393 + y * 668265263 + seed_val * 1442695041) & 0x7fffffff
+	n = (n ^ (n >> 13)) * 1274126177
+	return float((n ^ (n >> 16)) & 0xffff) / 65535.0
 
 func _flat_mat(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -162,7 +315,7 @@ func _emissive_mat(color: Color, emission: Color, energy: float) -> StandardMate
 	mat.emission_enabled = true
 	mat.emission = emission
 	mat.emission_energy_multiplier = energy
-	mat.roughness = 0.25
+	mat.roughness = 0.28
 	return mat
 
 func _transparent_mat(color: Color, roughness: float) -> StandardMaterial3D:

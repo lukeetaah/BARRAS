@@ -376,10 +376,31 @@ func _build_zone_a_pasaje(camera_rig: CameraRig) -> void:
 	_spawn_visual_box("ParadaPosteR", Vector3(-6.4, 1.2, -6.9), Vector3(0.10, 2.3, 0.10), _mat_lib.get_mat("dark_metal"))
 	_spawn_visual_box("ParadaBanco", Vector3(-7.4, 0.48, -6.6), Vector3(1.7, 0.12, 0.45), _mat_lib.get_mat("concrete_curb"))
 
-	# Sodium Streetlamp + Billowing Overhead Barra Trapos
-	_spawn_cylinder_static("LampPole", Vector3(-4.0, 3.2, 4.9), 0.10, 6.4, _mat_lib.get_mat("dark_metal"))
-	_spawn_visual_box("LampArm", Vector3(-4.0, 6.3, 3.4), Vector3(0.12, 0.12, 3.0), _mat_lib.get_mat("dark_metal"))
-	_spawn_visual_box("LampBulb", Vector3(-4.0, 6.18, 2.0), Vector3(0.45, 0.14, 0.28), _mat_lib.get_mat("lamp_amber"))
+	# Curved Gooseneck Sodium Streetlamp + Billowing Overhead Barra Trapos
+	var pole_inst: MeshInstance3D = MeshInstance3D.new()
+	pole_inst.mesh = MeshSculptor.build_gooseneck_pole(6.2, 2.9)
+	pole_inst.position = Vector3(-4.0, 0.0, 4.9)
+	pole_inst.material_override = _mat_lib.get_mat("dark_metal")
+	add_child(pole_inst)
+	var pole_body: StaticBody3D = StaticBody3D.new()
+	pole_body.collision_layer = 1
+	pole_body.collision_mask = 0
+	pole_body.position = Vector3(-4.0, 3.1, 4.9)
+	var pcol: CollisionShape3D = CollisionShape3D.new()
+	var pcyl: CylinderShape3D = CylinderShape3D.new()
+	pcyl.radius = 0.12
+	pcyl.height = 6.2
+	pcol.shape = pcyl
+	pole_body.add_child(pcol)
+	add_child(pole_body)
+	_spawn_visual_box("LampBulb", Vector3(-4.0, 6.02, 2.0), Vector3(0.36, 0.12, 0.24), _mat_lib.get_mat("lamp_amber"))
+
+	# Urban Porteño Street Trees & Organic Trash Bags
+	_spawn_street_tree("TreeWest", Vector3(-10.2, 0.0, 6.6))
+	_spawn_street_tree("TreePatio", Vector3(14.5, 0.0, -7.2))
+	_spawn_trash_bag(Vector3(3.1, 0.0, -3.4))
+	_spawn_trash_bag(Vector3(3.5, 0.0, -3.1))
+	_spawn_trash_bag(Vector3(-6.7, 0.0, 5.2))
 
 	lamp_halo_mesh = MeshInstance3D.new()
 	var cone: CylinderMesh = CylinderMesh.new()
@@ -488,15 +509,17 @@ func _build_zone_b_patio(camera_rig: CameraRig) -> void:
 	_spawn_visual_box("SalidaFrame", Vector3(27.8, 1.4, 0.0), Vector3(0.45, 2.8, 3.0), _mat_lib.get_mat("neon_red"))
 
 func _build_atmosphere_particles(perf_profile: PerformanceProfile) -> void:
-	var ratio: float = perf_profile.get_particle_ratio() if perf_profile != null else 0.75
+	var ratio: float = perf_profile.get_particle_ratio() if perf_profile != null else 0.70
+	if ratio <= 0.40:
+		return
 
-	# 1. Nocturnal slanted storm rain
+	# Lean nocturnal storm rain (low GPU cost, disabled in ECO)
 	var rain: GPUParticles3D = GPUParticles3D.new()
 	rain.name = "StormRainParticles"
 	rain.position = Vector3(8.0, 11.0, 0.0)
-	rain.amount = maxi(48, int(360.0 * ratio))
-	rain.lifetime = 0.68
-	rain.preprocess = 0.5
+	rain.amount = maxi(32, int(96.0 * ratio))
+	rain.lifetime = 0.65
+	rain.preprocess = 0.4
 	rain.visibility_aabb = AABB(Vector3(-24.0, -12.0, -14.0), Vector3(48.0, 14.0, 28.0))
 	var r_mat: ParticleProcessMaterial = ParticleProcessMaterial.new()
 	r_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -508,28 +531,28 @@ func _build_atmosphere_particles(perf_profile: PerformanceProfile) -> void:
 	r_mat.gravity = Vector3(0.0, -10.0, 0.0)
 	rain.process_material = r_mat
 	var drop_mesh: BoxMesh = BoxMesh.new()
-	drop_mesh.size = Vector3(0.015, 0.55, 0.015)
+	drop_mesh.size = Vector3(0.015, 0.50, 0.015)
 	var drop_mat: StandardMaterial3D = StandardMaterial3D.new()
-	drop_mat.albedo_color = Color(0.68, 0.85, 1.0, 0.28)
+	drop_mat.albedo_color = Color(0.68, 0.85, 1.0, 0.26)
 	drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	drop_mesh.material = drop_mat
 	rain.draw_pass_1 = drop_mesh
 	add_child(rain)
 
-	# 2. Rising embers from fire drums
-	for drum_pos: Vector3 in [Vector3(-6.2, 1.1, 4.4), Vector3(8.2, 1.1, -4.6), Vector3(17.0, 1.1, 4.2)]:
+	# Rising embers from fire drums
+	for drum_pos: Vector3 in [Vector3(-6.2, 1.1, 4.4), Vector3(8.2, 1.1, -4.6)]:
 		var embers: GPUParticles3D = GPUParticles3D.new()
 		embers.position = drum_pos
-		embers.amount = maxi(8, int(24.0 * ratio))
-		embers.lifetime = 1.6
+		embers.amount = maxi(6, int(12.0 * ratio))
+		embers.lifetime = 1.5
 		var e_mat: ParticleProcessMaterial = ParticleProcessMaterial.new()
 		e_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-		e_mat.emission_sphere_radius = 0.25
+		e_mat.emission_sphere_radius = 0.24
 		e_mat.direction = Vector3(0.15, 1.0, 0.0)
-		e_mat.spread = 22.0
+		e_mat.spread = 20.0
 		e_mat.initial_velocity_min = 1.2
-		e_mat.initial_velocity_max = 2.6
+		e_mat.initial_velocity_max = 2.4
 		e_mat.gravity = Vector3(0.3, 0.5, 0.0)
 		embers.process_material = e_mat
 		var spark_mesh: BoxMesh = BoxMesh.new()
@@ -538,22 +561,22 @@ func _build_atmosphere_particles(perf_profile: PerformanceProfile) -> void:
 		embers.draw_pass_1 = spark_mesh
 		add_child(embers)
 
-	# 3. Soft translucent smoke over the Choripan stand
+	# Soft translucent smoke over the Choripan stand
 	var smoke: GPUParticles3D = GPUParticles3D.new()
 	smoke.name = "ChoripanSmokeParticles"
 	smoke.position = Vector3(5.8, 1.15, 5.4)
-	smoke.amount = maxi(8, int(20.0 * ratio))
-	smoke.lifetime = 2.2
+	smoke.amount = maxi(5, int(10.0 * ratio))
+	smoke.lifetime = 2.0
 	var s_mat: ParticleProcessMaterial = ParticleProcessMaterial.new()
 	s_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	s_mat.emission_box_extents = Vector3(0.75, 0.08, 0.35)
 	s_mat.direction = Vector3(0.1, 1.0, -0.08)
 	s_mat.spread = 15.0
 	s_mat.initial_velocity_min = 0.65
-	s_mat.initial_velocity_max = 1.15
+	s_mat.initial_velocity_max = 1.10
 	s_mat.gravity = Vector3(0.1, 0.2, 0.0)
 	s_mat.scale_min = 0.6
-	s_mat.scale_max = 1.6
+	s_mat.scale_max = 1.5
 	smoke.process_material = s_mat
 	var puff_mesh: SphereMesh = SphereMesh.new()
 	puff_mesh.radius = 0.18
@@ -811,9 +834,12 @@ func _spawn_static_box_ref(node_name: String, pos: Vector3, box_size: Vector3, m
 	body.position = pos
 
 	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
-	var box: BoxMesh = BoxMesh.new()
-	box.size = box_size
-	mesh_inst.mesh = box
+	if box_size.y >= 0.8 and box_size.x <= 8.0 and box_size.z <= 8.0:
+		mesh_inst.mesh = MeshSculptor.build_chamfered_box(box_size, 0.08)
+	else:
+		var box: BoxMesh = BoxMesh.new()
+		box.size = box_size
+		mesh_inst.mesh = box
 	mesh_inst.material_override = mat
 	body.add_child(mesh_inst)
 
@@ -825,6 +851,43 @@ func _spawn_static_box_ref(node_name: String, pos: Vector3, box_size: Vector3, m
 
 	add_child(body)
 	return [body, mesh_inst]
+
+func _spawn_street_tree(tree_name: String, pos: Vector3) -> void:
+	var tree_body: StaticBody3D = StaticBody3D.new()
+	tree_body.name = tree_name
+	tree_body.collision_layer = 1
+	tree_body.collision_mask = 0
+	tree_body.position = pos
+	var trunk: MeshInstance3D = MeshInstance3D.new()
+	trunk.mesh = MeshSculptor.build_tree_trunk(3.3)
+	trunk.material_override = _mat_lib.get_mat("tree_bark")
+	tree_body.add_child(trunk)
+	for offset: Vector3 in [Vector3(0.0, 3.6, 0.0), Vector3(0.7, 3.1, 0.3), Vector3(-0.6, 3.2, -0.4)]:
+		var crown: MeshInstance3D = MeshInstance3D.new()
+		var sph: SphereMesh = SphereMesh.new()
+		sph.radius = 1.05
+		sph.height = 1.85
+		sph.radial_segments = 10
+		sph.rings = 6
+		crown.mesh = sph
+		crown.position = offset
+		crown.material_override = _mat_lib.get_mat("tree_leaves")
+		tree_body.add_child(crown)
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var cyl: CylinderShape3D = CylinderShape3D.new()
+	cyl.radius = 0.25
+	cyl.height = 3.2
+	col.shape = cyl
+	col.position.y = 1.6
+	tree_body.add_child(col)
+	add_child(tree_body)
+
+func _spawn_trash_bag(pos: Vector3) -> void:
+	var bag: MeshInstance3D = MeshInstance3D.new()
+	bag.mesh = MeshSculptor.build_trash_bag()
+	bag.position = pos
+	bag.material_override = _mat_lib.get_mat("trash_bag")
+	add_child(bag)
 
 func _spawn_visual_box(node_name: String, pos: Vector3, box_size: Vector3, mat: Material) -> void:
 	var mesh_inst: MeshInstance3D = MeshInstance3D.new()

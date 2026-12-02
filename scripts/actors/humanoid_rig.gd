@@ -1,7 +1,7 @@
 class_name HumanoidRig
 extends Node3D
 
-## Sculpted graphic-novel humanoid rig using MeshSculptor ArrayMeshes + Noir cel/halftone/ink-outline shaders.
+## Realistic Rockstar-style adult humanoid rig (1:7.5 proportions, zero BoxMesh blocks, sculpted jersey bands & headgear).
 
 const SCULPTOR_SCRIPT: Script = preload("res://scripts/world/mesh_sculptor.gd")
 const MAT_LIB_SCRIPT: Script = preload("res://scripts/world/porteno_materials.gd")
@@ -36,12 +36,12 @@ var weapon_anchor: MeshInstance3D
 
 var _torso_mesh: MeshInstance3D
 var _shadow_disc: MeshInstance3D
-var _mat_jacket: ShaderMaterial
-var _mat_flash_hurt: ShaderMaterial
-var _mat_flash_windup: ShaderMaterial
-var _mat_flash_block: ShaderMaterial
-var _mat_flash_stealth: ShaderMaterial
-var _active_jacket_mat: ShaderMaterial
+var _mat_jacket: StandardMaterial3D
+var _mat_flash_hurt: StandardMaterial3D
+var _mat_flash_windup: StandardMaterial3D
+var _mat_flash_block: StandardMaterial3D
+var _mat_flash_stealth: StandardMaterial3D
+var _active_jacket_mat: StandardMaterial3D
 var _stride_phase: float = 0.0
 
 static func _ensure_mesh_cache() -> void:
@@ -55,6 +55,12 @@ static func _ensure_mesh_cache() -> void:
 	_cached_meshes["calf_pant"] = MeshSculptor.build_calf_pant()
 	_cached_meshes["sneaker"] = MeshSculptor.build_sneaker()
 	_cached_meshes["hair"] = MeshSculptor.build_hair_swoop()
+	_cached_meshes["visor"] = MeshSculptor.build_curved_visor()
+	_cached_meshes["beard_full"] = MeshSculptor.build_sculpted_beard(true)
+	_cached_meshes["beard_goatee"] = MeshSculptor.build_sculpted_beard(false)
+	_cached_meshes["band_chest"] = MeshSculptor.build_sculpted_band(0.22, 0.36, 0.214, 0.142, 0.236, 0.150)
+	_cached_meshes["band_sash"] = MeshSculptor.build_sculpted_band(0.10, 0.42, 0.172, 0.128, 0.232, 0.148)
+	_cached_meshes["band_vest"] = MeshSculptor.build_sculpted_band(0.16, 0.43, 0.194, 0.138, 0.240, 0.154)
 
 func build_rig(config: Dictionary) -> void:
 	_ensure_mesh_cache()
@@ -69,21 +75,20 @@ func build_rig(config: Dictionary) -> void:
 	var beard_style: String = String(config.get("beard_style", "stubble"))
 	var jersey_pattern: String = String(config.get("jersey_pattern", "horizontal_band"))
 
-	var rim_col: Color = stripe_col.lightened(0.35)
-	_mat_jacket = PortenoMaterials.make_character_mat(jacket_col, 0.64, 0.05, rim_col)
-	_mat_flash_hurt = PortenoMaterials.make_character_mat(jacket_col, 0.45, 0.0, Color("#ff5b4d"), Color("#ff3b28"), 0.85)
-	_mat_flash_windup = PortenoMaterials.make_character_mat(jacket_col, 0.45, 0.0, Color("#ff8a3d"), Color("#ff6624"), 0.72)
-	_mat_flash_block = PortenoMaterials.make_character_mat(jacket_col, 0.50, 0.0, Color("#5ce898"), Color("#38d67a"), 0.65)
-	_mat_flash_stealth = PortenoMaterials.make_character_mat(jacket_col, 0.85, 0.0, Color("#3e5466"), Color.BLACK, 0.0, 0.85)
+	_mat_jacket = PortenoMaterials.make_character_mat(jacket_col, 0.64, 0.04)
+	_mat_flash_hurt = PortenoMaterials.make_character_mat(jacket_col, 0.45, 0.0, Color.WHITE, Color("#ff3b28"), 0.85)
+	_mat_flash_windup = PortenoMaterials.make_character_mat(jacket_col, 0.45, 0.0, Color.WHITE, Color("#ff6624"), 0.72)
+	_mat_flash_block = PortenoMaterials.make_character_mat(jacket_col, 0.50, 0.0, Color.WHITE, Color("#38d67a"), 0.65)
+	_mat_flash_stealth = PortenoMaterials.make_character_mat(jacket_col, 0.85, 0.0, Color.WHITE, Color.BLACK, 0.0, 0.85)
 	_active_jacket_mat = _mat_jacket
 
-	var mat_stripe: ShaderMaterial = PortenoMaterials.make_character_mat(stripe_col, 0.62, 0.06, rim_col)
-	var mat_pants: ShaderMaterial = PortenoMaterials.make_character_mat(pants_col, 0.82, 0.02, Color("#4a6e91"))
-	var mat_skin: ShaderMaterial = PortenoMaterials.make_character_mat(skin_col, 0.54, 0.0, Color("#ffbe8c"))
-	var mat_shoe: ShaderMaterial = PortenoMaterials.make_character_mat(shoe_col, 0.36, 0.12, Color("#9ad4ff"))
-	var mat_hair: ShaderMaterial = PortenoMaterials.make_character_mat(Color("#171312"), 0.72, 0.05, Color("#5a7696"))
-	var mat_eye_white: StandardMaterial3D = _unshaded_mat(Color("#f7f4ec"))
-	var mat_gold: ShaderMaterial = PortenoMaterials.make_character_mat(Color("#facc15"), 0.22, 0.85, Color("#fff3a8"))
+	var mat_stripe: StandardMaterial3D = PortenoMaterials.make_character_mat(stripe_col, 0.62, 0.06)
+	var mat_pants: StandardMaterial3D = PortenoMaterials.make_character_mat(pants_col, 0.84, 0.02)
+	var mat_skin: StandardMaterial3D = PortenoMaterials.make_character_mat(skin_col, 0.52, 0.0)
+	var mat_shoe: StandardMaterial3D = PortenoMaterials.make_character_mat(shoe_col, 0.40, 0.10)
+	var mat_hair: StandardMaterial3D = PortenoMaterials.make_character_mat(Color("#171312"), 0.72, 0.04)
+	var mat_eye: StandardMaterial3D = PortenoMaterials.make_character_mat(Color("#121216"), 0.20, 0.0)
+	var mat_gold: StandardMaterial3D = PortenoMaterials.make_character_mat(Color("#facc15"), 0.24, 0.82)
 
 	# Contact blob shadow
 	_shadow_disc = MeshInstance3D.new()
@@ -91,70 +96,66 @@ func build_rig(config: Dictionary) -> void:
 	sh_cyl.top_radius = 0.42 * build_scale
 	sh_cyl.bottom_radius = 0.44 * build_scale
 	sh_cyl.height = 0.01
-	sh_cyl.radial_segments = 16
+	sh_cyl.radial_segments = 14
 	_shadow_disc.mesh = sh_cyl
 	_shadow_disc.position = Vector3(0.0, 0.015, 0.0)
 	var sh_mat: StandardMaterial3D = StandardMaterial3D.new()
-	sh_mat.albedo_color = Color(0.02, 0.03, 0.05, 0.58)
+	sh_mat.albedo_color = Color(0.02, 0.03, 0.04, 0.54)
 	sh_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sh_mat.roughness = 0.98
 	_shadow_disc.material_override = sh_mat
 	add_child(_shadow_disc)
 
 	hips = Node3D.new()
-	hips.position = Vector3(0.0, 0.92, 0.0)
+	hips.position = Vector3(0.0, 0.94, 0.0)
 	hips.scale = Vector3(build_scale, 1.0, build_scale)
 	add_child(hips)
 
-	_add_capsule(hips, 0.142, 0.30, Vector3.ZERO, Vector3(0.0, 0.0, PI * 0.5), mat_pants)
+	_add_capsule(hips, 0.138, 0.28, Vector3.ZERO, Vector3(0.0, 0.0, PI * 0.5), mat_pants)
 
 	spine = Node3D.new()
 	spine.position = Vector3(0.0, 0.04, 0.0)
 	hips.add_child(spine)
 
-	# Sculpted V-taper athletic torso
 	_torso_mesh = _add_mesh_inst(spine, _cached_meshes["torso"] as ArrayMesh, Vector3.ZERO, _mat_jacket)
 	_build_jersey_pattern(spine, jersey_pattern, mat_stripe, mat_gold)
 
-	# Sculpted Head & Jawline
+	# Realistic adult head (1:7.5 proportion, sculpted cranium & jawline)
 	head_pivot = Node3D.new()
-	head_pivot.position = Vector3(0.0, 0.49, 0.0)
+	head_pivot.position = Vector3(0.0, 0.51, 0.0)
 	spine.add_child(head_pivot)
 	_add_mesh_inst(head_pivot, _cached_meshes["head"] as ArrayMesh, Vector3.ZERO, mat_skin)
 
-	# Sharp graphic-novel eyes & brow ridge (no bulging marbles)
+	# Subtle recessed dark eye sockets & brow shadow (no cartoon white rectangles)
 	for side: float in [-1.0, 1.0]:
-		_add_box(head_pivot, Vector3(0.036, 0.014, 0.014), Vector3(side * 0.042, 0.212, 0.114), Vector3(0.0, 0.0, -side * 0.10), mat_eye_white)
-		_add_box(head_pivot, Vector3(0.018, 0.013, 0.016), Vector3(side * 0.041, 0.212, 0.116), Vector3.ZERO, mat_hair)
-		_add_box(head_pivot, Vector3(0.046, 0.013, 0.022), Vector3(side * 0.043, 0.232, 0.118), Vector3(0.0, 0.0, -side * 0.22), mat_hair)
+		_add_capsule(head_pivot, 0.010, 0.026, Vector3(side * 0.032, 0.165, 0.092), Vector3(0.0, 0.0, PI * 0.5 - side * 0.12), mat_eye)
 
 	if beard_style == "thick_beard":
-		_add_box(head_pivot, Vector3(0.155, 0.095, 0.110), Vector3(0.0, 0.118, 0.055), Vector3(0.12, 0.0, 0.0), mat_hair)
+		_add_mesh_inst(head_pivot, _cached_meshes["beard_full"] as ArrayMesh, Vector3.ZERO, mat_hair)
 	elif beard_style == "goatee":
-		_add_box(head_pivot, Vector3(0.068, 0.072, 0.065), Vector3(0.0, 0.115, 0.088), Vector3(0.15, 0.0, 0.0), mat_hair)
+		_add_mesh_inst(head_pivot, _cached_meshes["beard_goatee"] as ArrayMesh, Vector3.ZERO, mat_hair)
 	elif beard_style == "stubble":
-		_add_box(head_pivot, Vector3(0.135, 0.055, 0.088), Vector3(0.0, 0.122, 0.054), Vector3(0.10, 0.0, 0.0), PortenoMaterials.make_character_mat(Color("#47372d"), 0.88, 0.0, Color("#58c4ff"), Color.BLACK, 0.0, 0.0, false))
+		_add_mesh_inst(head_pivot, _cached_meshes["beard_full"] as ArrayMesh, Vector3.ZERO, PortenoMaterials.make_character_mat(Color("#47372d"), 0.88, 0.0))
 
 	if headgear == "cap":
-		_add_mesh_inst(head_pivot, _cached_meshes["hair"] as ArrayMesh, Vector3(0.0, -0.01, 0.0), mat_stripe)
-		_add_box(head_pivot, Vector3(0.155, 0.022, 0.115), Vector3(0.0, 0.255, 0.128), Vector3(0.14, 0.0, 0.0), mat_stripe)
+		_add_mesh_inst(head_pivot, _cached_meshes["hair"] as ArrayMesh, Vector3(0.0, -0.005, 0.0), mat_stripe)
+		_add_mesh_inst(head_pivot, _cached_meshes["visor"] as ArrayMesh, Vector3.ZERO, mat_stripe)
 	elif headgear == "piluso":
-		_add_tapered(head_pivot, 0.102, 0.122, 0.095, Vector3(0.0, 0.295, 0.0), mat_stripe)
-		_add_tapered(head_pivot, 0.135, 0.178, 0.026, Vector3(0.0, 0.245, 0.0), _mat_jacket)
+		_add_tapered(head_pivot, 0.086, 0.102, 0.075, Vector3(0.0, 0.225, 0.0), mat_stripe)
+		_add_tapered(head_pivot, 0.112, 0.155, 0.022, Vector3(0.0, 0.185, 0.0), _mat_jacket)
 	elif headgear == "bandana":
 		_add_mesh_inst(head_pivot, _cached_meshes["hair"] as ArrayMesh, Vector3.ZERO, mat_hair)
-		_add_tapered(head_pivot, 0.116, 0.116, 0.052, Vector3(0.0, 0.255, 0.008), mat_stripe)
-		_add_box(head_pivot, Vector3(0.036, 0.12, 0.022), Vector3(0.022, 0.22, -0.128), Vector3(-0.45, 0.0, 0.25), mat_stripe)
+		_add_tapered(head_pivot, 0.095, 0.095, 0.042, Vector3(0.0, 0.205, 0.005), mat_stripe)
 	elif headgear == "hood":
 		_add_mesh_inst(head_pivot, _cached_meshes["hair"] as ArrayMesh, Vector3(0.0, 0.01, -0.01), _mat_jacket)
-		_add_tapered(head_pivot, 0.124, 0.138, 0.16, Vector3(0.0, 0.18, -0.015), _mat_jacket)
+		_add_tapered(head_pivot, 0.105, 0.118, 0.14, Vector3(0.0, 0.14, -0.015), _mat_jacket)
 	elif headgear == "beanie":
-		_add_mesh_inst(head_pivot, _cached_meshes["hair"] as ArrayMesh, Vector3(0.0, 0.005, 0.0), mat_stripe)
+		_add_mesh_inst(head_pivot, _cached_meshes["hair"] as ArrayMesh, Vector3(0.0, 0.004, 0.0), mat_stripe)
 	else:
 		_add_mesh_inst(head_pivot, _cached_meshes["hair"] as ArrayMesh, Vector3.ZERO, mat_hair)
 
-	# Sculpted Arms & Clenched Fists
-	var sleeve_mat: ShaderMaterial = mat_stripe if jersey_pattern == "vertical_stripes" else _mat_jacket
+	# Sculpted Arms & Fists
+	var sleeve_mat: StandardMaterial3D = mat_stripe if jersey_pattern == "vertical_stripes" else _mat_jacket
 	shoulder_l = Node3D.new()
 	shoulder_l.position = Vector3(-0.242, 0.43, 0.008)
 	spine.add_child(shoulder_l)
@@ -173,7 +174,7 @@ func build_rig(config: Dictionary) -> void:
 	shoulder_r.add_child(elbow_r)
 	_add_mesh_inst(elbow_r, _cached_meshes["forearm_fist"] as ArrayMesh, Vector3.ZERO, mat_skin)
 
-	weapon_anchor = _add_tapered(elbow_r, 0.028, 0.036, 0.96, Vector3(0.0, -0.28, 0.46), PortenoMaterials.make_character_mat(Color("#c4cdd4"), 0.25, 0.88, Color("#ffd15c")))
+	weapon_anchor = _add_tapered(elbow_r, 0.026, 0.034, 0.96, Vector3(0.0, -0.28, 0.46), PortenoMaterials.make_character_mat(Color("#b8c2c9"), 0.25, 0.85))
 	weapon_anchor.rotation.x = PI * 0.5
 	weapon_anchor.visible = false
 
@@ -198,20 +199,21 @@ func build_rig(config: Dictionary) -> void:
 	_add_mesh_inst(knee_r, _cached_meshes["calf_pant"] as ArrayMesh, Vector3.ZERO, mat_pants)
 	_add_mesh_inst(knee_r, _cached_meshes["sneaker"] as ArrayMesh, Vector3.ZERO, mat_shoe)
 
-func _build_jersey_pattern(parent: Node3D, pattern: String, mat_stripe: ShaderMaterial, mat_gold: ShaderMaterial) -> void:
+func _build_jersey_pattern(parent: Node3D, pattern: String, mat_stripe: StandardMaterial3D, mat_gold: StandardMaterial3D) -> void:
 	match pattern:
 		"vertical_stripes":
-			_add_box(parent, Vector3(0.145, 0.44, 0.275), Vector3(0.0, 0.25, 0.015), Vector3.ZERO, mat_stripe)
-			_add_tapered(parent, 0.115, 0.132, 0.07, Vector3(0.0, 0.49, 0.0), mat_stripe)
+			_add_mesh_inst(parent, _cached_meshes["band_sash"] as ArrayMesh, Vector3.ZERO, mat_stripe)
+			_add_tapered(parent, 0.112, 0.128, 0.06, Vector3(0.0, 0.49, 0.0), mat_stripe)
 		"diagonal_sash":
-			_add_box(parent, Vector3(0.105, 0.56, 0.295), Vector3(0.0, 0.24, 0.012), Vector3(0.0, 0.0, 0.62), mat_stripe)
-			_add_tapered(parent, 0.115, 0.132, 0.07, Vector3(0.0, 0.49, 0.0), mat_stripe)
+			var sash: MeshInstance3D = _add_mesh_inst(parent, _cached_meshes["band_sash"] as ArrayMesh, Vector3.ZERO, mat_stripe)
+			sash.rotation.z = 0.35
+			_add_tapered(parent, 0.112, 0.128, 0.06, Vector3(0.0, 0.49, 0.0), mat_stripe)
 		"boss_vest":
-			_add_box(parent, Vector3(0.455, 0.18, 0.295), Vector3(0.0, 0.28, 0.014), Vector3.ZERO, mat_stripe)
-			_add_tapered(parent, 0.122, 0.138, 0.06, Vector3(0.0, 0.49, 0.0), mat_gold)
+			_add_mesh_inst(parent, _cached_meshes["band_vest"] as ArrayMesh, Vector3.ZERO, mat_stripe)
+			_add_tapered(parent, 0.120, 0.135, 0.06, Vector3(0.0, 0.49, 0.0), mat_gold)
 		_:
-			_add_box(parent, Vector3(0.435, 0.16, 0.285), Vector3(0.0, 0.29, 0.014), Vector3.ZERO, mat_stripe)
-			_add_tapered(parent, 0.115, 0.132, 0.07, Vector3(0.0, 0.49, 0.0), mat_stripe)
+			_add_mesh_inst(parent, _cached_meshes["band_chest"] as ArrayMesh, Vector3.ZERO, mat_stripe)
+			_add_tapered(parent, 0.112, 0.128, 0.06, Vector3(0.0, 0.49, 0.0), mat_stripe)
 
 func set_weapon_visible(active: bool) -> void:
 	if weapon_anchor != null:
@@ -220,7 +222,7 @@ func set_weapon_visible(active: bool) -> void:
 func set_jacket_state(state_name: StringName) -> void:
 	if _torso_mesh == null:
 		return
-	var target: ShaderMaterial = _mat_jacket
+	var target: StandardMaterial3D = _mat_jacket
 	match state_name:
 		&"hurt":
 			target = _mat_flash_hurt
@@ -240,7 +242,7 @@ func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 	var blend_speed: float = 34.0 if pose in [Pose.WINDUP, Pose.STRIKE, Pose.DODGE] else 18.0
 	var blend: float = clampf(delta * blend_speed, 0.0, 1.0)
 
-	var target_hips_y: float = 0.92
+	var target_hips_y: float = 0.94
 	var target_hips_rx: float = 0.0
 	var target_spine_rx: float = 0.05
 	var target_spine_ry: float = 0.0
@@ -256,7 +258,7 @@ func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 	match pose:
 		Pose.IDLE:
 			_stride_phase += delta * 2.4
-			target_hips_y = 0.92 + sin(_stride_phase) * 0.012
+			target_hips_y = 0.94 + sin(_stride_phase) * 0.012
 			target_spine_rx = 0.06
 			sl_x = -0.42
 			el_x = -0.95
@@ -266,7 +268,7 @@ func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 			var rate: float = 10.5 if pose == Pose.MOVE else 15.5
 			_stride_phase += delta * rate * maxf(0.45, speed_ratio)
 			var swing: float = sin(_stride_phase) * (0.62 if pose == Pose.MOVE else 0.88)
-			target_hips_y = 0.90 + absf(cos(_stride_phase)) * 0.036
+			target_hips_y = 0.92 + absf(cos(_stride_phase)) * 0.036
 			target_spine_rx = 0.14 if pose == Pose.MOVE else 0.32
 			target_spine_ry = -swing * 0.15
 			hl_x = swing
@@ -278,7 +280,7 @@ func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 			el_x = -0.72 if pose == Pose.SPRINT else -0.44
 			er_x = -0.72 if pose == Pose.SPRINT else -0.44
 		Pose.BLOCK:
-			target_hips_y = 0.84
+			target_hips_y = 0.86
 			target_spine_rx = 0.18
 			sl_x = -1.32
 			el_x = -1.42
@@ -289,7 +291,7 @@ func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 			hr_x = 0.18
 			kr_x = 0.26
 		Pose.DODGE:
-			target_hips_y = 0.70
+			target_hips_y = 0.72
 			target_spine_rx = 0.62
 			sl_x = 0.50
 			sr_x = 0.50
@@ -298,7 +300,7 @@ func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 			hr_x = 0.38
 			kr_x = 0.58
 		Pose.WINDUP:
-			target_hips_y = 0.87
+			target_hips_y = 0.89
 			target_spine_ry = -0.58
 			target_spine_rx = 0.12
 			sl_x = -0.60
@@ -306,7 +308,7 @@ func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 			sr_x = 0.75
 			er_x = -1.02
 		Pose.STRIKE:
-			target_hips_y = 0.87
+			target_hips_y = 0.89
 			target_spine_ry = 0.62
 			target_spine_rx = 0.26
 			sl_x = 0.28
@@ -314,12 +316,12 @@ func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 			sr_x = -1.62
 			er_x = -0.06
 		Pose.HURT:
-			target_hips_y = 0.85
+			target_hips_y = 0.87
 			target_spine_rx = -0.38
 			sl_x = -0.42
 			sr_x = -0.42
 		Pose.SURRENDERED:
-			target_hips_y = 0.48
+			target_hips_y = 0.50
 			hl_x = -1.35
 			kl_x = 2.15
 			hr_x = -1.35
@@ -353,24 +355,13 @@ func _add_mesh_inst(parent: Node3D, mesh_res: ArrayMesh, pos: Vector3, mat: Mate
 	parent.add_child(inst)
 	return inst
 
-func _add_box(parent: Node3D, box_size: Vector3, pos: Vector3, rot_rad: Vector3, mat: Material) -> MeshInstance3D:
-	var inst: MeshInstance3D = MeshInstance3D.new()
-	var b: BoxMesh = BoxMesh.new()
-	b.size = box_size
-	inst.mesh = b
-	inst.position = pos
-	inst.rotation = rot_rad
-	inst.material_override = mat
-	parent.add_child(inst)
-	return inst
-
 func _add_tapered(parent: Node3D, top_r: float, bot_r: float, h: float, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var inst: MeshInstance3D = MeshInstance3D.new()
 	var cyl: CylinderMesh = CylinderMesh.new()
 	cyl.top_radius = top_r
 	cyl.bottom_radius = bot_r
 	cyl.height = h
-	cyl.radial_segments = 14
+	cyl.radial_segments = 12
 	inst.mesh = cyl
 	inst.position = pos
 	inst.material_override = mat
@@ -382,7 +373,7 @@ func _add_capsule(parent: Node3D, r: float, h: float, pos: Vector3, rot_rad: Vec
 	var cap: CapsuleMesh = CapsuleMesh.new()
 	cap.radius = r
 	cap.height = h
-	cap.radial_segments = 12
+	cap.radial_segments = 10
 	cap.rings = 4
 	inst.mesh = cap
 	inst.position = pos
@@ -390,9 +381,3 @@ func _add_capsule(parent: Node3D, r: float, h: float, pos: Vector3, rot_rad: Vec
 	inst.material_override = mat
 	parent.add_child(inst)
 	return inst
-
-func _unshaded_mat(color: Color) -> StandardMaterial3D:
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.albedo_color = color
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return m

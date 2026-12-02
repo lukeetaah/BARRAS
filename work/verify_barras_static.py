@@ -44,7 +44,7 @@ def check_project_godot() -> list[str]:
         ('run/main_scene="res://scenes/main.tscn"', "main_scene mismatch"),
         ('window/stretch/aspect="expand"', "stretch/aspect must be expand"),
         ("pointing/emulate_mouse_from_touch=false", "emulate_mouse_from_touch must be false"),
-        ('renderer/rendering_method="forward_plus"', "desktop renderer must use forward_plus for high-craft Windows visuals"),
+        ('renderer/rendering_method="gl_compatibility"', "desktop renderer must use gl_compatibility for low-spec smoothness"),
         ('renderer/rendering_method.mobile="gl_compatibility"', "mobile renderer must remain gl_compatibility for Android"),
     ]
     for needle, msg in checks:

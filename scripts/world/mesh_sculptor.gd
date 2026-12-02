@@ -96,15 +96,70 @@ static func build_sculpted_torso() -> ArrayMesh:
 	return create_lofted_mesh(rings, 18, true, true)
 
 static func build_sculpted_head() -> ArrayMesh:
+	# Realistic adult head (~0.215m tall, chiseled jawline & cranium)
 	var rings: Array = [
-		{"center": Vector3(0.0, 0.06, 0.018), "rx": 0.064, "rz": 0.072, "ao": 0.76, "squareness": 0.25},
-		{"center": Vector3(0.0, 0.11, 0.024), "rx": 0.092, "rz": 0.104, "ao": 0.88, "squareness": 0.34},
-		{"center": Vector3(0.0, 0.17, 0.020), "rx": 0.102, "rz": 0.114, "ao": 0.98, "squareness": 0.26},
-		{"center": Vector3(0.0, 0.23, 0.014), "rx": 0.106, "rz": 0.118, "ao": 1.00, "squareness": 0.22},
-		{"center": Vector3(0.0, 0.28, 0.004), "rx": 0.096, "rz": 0.110, "ao": 1.00, "squareness": 0.14},
-		{"center": Vector3(0.0, 0.315, -0.004), "rx": 0.058, "rz": 0.068, "ao": 0.96, "squareness": 0.08},
+		{"center": Vector3(0.0, 0.015, 0.008), "rx": 0.056, "rz": 0.060, "ao": 0.72, "squareness": 0.22},
+		{"center": Vector3(0.0, 0.068, 0.022), "rx": 0.072, "rz": 0.088, "ao": 0.86, "squareness": 0.32},
+		{"center": Vector3(0.0, 0.120, 0.018), "rx": 0.082, "rz": 0.096, "ao": 0.96, "squareness": 0.24},
+		{"center": Vector3(0.0, 0.172, 0.012), "rx": 0.084, "rz": 0.098, "ao": 1.00, "squareness": 0.18},
+		{"center": Vector3(0.0, 0.214, 0.002), "rx": 0.074, "rz": 0.088, "ao": 1.00, "squareness": 0.10},
+		{"center": Vector3(0.0, 0.240, -0.004), "rx": 0.044, "rz": 0.052, "ao": 0.96, "squareness": 0.05},
 	]
 	return create_lofted_mesh(rings, 18, true, true)
+
+static func build_hair_swoop() -> ArrayMesh:
+	var rings: Array = [
+		{"center": Vector3(0.0, 0.178, -0.004), "rx": 0.086, "rz": 0.100, "ao": 0.82, "squareness": 0.20},
+		{"center": Vector3(0.0, 0.220, 0.006), "rx": 0.082, "rz": 0.104, "ao": 0.96, "squareness": 0.22},
+		{"center": Vector3(0.0, 0.252, 0.020), "rx": 0.056, "rz": 0.078, "ao": 1.00, "squareness": 0.28},
+	]
+	return create_lofted_mesh(rings, 14, true, true)
+
+static func build_sculpted_beard(full: bool) -> ArrayMesh:
+	var rings: Array = [
+		{"center": Vector3(0.0, 0.058, 0.026), "rx": 0.068 if full else 0.036, "rz": 0.082 if full else 0.048, "ao": 0.82, "squareness": 0.28},
+		{"center": Vector3(0.0, 0.092, 0.022), "rx": 0.078 if full else 0.044, "rz": 0.090 if full else 0.052, "ao": 0.92, "squareness": 0.30},
+		{"center": Vector3(0.0, 0.120, 0.018), "rx": 0.082 if full else 0.038, "rz": 0.086 if full else 0.044, "ao": 0.96, "squareness": 0.25},
+	]
+	return create_lofted_mesh(rings, 14, true, true)
+
+static func build_sculpted_band(y0: float, y1: float, rx0: float, rz0: float, rx1: float, rz1: float) -> ArrayMesh:
+	var rings: Array = [
+		{"center": Vector3(0.0, y0, 0.012), "rx": rx0, "rz": rz0, "ao": 0.90, "squareness": 0.32},
+		{"center": Vector3(0.0, y1, 0.014), "rx": rx1, "rz": rz1, "ao": 1.00, "squareness": 0.34},
+	]
+	return create_lofted_mesh(rings, 18, true, true)
+
+static func build_curved_visor() -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs: int = 10
+	var cols: int = segs + 1
+	for iz: int in range(2):
+		var z_off: float = 0.075 if iz == 0 else 0.175
+		var drop: float = 0.0 if iz == 0 else -0.024
+		for ix: int in range(cols):
+			var u: float = float(ix) / float(segs)
+			var ang: float = lerpf(-0.95, 0.95, u)
+			var x: float = sin(ang) * 0.088
+			var y: float = 0.198 + drop + cos(ang) * 0.016
+			var z: float = z_off + cos(ang) * (0.015 if iz == 0 else 0.025)
+			st.set_color(Color.WHITE)
+			st.set_uv(Vector2(u, float(iz)))
+			st.add_vertex(Vector3(x, y, z))
+	for ix: int in range(segs):
+		var a: int = ix
+		var b: int = ix + 1
+		var c: int = cols + ix
+		var d: int = c + 1
+		st.add_index(a)
+		st.add_index(b)
+		st.add_index(c)
+		st.add_index(b)
+		st.add_index(d)
+		st.add_index(c)
+	st.generate_normals()
+	return st.commit()
 
 static func build_upper_arm() -> ArrayMesh:
 	var rings: Array = [
@@ -152,13 +207,47 @@ static func build_sneaker() -> ArrayMesh:
 	]
 	return create_lofted_mesh(rings, 14, true, true)
 
-static func build_hair_swoop() -> ArrayMesh:
+static func build_chamfered_box(size: Vector3, bevel: float = 0.08) -> ArrayMesh:
+	var b: float = minf(bevel, minf(size.x, minf(size.y, size.z)) * 0.28)
+	var hx: float = size.x * 0.5
+	var hy: float = size.y * 0.5
+	var hz: float = size.z * 0.5
 	var rings: Array = [
-		{"center": Vector3(0.0, 0.245, -0.004), "rx": 0.106, "rz": 0.118, "ao": 0.82, "squareness": 0.25},
-		{"center": Vector3(0.0, 0.295, 0.006), "rx": 0.102, "rz": 0.124, "ao": 0.96, "squareness": 0.28},
-		{"center": Vector3(0.0, 0.340, 0.028), "rx": 0.074, "rz": 0.098, "ao": 1.00, "squareness": 0.35},
+		{"center": Vector3(0.0, -hy, 0.0), "rx": (hx - b) * 1.08, "rz": (hz - b) * 1.08, "ao": 0.85, "squareness": 0.78},
+		{"center": Vector3(0.0, -hy + b, 0.0), "rx": hx * 1.06, "rz": hz * 1.06, "ao": 0.95, "squareness": 0.85},
+		{"center": Vector3(0.0, hy - b, 0.0), "rx": hx * 1.06, "rz": hz * 1.06, "ao": 1.00, "squareness": 0.85},
+		{"center": Vector3(0.0, hy, 0.0), "rx": (hx - b) * 1.08, "rz": (hz - b) * 1.08, "ao": 1.00, "squareness": 0.78},
 	]
-	return create_lofted_mesh(rings, 14, true, true)
+	return create_lofted_mesh(rings, 16, true, true)
+
+static func build_gooseneck_pole(height: float, reach: float) -> ArrayMesh:
+	var rings: Array = [
+		{"center": Vector3(0.0, 0.0, 0.0), "rx": 0.13, "rz": 0.13, "ao": 0.78, "squareness": 0.1},
+		{"center": Vector3(0.0, height * 0.78, 0.0), "rx": 0.075, "rz": 0.075, "ao": 0.96, "squareness": 0.1},
+		{"center": Vector3(0.0, height * 0.94, -reach * 0.25), "rx": 0.065, "rz": 0.065, "ao": 1.0, "squareness": 0.1},
+		{"center": Vector3(0.0, height, -reach * 0.65), "rx": 0.06, "rz": 0.06, "ao": 1.0, "squareness": 0.1},
+		{"center": Vector3(0.0, height - 0.12, -reach), "rx": 0.14, "rz": 0.20, "ao": 1.0, "squareness": 0.4},
+	]
+	return create_lofted_mesh(rings, 12, true, true)
+
+static func build_trash_bag() -> ArrayMesh:
+	var rings: Array = [
+		{"center": Vector3(0.0, 0.0, 0.0), "rx": 0.24, "rz": 0.22, "ao": 0.72, "squareness": 0.25},
+		{"center": Vector3(0.02, 0.18, -0.01), "rx": 0.28, "rz": 0.26, "ao": 0.92, "squareness": 0.18},
+		{"center": Vector3(-0.01, 0.36, 0.02), "rx": 0.22, "rz": 0.20, "ao": 0.98, "squareness": 0.15},
+		{"center": Vector3(0.0, 0.48, 0.0), "rx": 0.06, "rz": 0.06, "ao": 0.85, "squareness": 0.10},
+		{"center": Vector3(0.0, 0.56, 0.0), "rx": 0.10, "rz": 0.09, "ao": 1.00, "squareness": 0.20},
+	]
+	return create_lofted_mesh(rings, 12, true, true)
+
+static func build_tree_trunk(height: float = 3.2) -> ArrayMesh:
+	var rings: Array = [
+		{"center": Vector3(0.0, 0.0, 0.0), "rx": 0.24, "rz": 0.22, "ao": 0.72, "squareness": 0.15},
+		{"center": Vector3(0.04, height * 0.35, -0.02), "rx": 0.16, "rz": 0.15, "ao": 0.88, "squareness": 0.10},
+		{"center": Vector3(-0.03, height * 0.75, 0.03), "rx": 0.13, "rz": 0.12, "ao": 0.96, "squareness": 0.10},
+		{"center": Vector3(0.0, height, 0.0), "rx": 0.09, "rz": 0.09, "ao": 1.00, "squareness": 0.05},
+	]
+	return create_lofted_mesh(rings, 10, true, true)
 
 static func build_subdivided_banner(width: float, height: float, seg_x: int = 16, seg_y: int = 8) -> ArrayMesh:
 	var st: SurfaceTool = SurfaceTool.new()
