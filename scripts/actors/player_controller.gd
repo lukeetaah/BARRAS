@@ -1,0 +1,516 @@
+class_name PlayerController
+extends CharacterBody3D
+
+## Nico "Tano" Veron: movement, sprint/stamina, directional dodge with i-frames, block/parry, combos, and throws.
+
+const GAME_STATE_SCRIPT: Script = preload("res://scripts/core/game_state.gd")
+
+enum CombatState {
+	IDLE,
+	MOVE,
+	SPRINT,
+	BLOCK,
+	DODGE,
+	ATTACK_STARTUP,
+	ATTACK_ACTIVE,
+	ATTACK_RECOVERY,
+	THROW,
+	HITSTUN,
+	DEFEATED,
+}
+
+signal attack_hit_window(spec: GameState.AttackSpec, origin: Vector3, facing: Vector3, hit_targets: Array[int])
+signal throw_requested(origin: Vector3, facing: Vector3)
+signal interact_requested()
+signal target_lock_requested()
+signal health_changed(current: int, maximum: int)
+signal stamina_changed(current: float, maximum: float)
+signal state_changed(new_state: CombatState)
+signal parry_landed()
+signal player_defeated()
+signal sfx_requested(cue_name: StringName)
+signal signature_event(axis: StringName, delta_val: float)
+
+const BASE_SPEED: float = 4.2
+const SPRINT_SPEED: float = 6.2
+const BLOCK_SPEED: float = 2.3
+const DODGE_SPEED: float = 8.6
+const GRAVITY: float = 24.0
+const MAX_HEALTH: int = 100
+const MAX_STAMINA: float = 100.0
+
+var input_router: InputRouter
+var combat_director: CombatDirector
+var health: int = MAX_HEALTH
+var stamina: float = MAX_STAMINA
+var exhausted: bool = false
+var in_shadow_alcove: bool = false
+var state: CombatState = CombatState.IDLE
+
+var _attack_specs: Dictionary = {}
+var _current_attack: GameState.AttackSpec
+var _buffered_action: StringName = StringName()
+var _buffer_timer: float = 0.0
+var _state_timer: float = 0.0
+var _hit_stop_timer: float = 0.0
+var _invuln_timer: float = 0.0
+var _parry_window_timer: float = 0.0
+var _counter_ready_timer: float = 0.0
+var _stamina_regen_delay: float = 0.0
+var _flash_timer: float = 0.0
+var _dodge_dir: Vector3 = Vector3.FORWARD
+var _hit_targets: Array[int] = []
+var _spawn_position: Vector3 = Vector3(-8.5, 0.05, 1.5)
+
+var _body_mesh: MeshInstance3D
+var _jacket_mesh: MeshInstance3D
+var _visor_mesh: MeshInstance3D
+var _mat_idle: StandardMaterial3D
+var _mat_attack: StandardMaterial3D
+var _mat_block: StandardMaterial3D
+var _mat_hurt: StandardMaterial3D
+var _mat_stealth: StandardMaterial3D
+var _mat_jacket: StandardMaterial3D
+var _mat_visor: StandardMaterial3D
+var _active_body_mat: StandardMaterial3D
+
+func _ready() -> void:
+	collision_layer = 1
+	collision_mask = 1 | 2
+	floor_snap_length = 0.3
+	_attack_specs = GAME_STATE_SCRIPT.build_attack_specs()
+	_build_cached_materials()
+	_ensure_visual_rig()
+
+func setup(router: InputRouter, director: CombatDirector) -> void:
+	input_router = router
+	combat_director = director
+	if not router.action_pressed.is_connected(_on_action_pressed):
+		router.action_pressed.connect(_on_action_pressed)
+	if not router.action_released.is_connected(_on_action_released):
+		router.action_released.connect(_on_action_released)
+
+func set_spawn_point(pos: Vector3) -> void:
+	_spawn_position = Vector3(pos.x, 0.05, pos.z)
+
+func restore_health(new_health: int) -> void:
+	health = clampi(new_health, 1, MAX_HEALTH)
+	health_changed.emit(health, MAX_HEALTH)
+
+func get_facing_dir() -> Vector3:
+	var fwd: Vector3 = global_transform.basis.z
+	fwd.y = 0.0
+	if fwd.length_squared() < 0.0001:
+		return Vector3.BACK
+	return fwd.normalized()
+
+func is_hidden_in_shadow() -> bool:
+	return in_shadow_alcove and state in [CombatState.IDLE, CombatState.MOVE]
+
+func reset_after_defeat() -> void:
+	health = MAX_HEALTH
+	stamina = MAX_STAMINA
+	exhausted = false
+	global_position = _spawn_position
+	velocity = Vector3.ZERO
+	_set_state(CombatState.IDLE)
+	health_changed.emit(health, MAX_HEALTH)
+	stamina_changed.emit(stamina, MAX_STAMINA)
+
+func _physics_process(delta: float) -> void:
+	if state == CombatState.DEFEATED:
+		return
+
+	if _hit_stop_timer > 0.0:
+		_hit_stop_timer = maxf(0.0, _hit_stop_timer - delta)
+		return
+
+	_invuln_timer = maxf(0.0, _invuln_timer - delta)
+	_parry_window_timer = maxf(0.0, _parry_window_timer - delta)
+	_counter_ready_timer = maxf(0.0, _counter_ready_timer - delta)
+	_buffer_timer = maxf(0.0, _buffer_timer - delta)
+	if _buffer_timer <= 0.0:
+		_buffered_action = StringName()
+
+	if _flash_timer > 0.0:
+		_flash_timer = maxf(0.0, _flash_timer - delta)
+		if _flash_timer <= 0.0:
+			_apply_state_visual()
+
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	else:
+		velocity.y = minf(0.0, velocity.y)
+
+	match state:
+		CombatState.DODGE:
+			_process_dodge(delta)
+		CombatState.ATTACK_STARTUP:
+			_process_attack_startup(delta)
+		CombatState.ATTACK_ACTIVE:
+			_process_attack_active(delta)
+		CombatState.ATTACK_RECOVERY:
+			_process_attack_recovery(delta)
+		CombatState.THROW:
+			_process_throw(delta)
+		CombatState.HITSTUN:
+			_process_hitstun(delta)
+		_:
+			_process_locomotion(delta)
+
+	move_and_slide()
+	_update_stamina(delta)
+
+func _process_locomotion(delta: float) -> void:
+	var move_vec: Vector2 = input_router.get_move_vector() if input_router != null else Vector2.ZERO
+	var move_dir: Vector3 = Vector3(move_vec.x, 0.0, move_vec.y)
+	var has_move: bool = move_dir.length_squared() > 0.01
+	var wants_block: bool = input_router != null and input_router.is_action_held(&"block")
+	var wants_sprint: bool = input_router != null and input_router.is_action_held(&"sprint") and not exhausted and stamina > 4.0 and has_move
+
+	if wants_block:
+		if state != CombatState.BLOCK:
+			_parry_window_timer = 0.18
+			_set_state(CombatState.BLOCK)
+		var speed: float = BLOCK_SPEED
+		velocity.x = move_toward(velocity.x, move_dir.x * speed, BASE_SPEED * 12.0 * delta)
+		velocity.z = move_toward(velocity.z, move_dir.z * speed, BASE_SPEED * 12.0 * delta)
+		if has_move:
+			rotation.y = lerp_angle(rotation.y, atan2(move_dir.x, move_dir.z), 10.0 * delta)
+		return
+
+	if wants_sprint:
+		_set_state(CombatState.SPRINT)
+		_spend_stamina(18.0 * delta)
+		velocity.x = move_toward(velocity.x, move_dir.x * SPRINT_SPEED, SPRINT_SPEED * 10.0 * delta)
+		velocity.z = move_toward(velocity.z, move_dir.z * SPRINT_SPEED, SPRINT_SPEED * 10.0 * delta)
+		rotation.y = lerp_angle(rotation.y, atan2(move_dir.x, move_dir.z), 14.0 * delta)
+	elif has_move:
+		_set_state(CombatState.MOVE)
+		velocity.x = move_toward(velocity.x, move_dir.x * BASE_SPEED, BASE_SPEED * 12.0 * delta)
+		velocity.z = move_toward(velocity.z, move_dir.z * BASE_SPEED, BASE_SPEED * 12.0 * delta)
+		rotation.y = lerp_angle(rotation.y, atan2(move_dir.x, move_dir.z), 14.0 * delta)
+	else:
+		_set_state(CombatState.IDLE)
+		velocity.x = move_toward(velocity.x, 0.0, BASE_SPEED * 14.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, BASE_SPEED * 14.0 * delta)
+
+	if _buffered_action != StringName():
+		var next_action: StringName = _buffered_action
+		_buffered_action = StringName()
+		_trigger_combat_action(next_action)
+
+func _process_dodge(delta: float) -> void:
+	_state_timer -= delta
+	velocity.x = _dodge_dir.x * DODGE_SPEED
+	velocity.z = _dodge_dir.z * DODGE_SPEED
+	if _state_timer <= 0.0:
+		_set_state(CombatState.IDLE)
+
+func _process_attack_startup(delta: float) -> void:
+	_state_timer -= delta
+	var facing: Vector3 = get_facing_dir()
+	var lunge: float = _current_attack.lunge_speed if _current_attack != null else 2.5
+	velocity.x = move_toward(velocity.x, facing.x * lunge, 28.0 * delta)
+	velocity.z = move_toward(velocity.z, facing.z * lunge, 28.0 * delta)
+	if _state_timer <= 0.0 and _current_attack != null:
+		_set_state(CombatState.ATTACK_ACTIVE)
+		_state_timer = _current_attack.active_s
+		_hit_targets.clear()
+
+func _process_attack_active(delta: float) -> void:
+	_state_timer -= delta
+	velocity.x = move_toward(velocity.x, 0.0, 22.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 22.0 * delta)
+	if _current_attack != null:
+		attack_hit_window.emit(_current_attack, global_position, get_facing_dir(), _hit_targets)
+	if _state_timer <= 0.0 and _current_attack != null:
+		_set_state(CombatState.ATTACK_RECOVERY)
+		_state_timer = _current_attack.recovery_s
+
+func _process_attack_recovery(delta: float) -> void:
+	_state_timer -= delta
+	velocity.x = move_toward(velocity.x, 0.0, 26.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 26.0 * delta)
+
+	if _buffered_action != StringName() and _current_attack != null:
+		if _buffered_action == &"dodge":
+			_buffered_action = StringName()
+			_start_dodge()
+			return
+		if _buffered_action == &"light_attack" and _current_attack.next_light != StringName():
+			var next_l: StringName = _current_attack.next_light
+			_buffered_action = StringName()
+			_start_attack(next_l)
+			return
+		if _buffered_action == &"heavy_attack" and _current_attack.next_heavy != StringName():
+			var next_h: StringName = _current_attack.next_heavy
+			_buffered_action = StringName()
+			_start_attack(next_h)
+			return
+
+	if _state_timer <= 0.0:
+		_current_attack = null
+		_set_state(CombatState.IDLE)
+
+func _process_throw(delta: float) -> void:
+	_state_timer -= delta
+	velocity.x = move_toward(velocity.x, 0.0, 24.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 24.0 * delta)
+	if _state_timer <= 0.0:
+		_set_state(CombatState.IDLE)
+
+func _process_hitstun(delta: float) -> void:
+	_state_timer -= delta
+	velocity.x = move_toward(velocity.x, 0.0, 18.0 * delta)
+	velocity.z = move_toward(velocity.z, 0.0, 18.0 * delta)
+	if _state_timer <= 0.0:
+		_set_state(CombatState.IDLE)
+
+func _on_action_pressed(action_name: StringName) -> void:
+	if state == CombatState.DEFEATED:
+		return
+	if action_name == &"interact":
+		interact_requested.emit()
+		return
+	if action_name == &"target_lock":
+		target_lock_requested.emit()
+		return
+	if action_name in [&"light_attack", &"heavy_attack", &"dodge"]:
+		if state in [CombatState.ATTACK_STARTUP, CombatState.ATTACK_ACTIVE, CombatState.ATTACK_RECOVERY, CombatState.DODGE]:
+			_buffered_action = action_name
+			_buffer_timer = 0.16
+			return
+		_trigger_combat_action(action_name)
+
+func _on_action_released(action_name: StringName) -> void:
+	if action_name == &"block" and state == CombatState.BLOCK:
+		_set_state(CombatState.IDLE)
+
+func _trigger_combat_action(action_name: StringName) -> void:
+	if action_name == &"dodge":
+		_start_dodge()
+	elif action_name == &"light_attack":
+		if _counter_ready_timer > 0.0:
+			_counter_ready_timer = 0.0
+			_start_attack(&"counter")
+		else:
+			_start_attack(&"light_1")
+	elif action_name == &"heavy_attack":
+		_start_attack(&"heavy_1")
+
+func _start_attack(spec_id: StringName) -> void:
+	var spec: GameState.AttackSpec = _attack_specs.get(spec_id, null) as GameState.AttackSpec
+	if spec == null:
+		return
+	if exhausted and spec.stamina_cost > 0.0:
+		return
+	_spend_stamina(spec.stamina_cost)
+	_align_to_assist_target()
+	_current_attack = spec
+	_state_timer = spec.startup_s
+	_set_state(CombatState.ATTACK_STARTUP)
+	if spec_id in [&"heavy_1", &"light_3", &"counter"]:
+		signature_event.emit(&"aggression", 0.025)
+	if spec_id == &"counter":
+		signature_event.emit(&"technique", 0.05)
+
+func start_throw_anim() -> void:
+	_invuln_timer = 0.30
+	_state_timer = 0.28
+	_set_state(CombatState.THROW)
+	signature_event.emit(&"awareness", 0.04)
+
+func _start_dodge() -> void:
+	if exhausted or stamina < 12.0:
+		return
+	_spend_stamina(22.0)
+	var move_vec: Vector2 = input_router.get_move_vector() if input_router != null else Vector2.ZERO
+	if move_vec.length_squared() > 0.04:
+		_dodge_dir = Vector3(move_vec.x, 0.0, move_vec.y).normalized()
+	else:
+		_dodge_dir = get_facing_dir()
+	rotation.y = atan2(_dodge_dir.x, _dodge_dir.z)
+	_invuln_timer = 0.24
+	_state_timer = 0.34
+	_set_state(CombatState.DODGE)
+	sfx_requested.emit(&"dodge")
+	signature_event.emit(&"evasion", 0.03)
+
+func _align_to_assist_target() -> void:
+	var move_vec: Vector2 = input_router.get_move_vector() if input_router != null else Vector2.ZERO
+	var aim_dir: Vector3 = Vector3(move_vec.x, 0.0, move_vec.y).normalized() if move_vec.length_squared() > 0.04 else get_facing_dir()
+	if combat_director != null:
+		var target: Node3D = combat_director.find_assist_target(global_position, aim_dir, 3.6)
+		if target != null:
+			var to_t: Vector3 = target.global_position - global_position
+			to_t.y = 0.0
+			if to_t.length_squared() > 0.01:
+				rotation.y = atan2(to_t.x, to_t.z)
+				return
+	rotation.y = atan2(aim_dir.x, aim_dir.z)
+
+func apply_hit_stop(duration_s: float) -> void:
+	_hit_stop_timer = maxf(_hit_stop_timer, duration_s)
+
+func receive_enemy_attack(attacker: Node3D, damage: int, knockback: float, breaks_guard: bool) -> void:
+	if state == CombatState.DEFEATED:
+		return
+	if _invuln_timer > 0.0:
+		signature_event.emit(&"evasion", 0.045)
+		return
+
+	var hit_dir: Vector3 = (global_position - attacker.global_position) if attacker != null else -get_facing_dir()
+	hit_dir.y = 0.0
+	if hit_dir.length_squared() < 0.001:
+		hit_dir = Vector3.BACK
+	else:
+		hit_dir = hit_dir.normalized()
+
+	var facing_attacker: bool = get_facing_dir().dot(-hit_dir) >= 0.15
+	if state == CombatState.BLOCK and facing_attacker:
+		if _parry_window_timer > 0.0:
+			stamina = minf(MAX_STAMINA, stamina + 15.0)
+			stamina_changed.emit(stamina, MAX_STAMINA)
+			_counter_ready_timer = 1.15
+			_hit_stop_timer = 0.075
+			sfx_requested.emit(&"parry")
+			parry_landed.emit()
+			signature_event.emit(&"technique", 0.07)
+			if attacker != null and attacker.has_method("apply_stagger"):
+				attacker.call("apply_stagger", 1.15)
+			return
+		if not breaks_guard and stamina >= 10.0:
+			_spend_stamina(14.0)
+			var chip: int = maxi(1, roundi(float(damage) * 0.25))
+			health = maxi(0, health - chip)
+			velocity.x = hit_dir.x * knockback * 0.45
+			velocity.z = hit_dir.z * knockback * 0.45
+			sfx_requested.emit(&"block")
+			signature_event.emit(&"technique", 0.025)
+			health_changed.emit(health, MAX_HEALTH)
+			if health == 0:
+				_trigger_defeat()
+			return
+
+	health = maxi(0, health - damage)
+	health_changed.emit(health, MAX_HEALTH)
+	velocity.x = hit_dir.x * knockback
+	velocity.z = hit_dir.z * knockback
+	_flash_body(_mat_hurt, 0.14)
+	sfx_requested.emit(&"hit_heavy")
+	if health == 0:
+		_trigger_defeat()
+	else:
+		_state_timer = 0.22
+		_set_state(CombatState.HITSTUN)
+
+func _trigger_defeat() -> void:
+	_set_state(CombatState.DEFEATED)
+	signature_event.emit(&"survival", -0.05)
+	player_defeated.emit()
+
+func _spend_stamina(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	stamina = maxf(0.0, stamina - amount)
+	_stamina_regen_delay = 0.75
+	if stamina <= 0.0:
+		exhausted = true
+	stamina_changed.emit(stamina, MAX_STAMINA)
+
+func _update_stamina(delta: float) -> void:
+	if state in [CombatState.SPRINT, CombatState.DODGE, CombatState.ATTACK_STARTUP, CombatState.ATTACK_ACTIVE]:
+		return
+	if _stamina_regen_delay > 0.0:
+		_stamina_regen_delay = maxf(0.0, _stamina_regen_delay - delta)
+		return
+	if stamina < MAX_STAMINA:
+		var rate: float = 24.0 if state != CombatState.BLOCK else 10.0
+		stamina = minf(MAX_STAMINA, stamina + rate * delta)
+		if exhausted and stamina >= 20.0:
+			exhausted = false
+		stamina_changed.emit(stamina, MAX_STAMINA)
+
+func _set_state(next_state: CombatState) -> void:
+	if state == next_state:
+		return
+	state = next_state
+	state_changed.emit(state)
+	if _flash_timer <= 0.0:
+		_apply_state_visual()
+
+func _apply_state_visual() -> void:
+	if _body_mesh == null:
+		return
+	var target_mat: StandardMaterial3D = _mat_idle
+	if state in [CombatState.ATTACK_STARTUP, CombatState.ATTACK_ACTIVE, CombatState.THROW]:
+		target_mat = _mat_attack
+	elif state == CombatState.BLOCK:
+		target_mat = _mat_block
+	elif is_hidden_in_shadow():
+		target_mat = _mat_stealth
+	if _active_body_mat != target_mat:
+		_active_body_mat = target_mat
+		_body_mesh.material_override = target_mat
+
+func _flash_body(mat: StandardMaterial3D, duration: float) -> void:
+	_flash_timer = duration
+	if _body_mesh != null and _active_body_mat != mat:
+		_active_body_mat = mat
+		_body_mesh.material_override = mat
+
+func _build_cached_materials() -> void:
+	_mat_idle = _make_mat(Color("#d8a34b"), 0.80)
+	_mat_attack = _make_mat(Color("#f7df94"), 0.65)
+	_mat_block = _make_mat(Color("#6b9e78"), 0.72)
+	_mat_hurt = _make_mat(Color("#c93b2b"), 0.75)
+	_mat_stealth = _make_mat(Color("#546268"), 0.90)
+	_mat_jacket = _make_mat(Color("#143642"), 0.86)
+	_mat_visor = _make_mat(Color("#e8dfca"), 0.70)
+
+func _make_mat(color: Color, roughness: float) -> StandardMaterial3D:
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = roughness
+	return mat
+
+func _ensure_visual_rig() -> void:
+	if get_node_or_null("CollisionShape3D") == null:
+		var shape_node: CollisionShape3D = CollisionShape3D.new()
+		shape_node.name = "CollisionShape3D"
+		var capsule: CapsuleShape3D = CapsuleShape3D.new()
+		capsule.radius = 0.36
+		capsule.height = 1.75
+		shape_node.shape = capsule
+		shape_node.position.y = 0.88
+		add_child(shape_node)
+	if get_node_or_null("Body") == null:
+		_body_mesh = MeshInstance3D.new()
+		_body_mesh.name = "Body"
+		var cap_mesh: CapsuleMesh = CapsuleMesh.new()
+		cap_mesh.radius = 0.34
+		cap_mesh.height = 1.72
+		_body_mesh.mesh = cap_mesh
+		_body_mesh.position.y = 0.86
+		_body_mesh.material_override = _mat_idle
+		_active_body_mat = _mat_idle
+		add_child(_body_mesh)
+
+		_jacket_mesh = MeshInstance3D.new()
+		_jacket_mesh.name = "Jacket"
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(0.76, 0.72, 0.48)
+		_jacket_mesh.mesh = box
+		_jacket_mesh.position = Vector3(0.0, 1.02, 0.0)
+		_jacket_mesh.material_override = _mat_jacket
+		add_child(_jacket_mesh)
+
+		_visor_mesh = MeshInstance3D.new()
+		_visor_mesh.name = "FacingIndicator"
+		var visor: BoxMesh = BoxMesh.new()
+		visor.size = Vector3(0.32, 0.12, 0.24)
+		_visor_mesh.mesh = visor
+		_visor_mesh.position = Vector3(0.0, 1.56, 0.26)
+		_visor_mesh.material_override = _mat_visor
+		add_child(_visor_mesh)

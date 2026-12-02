@@ -1,0 +1,19 @@
+# Godot 4 generated cache & import artifacts
+.godot/
+*.translation
+export_presets.cfg~
+
+# Local build outputs & temporary save backups
+outputs/*.exe
+outputs/*.pck
+outputs/*.apk
+outputs/*.aab
+outputs/*.idsig
+*.tmp
+*.bak
+
+# Python & OS files
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

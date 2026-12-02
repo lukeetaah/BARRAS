@@ -1,0 +1,180 @@
+"""Static QA & governance verification suite for BARRAS (runs without Godot)."""
+
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def check_required_files() -> list[str]:
+    required = [
+        "AGENTS.md",
+        "README.md",
+        "project.godot",
+        "export_presets.cfg",
+        "scenes/main.tscn",
+        "scenes/benchmark.tscn",
+        "docs/GAME_DESIGN.md",
+        "docs/ART_BIBLE.md",
+        "docs/TECHNICAL_ARCHITECTURE.md",
+        "docs/MOBILE_PERFORMANCE.md",
+        "docs/PLAYER_PSYCHOLOGY.md",
+        "docs/DECISIONS.md",
+        "docs/AUDIT_LOG.md",
+        "docs/PLAYTEST_LOG.md",
+        "docs/THIRD_PARTY_NOTICES.md",
+        "docs/BENCHMARK_PROTOCOL.md",
+        "docs/QA_CHECKLIST.md",
+        "docs/VERTICAL_SLICE_SCOPE.md",
+        "docs/VALIDATION_REPORT.md",
+    ]
+    errors = []
+    for rel in required:
+        if not (ROOT / rel).is_file():
+            errors.append(f"Missing required file: {rel}")
+    return errors
+
+
+def check_project_godot() -> list[str]:
+    text = (ROOT / "project.godot").read_text(encoding="utf-8")
+    errors = []
+    checks = [
+        ('config/name="BARRAS"', "project.godot must declare config/name=\"BARRAS\""),
+        ('run/main_scene="res://scenes/main.tscn"', "main_scene mismatch"),
+        ('window/stretch/aspect="expand"', "stretch/aspect must be expand"),
+        ("pointing/emulate_mouse_from_touch=false", "emulate_mouse_from_touch must be false"),
+        ('renderer/rendering_method="gl_compatibility"', "desktop renderer must be gl_compatibility provisionally"),
+    ]
+    for needle, msg in checks:
+        if needle not in text:
+            errors.append(msg)
+    return errors
+
+
+def check_export_presets() -> list[str]:
+    text = (ROOT / "export_presets.cfg").read_text(encoding="utf-8")
+    errors = []
+    if "permissions/internet=false" not in text:
+        errors.append("Android export preset must explicitly set permissions/internet=false")
+    if "permissions/access_network_state=false" not in text:
+        errors.append("Android export preset must explicitly set permissions/access_network_state=false")
+    return errors
+
+
+def check_scenes() -> list[str]:
+    errors = []
+    for tscn in (ROOT / "scenes").glob("*.tscn"):
+        text = tscn.read_text(encoding="utf-8")
+        for match in re.findall(r'path="res://([^"]+)"', text):
+            if not (ROOT / match).is_file():
+                errors.append(f"{tscn.name}: missing referenced resource res://{match}")
+    return errors
+
+
+def check_gdscripts() -> list[str]:
+    errors = []
+    class_names: dict[str, str] = {}
+    for gd in sorted((ROOT / "scripts").rglob("*.gd")):
+        rel = gd.relative_to(ROOT).as_posix()
+        text = gd.read_text(encoding="utf-8")
+
+        # Preload checks
+        for match in re.findall(r'preload\("res://([^"]+)"\)', text):
+            if not (ROOT / match).is_file():
+                errors.append(f"{rel}: missing preload res://{match}")
+
+        # Duplicate class_name check
+        cm = re.search(r"^class_name\s+([A-Za-z0-9_]+)", text, flags=re.MULTILINE)
+        if cm:
+            cname = cm.group(1)
+            if cname in class_names:
+                errors.append(f"{rel}: duplicate class_name {cname} (also in {class_names[cname]})")
+            class_names[cname] = rel
+
+        # Forbidden external/network/LABURANTE terms
+        for bad in ("LABURANTE", "http://", "https://", "HTTPRequest", "WebSocketPeer"):
+            if bad in text:
+                errors.append(f"{rel}: forbidden reference '{bad}'")
+
+        # Builtin floor shadowing check
+        if re.search(r"\bvar\s+floor\s*:", text):
+            errors.append(f"{rel}: shadows builtin floor()")
+
+        # Simple delimiter & indentation check
+        stack: list[str] = []
+        pairs = {"(": ")", "[": "]", "{": "}"}
+        in_str: str | None = None
+        escaped = False
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            stripped = line.lstrip("\t")
+            if stripped.startswith(" ") and not line.strip().startswith("#"):
+                # Allow multiline function parameter alignment after tab-indented lines? Check mixed tabs/spaces carefully:
+                leading = line[: len(line) - len(line.lstrip(" \t"))]
+                if "\t" in leading and " " in leading:
+                    errors.append(f"{rel}:{lineno}: mixed tabs and spaces in indentation")
+
+            for ch in line:
+                if in_str:
+                    if escaped:
+                        escaped = False
+                    elif ch == "\\":
+                        escaped = True
+                    elif ch == in_str:
+                        in_str = None
+                    continue
+                if ch == "#":
+                    break
+                if ch in ('"', "'"):
+                    in_str = ch
+                elif ch in pairs:
+                    stack.append(pairs[ch])
+                elif ch in pairs.values():
+                    if not stack or stack.pop() != ch:
+                        errors.append(f"{rel}:{lineno}: unbalanced delimiter '{ch}'")
+        if stack:
+            errors.append(f"{rel}: unclosed delimiters {stack}")
+
+    return errors
+
+
+def check_faction_budgets() -> list[str]:
+    text = (ROOT / "scripts/core/game_state.gd").read_text(encoding="utf-8")
+    pattern = re.compile(
+        r'_make_faction\(&"([^"]+)",\s*"([^"]+)",.*?,\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),',
+        re.DOTALL,
+    )
+    matches = pattern.findall(text)
+    errors = []
+    if len(matches) != 8:
+        errors.append(f"Expected 8 factions in game_state.gd, found {len(matches)}")
+        return errors
+    for fid, fname, imp, agi, end, tec, coh in matches:
+        total = int(imp) + int(agi) + int(end) + int(tec) + int(coh)
+        if total != 35:
+            errors.append(f"Faction {fid} ({fname}) stat total is {total}, expected 35")
+    return errors
+
+
+def main() -> int:
+    all_errors = (
+        check_required_files()
+        + check_project_godot()
+        + check_export_presets()
+        + check_scenes()
+        + check_gdscripts()
+        + check_faction_budgets()
+    )
+    if all_errors:
+        print("STATIC QA FAILED:")
+        for err in all_errors:
+            print(" -", err)
+        return 1
+    gd_count = len(list((ROOT / "scripts").rglob("*.gd")))
+    doc_count = len(list((ROOT / "docs").glob("*.md")))
+    print(f"STATIC QA PASSED: {gd_count} GDScript files, {doc_count} docs, 2 scenes, 8 factions (35 pts each), 0 errors.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
