@@ -1,26 +1,23 @@
 class_name AllyController
 extends CharacterBody3D
 
-## Rama (club utilero): follows Nico in formation, holds cover during stealth, and peels active flankers.
+## Rama (La Guardia del Relampago): articulated crewmate who covers Nico's flank and steps back during stealth.
 
+const RIG_SCRIPT: Script = preload("res://scripts/actors/humanoid_rig.gd")
 const GRAVITY: float = 24.0
 
 var player: PlayerController
 var combat_director: CombatDirector
-var move_speed: float = 4.05
+var move_speed: float = 4.25
 var _think_timer: float = 0.0
 var _attack_cooldown: float = 0.0
+var _strike_pose_timer: float = 0.0
 var _desired_move: Vector3 = Vector3.ZERO
-var _body_mesh: MeshInstance3D
-var _mat_idle: StandardMaterial3D
-var _mat_strike: StandardMaterial3D
-var _mat_band: StandardMaterial3D
-var _flash_timer: float = 0.0
+var _rig: HumanoidRig
 
 func configure(p_player: PlayerController, p_director: CombatDirector) -> void:
 	player = p_player
 	combat_director = p_director
-	_build_cached_materials()
 	_ensure_visual_rig()
 
 func _physics_process(delta: float) -> void:
@@ -33,21 +30,23 @@ func _physics_process(delta: float) -> void:
 		velocity.y = minf(0.0, velocity.y)
 
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
-	if _flash_timer > 0.0:
-		_flash_timer = maxf(0.0, _flash_timer - delta)
-		if _flash_timer <= 0.0 and _body_mesh != null:
-			_body_mesh.material_override = _mat_idle
+	_strike_pose_timer = maxf(0.0, _strike_pose_timer - delta)
 
 	_think_timer -= delta
 	if _think_timer <= 0.0:
 		_think_timer = 0.16
 		_decide_action()
 
-	velocity.x = move_toward(velocity.x, _desired_move.x, 22.0 * delta)
-	velocity.z = move_toward(velocity.z, _desired_move.z, 22.0 * delta)
+	velocity.x = move_toward(velocity.x, _desired_move.x, 24.0 * delta)
+	velocity.z = move_toward(velocity.z, _desired_move.z, 24.0 * delta)
 	if _desired_move.length_squared() > 0.05:
-		rotation.y = lerp_angle(rotation.y, atan2(_desired_move.x, _desired_move.z), 10.0 * delta)
+		rotation.y = lerp_angle(rotation.y, atan2(_desired_move.x, _desired_move.z), 11.0 * delta)
 	move_and_slide()
+
+	if _rig != null:
+		var speed_norm: float = clampf(Vector2(velocity.x, velocity.z).length() / move_speed, 0.0, 1.0)
+		var pose: HumanoidRig.Pose = HumanoidRig.Pose.STRIKE if _strike_pose_timer > 0.0 else (HumanoidRig.Pose.MOVE if speed_norm > 0.1 else HumanoidRig.Pose.IDLE)
+		_rig.update_pose(pose, speed_norm, delta)
 
 func _decide_action() -> void:
 	if player.is_hidden_in_shadow():
@@ -56,17 +55,15 @@ func _decide_action() -> void:
 		return
 
 	if combat_director != null:
-		var threat: Node3D = combat_director.get_active_threat_near(player.global_position, 3.6)
+		var threat: Node3D = combat_director.get_active_threat_near(player.global_position, 3.8)
 		if threat != null and threat is EnemyController:
 			var enemy: EnemyController = threat as EnemyController
 			var to_enemy: Vector3 = enemy.global_position - global_position
 			to_enemy.y = 0.0
 			if to_enemy.length() <= 1.75 and _attack_cooldown <= 0.0:
 				_desired_move = Vector3.ZERO
-				_attack_cooldown = 1.45
-				_flash_timer = 0.18
-				if _body_mesh != null:
-					_body_mesh.material_override = _mat_strike
+				_attack_cooldown = 1.40
+				_strike_pose_timer = 0.25
 				enemy.take_damage(7.0, to_enemy.normalized(), 3.6, false, false)
 				player.signature_event.emit(&"leadership", 0.025)
 				return
@@ -84,17 +81,6 @@ func _steer_toward(dest: Vector3, speed: float, stop_dist: float) -> void:
 	else:
 		_desired_move = Vector3.ZERO
 
-func _build_cached_materials() -> void:
-	_mat_idle = _make_mat(Color("#2a5463"), 0.84)
-	_mat_strike = _make_mat(Color("#e8dfca"), 0.65)
-	_mat_band = _make_mat(Color("#e8dfca"), 0.78)
-
-func _make_mat(color: Color, roughness: float) -> StandardMaterial3D:
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = roughness
-	return mat
-
 func _ensure_visual_rig() -> void:
 	collision_layer = 1
 	collision_mask = 1 | 2
@@ -104,26 +90,21 @@ func _ensure_visual_rig() -> void:
 		var col: CollisionShape3D = CollisionShape3D.new()
 		var cap: CapsuleShape3D = CapsuleShape3D.new()
 		cap.radius = 0.34
-		cap.height = 1.7
+		cap.height = 1.74
 		col.shape = cap
-		col.position.y = 0.85
+		col.position.y = 0.87
 		add_child(col)
 
-	if get_node_or_null("Body") == null:
-		_body_mesh = MeshInstance3D.new()
-		_body_mesh.name = "Body"
-		var cap_mesh: CapsuleMesh = CapsuleMesh.new()
-		cap_mesh.radius = 0.32
-		cap_mesh.height = 1.66
-		_body_mesh.mesh = cap_mesh
-		_body_mesh.position.y = 0.83
-		_body_mesh.material_override = _mat_idle
-		add_child(_body_mesh)
-
-		var band: MeshInstance3D = MeshInstance3D.new()
-		var box: BoxMesh = BoxMesh.new()
-		box.size = Vector3(0.68, 0.24, 0.44)
-		band.mesh = box
-		band.position = Vector3(0.0, 1.12, 0.0)
-		band.material_override = _mat_band
-		add_child(band)
+	if get_node_or_null("HumanoidRig") == null:
+		_rig = RIG_SCRIPT.new() as HumanoidRig
+		_rig.name = "HumanoidRig"
+		add_child(_rig)
+		_rig.build_rig({
+			"build_scale": 0.99,
+			"jacket_color": Color("#1b4353"),
+			"stripe_color": Color("#d98a2b"),
+			"pants_color": Color("#1d2024"),
+			"skin_color": Color("#c49776"),
+			"shoe_color": Color("#111316"),
+			"headgear": "cap",
+		})

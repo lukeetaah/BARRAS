@@ -387,7 +387,7 @@ func _build_dossier_panel(parent: Control) -> void:
 	_dossier_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(title)
 	vb.add_child(_dossier_body)
-	vb.add_child(_make_button("Volver", func() -> void: show_gameplay_hud()))
+	vb.add_child(_make_button("Volver", func() -> void: resume_requested.emit()))
 
 func _build_dialogue_panel(parent: Control) -> void:
 	_dialogue_panel = _make_centered_panel(parent, 520.0)

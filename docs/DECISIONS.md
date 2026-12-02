@@ -36,3 +36,7 @@ Registro oficial de decisiones del Director Ejecutivo frente a hallazgos y objec
 ### ADR-007: `PLAYER_SIGNATURE` estrictamente no manipulativo
 - **Contexto:** Necesidad de adaptar encuentros y narrativa sin trampas de balance.
 - **Decisión:** `PLAYER_SIGNATURE` solo informa composición táctica, diálogo de testigos y visibilidad de rutas en `CITY_MEMORY`. Se prohíbe alterar daño, salud máxima o precisión por perfil.
+
+### ADR-008: Foco iterativo en `.exe` Windows antes de retomar `.apk` Android
+- **Contexto:** Tras probar el primer `.exe`, el usuario reportó sensación prototípica ("cutre"), personajes tipo cápsula ("minions"), movilidad rígida y ausencia de soporte funcional de mouse. Pidió priorizar primero la calidad real del `.exe` (estética porteña realista tipo GTA IV / The Warriors, identidad de hinchada, elecciones claras y soporte completo de mouse) antes de continuar iterando el `.apk`.
+- **Decisión:** Mantener intacta la capa compartida (`InputRouter`, `MobileControls`, `PerformanceProfile`) para no romper portabilidad Android, pero concentrar los builds automáticos de push en el `.exe` de Windows (dejando el export Android bajo disparo manual `workflow_dispatch`) hasta alcanzar una experiencia sólida en escritorio.

@@ -44,6 +44,8 @@ var _force_touch_ui: bool = false
 var _onboarding_step: int = 0
 var _onboarding_moved: bool = false
 var _onboarding_fought: bool = false
+var _chosen_approach: String = ""
+var _orbit_dragging: bool = false
 
 func _ready() -> void:
 	factions = GAME_STATE_SCRIPT.build_factions()
@@ -59,15 +61,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		if kev.pressed and not kev.echo and kev.physical_keycode == KEY_F9:
 			_on_touch_ui_toggled(not _force_touch_ui)
 		elif kev.pressed and not kev.echo and kev.physical_keycode == KEY_TAB and not _in_menu and not _paused:
+			_paused = true
+			input_router.gameplay_input_enabled = false
+			input_router.reset_all()
 			hud.show_dossier(player_signature, city_memory, factions)
 			get_tree().paused = true
 	elif event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
-		if mb.pressed and camera_rig != null:
+		if mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_orbit_dragging = mb.pressed
+		elif mb.pressed and camera_rig != null:
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 				camera_rig.adjust_zoom(-0.08)
 			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				camera_rig.adjust_zoom(0.08)
+	elif event is InputEventMouseMotion and _orbit_dragging and camera_rig != null and not _in_menu:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		camera_rig.adjust_yaw(-mm.relative.x * 0.28)
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
@@ -104,17 +114,18 @@ func _process(delta: float) -> void:
 		mobile_controls.set_interact_prompt(touch_label)
 
 	var zone_name: String = "PASAJE DEL ANDÉN — 23:42" if player.global_position.x < 12.0 else "PATIO EL RELÁMPAGO — 23:47"
+	var rep_guardia: int = int(city_memory.faction_reputation.get(&"la_guardia", 55))
 	var prof_summary: Dictionary = player_signature.get_profile_summary()
 	var obj_text: String = _current_objective_text()
-	var ctrl_line: String = "%s: mover · %s: piña · %s: pesado · %s: cubrir · %s: esquive · TAB: expediente" % [
-		"Joystick" if input_router.active_device == InputRouter.InputDevice.TOUCH else "WASD/Flechas",
+	var ctrl_line: String = "%s: mover · %s: piña · %s: pesado · %s: cubrir · %s: esquive · Rueda/MidClick: cámara · TAB: expediente" % [
+		"Joystick" if input_router.active_device == InputRouter.InputDevice.TOUCH else "WASD + Mouse",
 		input_router.get_binding_label(&"light_attack"),
 		input_router.get_binding_label(&"heavy_attack"),
 		input_router.get_binding_label(&"block"),
 		input_router.get_binding_label(&"dodge"),
 	]
 	hud.update_hud(
-		zone_name,
+		"%s  |  GUARDIA DEL RELÁMPAGO (Respeto %d)" % [zone_name, rep_guardia],
 		player.health,
 		PlayerController.MAX_HEALTH,
 		player.stamina,
@@ -186,6 +197,8 @@ func _enter_main_menu() -> void:
 	_in_menu = true
 	_paused = false
 	get_tree().paused = false
+	input_router.gameplay_input_enabled = false
+	input_router.reset_all()
 	_clear_actors()
 	if camera_rig != null:
 		camera_rig.set_menu_overview()
@@ -228,10 +241,10 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	player = PLAYER_SCRIPT.new() as PlayerController
 	player.name = "PlayerNico"
 	var cp_zone: String = String((_save_data.get("checkpoint", {}) as Dictionary).get("zone", "pasaje_anden"))
-	player.position = Vector3(14.0, 0.05, 0.0) if (from_checkpoint and cp_zone == "patio_club") else Vector3(-9.0, 0.05, 1.5)
+	player.position = Vector3(14.0, 0.05, 0.0) if (from_checkpoint and cp_zone == "patio_club") else Vector3(-9.5, 0.05, 1.5)
 	player.set_spawn_point(player.position)
 	add_child(player)
-	player.setup(input_router, combat_director)
+	player.setup(input_router, combat_director, camera_rig)
 	if from_checkpoint:
 		var saved_hp: int = int((_save_data.get("checkpoint", {}) as Dictionary).get("player_health", 100))
 		player.restore_health(saved_hp)
@@ -256,8 +269,25 @@ func _spawn_run(from_checkpoint: bool) -> void:
 
 	_spawn_encounter_squad()
 	_refresh_touch_visibility()
-	hud.show_gameplay_hud()
-	hud.show_toast("Nico: alguien bajó la térmica antes del pitazo. Recuperá la Planilla 74.", 4.2)
+	if not from_checkpoint:
+		_chosen_approach = ""
+		_active_dialogue_kind = &"opening_choice"
+		input_router.gameplay_input_enabled = false
+		get_tree().paused = true
+		hud.show_gameplay_hud()
+		hud.show_dialogue(
+			"PASAJE DEL ANDÉN — 23:42 // LA GUARDIA DEL RELÁMPAGO",
+			"Rama (ajustándose la gorra): 'Tano, suspendieron la fecha al minuto 74 y los del Viaducto están parados en el pasaje culpando a nuestra hinchada. Alguien se llevó la Planilla 74 y cambió el candado del club antes del apagón. ¿Cómo nos movemos?'",
+			[
+				{"id": &"approach_sigilo", "label": "1. Cortar la térmica y pasar en sombra por las vías (Sigilo)"},
+				{"id": &"approach_bardo", "label": "2. Agarrar un fierro y abrir paso al choque con la banda (Combate)"},
+				{"id": &"approach_labia", "label": "3. Cruzar relatos con Cacho en la esquina y exponer al bufetero (Labia)"},
+			]
+		)
+	else:
+		input_router.gameplay_input_enabled = true
+		hud.show_gameplay_hud()
+		hud.show_toast("Checkpoint cargado. Seguís en el Pasaje del Andén.", 3.0)
 
 func _spawn_encounter_squad() -> void:
 	# Zone A patrol: 1 lookout (Campana), 2 Punteros, 1 Choque; Zone B extra guard if city memory escalated.
@@ -332,9 +362,8 @@ func _on_player_interact() -> void:
 	var surrendered_enemy: EnemyController = _find_surrendered_enemy(2.2)
 	if surrendered_enemy != null:
 		_active_interrogation_enemy = surrendered_enemy
-		_active_dialogue_kind = &"lookout"
-		get_tree().paused = true
-		hud.show_dialogue(
+		_open_dialogue(
+			&"lookout",
 			"CAREO CON EL CAMPANA",
 			"Campana (jadeando): 'Pará, Tano, no pegues más. A mí me dijeron que mire el portón mientras cambiaban el candado a las 23:20.'",
 			[
@@ -408,12 +437,11 @@ func _on_player_interact() -> void:
 			audio_fx.play_sfx(&"clue")
 			hud.show_toast("Agarraste un palo del club (3 golpes pesados de mayor alcance).", 3.0)
 		&"witness_cacho":
-			_active_dialogue_kind = &"cacho"
-			get_tree().paused = true
 			var cacho_intro: String = "Cacho 'Rengo' Benítez (cuidacoches): 'Yo vi tres... no, cinco de verde bajar por la térmica antes del corte. Acá no pasó nada, Tano.'"
 			if player_signature.get_dominant_axis() == &"evasion":
 				cacho_intro = "Cacho 'Rengo' Benítez (susurrando): 'Te vi cruzar por la sombra, pibe. Si no hacés bulla, mirá atrás de los cajones cerca del muro.'"
-			hud.show_dialogue(
+			_open_dialogue(
+				&"cacho",
 				"CACHO 'RENGO' BENÍTEZ — ESQUINA",
 				cacho_intro,
 				[
@@ -422,25 +450,23 @@ func _on_player_interact() -> void:
 				]
 			)
 		&"witness_turco":
-			_active_dialogue_kind = &"turco"
-			get_tree().paused = true
 			var turco_choices: Array[Dictionary] = [
 				{"id": &"turco_bluff", "label": "Escuchar su excusa del transformador municipal"},
 			]
 			if city_memory.has_planilla:
 				turco_choices.insert(0, {"id": &"turco_expose", "label": "Mostrarle la Planilla 74 (sello 23:18, antes del corte)"})
-			hud.show_dialogue(
+			_open_dialogue(
+				&"turco",
 				"EL TURCO MAIDANA — BUFET DEL CLUB",
 				"Turco Maidana: '¿Qué querés ahora, Nico? Saltó el transformador de la avenida y tuvimos que suspender todo.'",
 				turco_choices
 			)
 		&"witness_mili":
-			_active_dialogue_kind = &"mili"
-			get_tree().paused = true
 			var intro: String = "Mili Pereyra (detrás de la reja): 'Nico, ¿sos vos? Se cortó la luz y alguien revoleó una bolsa azul contra las vías.'"
 			if city_memory.knockouts_count >= 2:
 				intro = "Mili Pereyra (asustada): 'Se escucharon piñas hasta acá... ¿qué pasó en el pasaje, Tano?'"
-			hud.show_dialogue(
+			_open_dialogue(
+				&"mili",
 				"MILI PEREYRA — BOLETERÍA",
 				intro,
 				[
@@ -454,8 +480,32 @@ func _on_player_interact() -> void:
 				return
 			_finish_vertical_slice(true)
 
+func _open_dialogue(kind: StringName, title_text: String, body_text: String, choices: Array[Dictionary]) -> void:
+	_active_dialogue_kind = kind
+	input_router.gameplay_input_enabled = false
+	input_router.reset_all()
+	get_tree().paused = true
+	hud.show_dialogue(title_text, body_text, choices)
+
 func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 	get_tree().paused = false
+	input_router.gameplay_input_enabled = true
+	if _active_dialogue_kind == &"opening_choice":
+		if choice_id == &"approach_sigilo":
+			_chosen_approach = "sigilo"
+			player_signature.record_signal(&"evasion", 0.05)
+			hud.show_toast("Ruta elegida: SIGILO. Andá a la caja azul de térmicas en la vereda sur.", 4.0)
+		elif choice_id == &"approach_bardo":
+			_chosen_approach = "bardo"
+			player_signature.record_signal(&"aggression", 0.05)
+			hud.show_toast("Ruta elegida: CHOQUE. Levantá el fierro junto al paredón y rompeles el cerco.", 4.0)
+		else:
+			_chosen_approach = "labia"
+			player_signature.record_signal(&"awareness", 0.05)
+			hud.show_toast("Ruta elegida: LABIA. Hablá primero con Cacho ahí en la esquina norte.", 4.0)
+		_active_dialogue_kind = StringName()
+		hud.show_gameplay_hud()
+		return
 	if _active_dialogue_kind == &"lookout":
 		if choice_id == &"interrogate_spare":
 			city_memory.record_lookout_outcome(true, true)
@@ -533,6 +583,7 @@ func _on_player_defeated() -> void:
 func _finish_vertical_slice(escaped: bool) -> void:
 	_paused = true
 	get_tree().paused = true
+	input_router.gameplay_input_enabled = false
 	mobile_controls.reset_inputs()
 	input_router.reset_all()
 	_save_checkpoint()
@@ -559,6 +610,7 @@ func _on_global_action_pressed(action_name: StringName) -> void:
 func _pause_game() -> void:
 	_paused = true
 	get_tree().paused = true
+	input_router.gameplay_input_enabled = false
 	input_router.reset_all()
 	mobile_controls.reset_inputs()
 	hud.show_pause_menu()
@@ -566,6 +618,7 @@ func _pause_game() -> void:
 func _resume_game() -> void:
 	_paused = false
 	get_tree().paused = false
+	input_router.gameplay_input_enabled = true
 	hud.show_gameplay_hud()
 
 func _on_target_lock_requested() -> void:
@@ -734,7 +787,13 @@ func _current_objective_text() -> String:
 			_onboarding_step = 3
 		match _onboarding_step:
 			0:
-				return "INICIO: Movete hacia el pasaje o metete en los nichos negros del muro norte."
+				if _chosen_approach == "sigilo":
+					return "SIGILO: Cortá la térmica azul en la vereda sur y usá los nichos negros del muro."
+				if _chosen_approach == "bardo":
+					return "CHOQUE: Agarrá el fierro junto al paredón y tumbá a los del Viaducto en el pasaje."
+				if _chosen_approach == "labia":
+					return "LABIA: Hablá con Cacho en la esquina noroeste antes de cruzar el empedrado."
+				return "INICIO: Movete hacia el empedrado o metete en los nichos negros del muro norte."
 			1:
 				return "OPCIÓN: Usá %s/%s/%s/%s para pelear o %s en la térmica para pasar en silencio." % [
 					input_router.get_binding_label(&"light_attack"),

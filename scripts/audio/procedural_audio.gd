@@ -25,6 +25,7 @@ func _ready() -> void:
 	_streams[&"parry"] = _synth_tone(0.14, 780.0, 520.0, 0.38)
 	_streams[&"clue"] = _synth_tone(0.045, 1180.0, 940.0, 0.24)
 	_streams[&"alert"] = _synth_dissonance(0.24, 73.4, 77.8, 0.30)
+	_streams[&"step"] = _synth_impact(0.032, 95.0, 52.0, 0.14)
 
 func set_muted(value: bool) -> void:
 	muted = value

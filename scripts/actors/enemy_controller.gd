@@ -1,7 +1,9 @@
 class_name EnemyController
 extends CharacterBody3D
 
-## Modular urban brawler AI: Puntero (fast flanker) & Choque (heavy guard), Combat Director token integration, surrender & throw physics.
+## Articulated rival brawler AI with hinchada identity, ground telegraph rings, surrender, throws, and KO collapse.
+
+const RIG_SCRIPT: Script = preload("res://scripts/actors/humanoid_rig.gd")
 
 enum Archetype { PUNTERO, CHOQUE }
 enum State {
@@ -43,13 +45,14 @@ var move_speed: float = 4.35
 var attack_range: float = 1.65
 var attack_damage: int = 10
 var windup_duration: float = 0.44
-var detection_range: float = 10.5
+var detection_range: float = 11.0
 
 var state: State = State.IDLE
 var _think_timer: float = 0.0
 var _state_timer: float = 0.0
 var _hit_stop_timer: float = 0.0
 var _flash_timer: float = 0.0
+var _ko_cleanup_timer: float = 0.0
 var _attack_dealt: bool = false
 var _alerted: bool = false
 var _investigate_pos: Vector3 = Vector3.ZERO
@@ -58,20 +61,12 @@ var _desired_move: Vector3 = Vector3.ZERO
 var _knockback_vel: Vector3 = Vector3.ZERO
 var _flank_sign: float = 1.0
 var _throw_wall_hit: bool = false
+var _is_target_locked: bool = false
 
-var _body_mesh: MeshInstance3D
-var _vest_mesh: MeshInstance3D
+var _rig: HumanoidRig
 var _ring_mesh: MeshInstance3D
-var _mat_base: StandardMaterial3D
-var _mat_windup: StandardMaterial3D
-var _mat_hurt: StandardMaterial3D
-var _mat_stunned: StandardMaterial3D
-var _mat_surrendered: StandardMaterial3D
-var _mat_vest: StandardMaterial3D
 var _mat_ring_windup: StandardMaterial3D
 var _mat_ring_lock: StandardMaterial3D
-var _active_mat: StandardMaterial3D
-var _is_target_locked: bool = false
 
 func configure(
 	p_player: Node3D,
@@ -89,7 +84,7 @@ func configure(
 
 	if archetype == Archetype.CHOQUE:
 		faction_id = &"los_de_la_usina"
-		display_name = "Choque"
+		display_name = "Pesado de la Usina"
 		max_health = 64
 		max_poise = 28.0
 		move_speed = 3.30
@@ -98,7 +93,7 @@ func configure(
 		windup_duration = 0.68
 	else:
 		faction_id = &"los_del_anden"
-		display_name = "Campana" if is_lookout else "Puntero"
+		display_name = "Campana del Viaducto" if is_lookout else "Puntero del Andén"
 		max_health = 34
 		max_poise = 8.0
 		move_speed = 4.35
@@ -108,7 +103,7 @@ func configure(
 
 	health = max_health
 	poise = max_poise
-	_build_cached_materials()
+	_build_ring_materials()
 	_ensure_visual_rig()
 
 func is_targetable() -> bool:
@@ -168,6 +163,11 @@ func dismiss_peacefully() -> void:
 
 func _physics_process(delta: float) -> void:
 	if state == State.DEFEATED:
+		if _rig != null:
+			_rig.update_pose(HumanoidRig.Pose.DEFEATED, 0.0, delta)
+		_ko_cleanup_timer -= delta
+		if _ko_cleanup_timer <= 0.0:
+			queue_free()
 		return
 
 	if _hit_stop_timer > 0.0:
@@ -177,7 +177,7 @@ func _physics_process(delta: float) -> void:
 	if _flash_timer > 0.0:
 		_flash_timer = maxf(0.0, _flash_timer - delta)
 		if _flash_timer <= 0.0:
-			_apply_state_material()
+			_apply_state_visual()
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
@@ -204,6 +204,7 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, _desired_move.z, 24.0 * delta)
 
 	move_and_slide()
+	_update_rig_pose(delta)
 
 	if state == State.THROWN and not _throw_wall_hit:
 		_check_throw_collisions()
@@ -384,10 +385,10 @@ func take_damage(amount: float, hit_dir: Vector3, knockback: float, breaks_guard
 	var dmg: int = roundi(amount)
 	if archetype == Archetype.CHOQUE and state == State.DEFEND and not breaks_guard:
 		dmg = maxi(1, roundi(amount * 0.35))
-		_flash_body(_mat_stunned, 0.12)
+		_flash_jacket(&"block", 0.14)
 	else:
 		health = maxi(0, health - dmg)
-		_flash_body(_mat_hurt, 0.14)
+		_flash_jacket(&"hurt", 0.15)
 
 	poise -= amount * (1.2 if breaks_guard else 0.7)
 	if hit_dir.length_squared() > 0.01:
@@ -396,17 +397,16 @@ func take_damage(amount: float, hit_dir: Vector3, knockback: float, breaks_guard
 	if is_lookout and health > 0 and health <= 12 and state != State.SURRENDERED:
 		_release_token()
 		_set_state(State.SURRENDERED)
-		if _body_mesh != null:
-			_body_mesh.scale = Vector3(1.0, 0.68, 1.0)
-			_body_mesh.position.y = 0.56
 		surrendered.emit(self)
 		return
 
 	if health <= 0:
 		_release_token()
+		collision_layer = 0
+		collision_mask = 1
+		_ko_cleanup_timer = 2.2
 		_set_state(State.DEFEATED)
 		defeated.emit(self, true)
-		queue_free()
 		return
 
 	if poise <= 0.0 or causes_knockdown or breaks_guard:
@@ -431,11 +431,25 @@ func _set_state(next_state: State) -> void:
 	if state == next_state:
 		return
 	state = next_state
-	if _body_mesh != null and state != State.SURRENDERED:
-		_body_mesh.scale.y = 0.78 if state == State.STUNNED else 1.0
 	if _flash_timer <= 0.0:
-		_apply_state_material()
+		_apply_state_visual()
 	_update_ring_visual()
+
+func _apply_state_visual() -> void:
+	if _rig == null:
+		return
+	match state:
+		State.WINDUP, State.ATTACK:
+			_rig.set_jacket_state(&"windup")
+		State.DEFEND:
+			_rig.set_jacket_state(&"block")
+		_:
+			_rig.set_jacket_state(&"base")
+
+func _flash_jacket(mat_state: StringName, duration: float) -> void:
+	_flash_timer = duration
+	if _rig != null:
+		_rig.set_jacket_state(mat_state)
 
 func _update_ring_visual() -> void:
 	if _ring_mesh == null:
@@ -449,36 +463,29 @@ func _update_ring_visual() -> void:
 	else:
 		_ring_mesh.visible = false
 
-func _apply_state_material() -> void:
-	if _body_mesh == null:
+func _update_rig_pose(delta: float) -> void:
+	if _rig == null:
 		return
-	var mat: StandardMaterial3D = _mat_base
+	var speed_norm: float = clampf(Vector2(velocity.x, velocity.z).length() / move_speed, 0.0, 1.0)
+	var pose: HumanoidRig.Pose = HumanoidRig.Pose.IDLE
 	match state:
-		State.WINDUP, State.ATTACK:
-			mat = _mat_windup
-		State.STUNNED:
-			mat = _mat_stunned
+		State.APPROACH, State.CIRCLE, State.FLANK, State.OBSERVE, State.RETREAT:
+			pose = HumanoidRig.Pose.MOVE if speed_norm > 0.1 else HumanoidRig.Pose.IDLE
+		State.WINDUP:
+			pose = HumanoidRig.Pose.WINDUP
+		State.ATTACK:
+			pose = HumanoidRig.Pose.STRIKE
+		State.DEFEND:
+			pose = HumanoidRig.Pose.BLOCK
+		State.STUNNED, State.THROWN:
+			pose = HumanoidRig.Pose.HURT
 		State.SURRENDERED:
-			mat = _mat_surrendered
-	if _active_mat != mat:
-		_active_mat = mat
-		_body_mesh.material_override = mat
+			pose = HumanoidRig.Pose.SURRENDERED
+		State.DEFEATED:
+			pose = HumanoidRig.Pose.DEFEATED
+	_rig.update_pose(pose, speed_norm, delta)
 
-func _flash_body(mat: StandardMaterial3D, duration: float) -> void:
-	_flash_timer = duration
-	if _body_mesh != null and _active_mat != mat:
-		_active_mat = mat
-		_body_mesh.material_override = mat
-
-func _build_cached_materials() -> void:
-	var base_color: Color = Color("#4b7c78") if archetype == Archetype.PUNTERO else Color("#5c4b5e")
-	var vest_color: Color = Color("#d9822b") if archetype == Archetype.PUNTERO else Color("#c93b2b")
-	_mat_base = _make_mat(base_color, 0.85)
-	_mat_windup = _make_mat(Color("#e8503a"), 0.62)
-	_mat_hurt = _make_mat(Color("#f4a261"), 0.72)
-	_mat_stunned = _make_mat(Color("#8c999e"), 0.90)
-	_mat_surrendered = _make_mat(Color("#9db6ac"), 0.90)
-	_mat_vest = _make_mat(vest_color, 0.82)
+func _build_ring_materials() -> void:
 	_mat_ring_windup = _make_mat(Color("#c93b2b"), 0.40)
 	_mat_ring_lock = _make_mat(Color("#d98a2b"), 0.45)
 
@@ -497,33 +504,38 @@ func _ensure_visual_rig() -> void:
 		var shape_node: CollisionShape3D = CollisionShape3D.new()
 		shape_node.name = "CollisionShape3D"
 		var capsule: CapsuleShape3D = CapsuleShape3D.new()
-		capsule.radius = 0.36 if archetype == Archetype.PUNTERO else 0.44
-		capsule.height = 1.65 if archetype == Archetype.PUNTERO else 1.86
+		capsule.radius = 0.34 if archetype == Archetype.PUNTERO else 0.40
+		capsule.height = 1.74 if archetype == Archetype.PUNTERO else 1.84
 		shape_node.shape = capsule
 		shape_node.position.y = capsule.height * 0.5
 		add_child(shape_node)
 
-	if get_node_or_null("Body") == null:
-		_body_mesh = MeshInstance3D.new()
-		_body_mesh.name = "Body"
-		var mesh: CapsuleMesh = CapsuleMesh.new()
-		mesh.radius = 0.34 if archetype == Archetype.PUNTERO else 0.42
-		mesh.height = 1.62 if archetype == Archetype.PUNTERO else 1.84
-		_body_mesh.mesh = mesh
-		_body_mesh.position.y = mesh.height * 0.5
-		_body_mesh.material_override = _mat_base
-		_active_mat = _mat_base
-		add_child(_body_mesh)
+	if get_node_or_null("HumanoidRig") == null:
+		_rig = RIG_SCRIPT.new() as HumanoidRig
+		_rig.name = "HumanoidRig"
+		add_child(_rig)
+		if archetype == Archetype.CHOQUE:
+			_rig.build_rig({
+				"build_scale": 1.15,
+				"jacket_color": Color("#263b2f"),
+				"stripe_color": Color("#c93b2b"),
+				"pants_color": Color("#17191c"),
+				"skin_color": Color("#b88969"),
+				"shoe_color": Color("#0c0d0f"),
+				"headgear": "beanie",
+			})
+		else:
+			_rig.build_rig({
+				"build_scale": 0.96,
+				"jacket_color": Color("#4a1f26"),
+				"stripe_color": Color("#d9822b"),
+				"pants_color": Color("#1d2024"),
+				"skin_color": Color("#c49776"),
+				"shoe_color": Color("#121316"),
+				"headgear": "cap" if is_lookout else "hood",
+			})
 
-		_vest_mesh = MeshInstance3D.new()
-		_vest_mesh.name = "FactionVest"
-		var box: BoxMesh = BoxMesh.new()
-		box.size = Vector3(0.68, 0.62, 0.44) if archetype == Archetype.PUNTERO else Vector3(0.86, 0.78, 0.54)
-		_vest_mesh.mesh = box
-		_vest_mesh.position = Vector3(0.0, 1.0, 0.0)
-		_vest_mesh.material_override = _mat_vest
-		add_child(_vest_mesh)
-
+	if get_node_or_null("TelegraphRing") == null:
 		_ring_mesh = MeshInstance3D.new()
 		_ring_mesh.name = "TelegraphRing"
 		var disc: CylinderMesh = CylinderMesh.new()

@@ -2,6 +2,12 @@ name: BARRAS Godot 4.7.2 Build & Export
 
 on:
   workflow_dispatch:
+    inputs:
+      include_android:
+        description: "Also export Android debug APK"
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [ main ]
     paths:
@@ -104,6 +110,7 @@ jobs:
           test -s outputs/win64/BARRAS.pck
 
       - name: Export Android Debug APK (.apk)
+        if: github.event_name == 'workflow_dispatch' && inputs.include_android == true
         run: |
           mkdir -p outputs/android
           ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --export-debug "Android" outputs/android/BARRAS_debug.apk 2>&1 | tee export_android.log
@@ -111,6 +118,7 @@ jobs:
           test -s outputs/android/BARRAS_debug.apk
 
       - name: Verify APK offline permissions (no INTERNET)
+        if: github.event_name == 'workflow_dispatch' && inputs.include_android == true
         run: |
           AAPT2=$(find "${ANDROID_HOME}/build-tools" -name aapt2 | head -n 1)
           if [ -n "$AAPT2" ]; then
@@ -128,6 +136,7 @@ jobs:
           path: outputs/win64/
 
       - name: Upload Android (.apk) Artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.include_android == true
         uses: actions/upload-artifact@v4
         with:
           name: BARRAS-android-debug-apk

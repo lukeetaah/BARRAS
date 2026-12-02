@@ -1,7 +1,7 @@
 class_name InputRouter
 extends Node
 
-## Unified input abstraction for keyboard, mouse, gamepad, and physical multitouch.
+## Unified input abstraction for keyboard, full mouse aim/clicks, gamepad, and physical multitouch.
 
 enum InputDevice { KEYBOARD_MOUSE, GAMEPAD, TOUCH }
 
@@ -22,6 +22,8 @@ const ACTIONS: Array[StringName] = [
 
 var touch_move: Vector2 = Vector2.ZERO
 var active_device: InputDevice = InputDevice.KEYBOARD_MOUSE
+var mouse_screen_pos: Vector2 = Vector2.ZERO
+var gameplay_input_enabled: bool = false
 var _held_actions: Dictionary = {}
 var _key_bindings: Dictionary = {
 	&"move_left": KEY_A,
@@ -31,7 +33,7 @@ var _key_bindings: Dictionary = {
 	&"light_attack": KEY_J,
 	&"heavy_attack": KEY_K,
 	&"dodge": KEY_SPACE,
-	&"block": KEY_L,
+	&"block": KEY_F,
 	&"sprint": KEY_SHIFT,
 	&"interact": KEY_E,
 	&"target_lock": KEY_Q,
@@ -45,13 +47,22 @@ func _ready() -> void:
 	_ensure_actions()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey:
+	if event is InputEventMouseMotion:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		mouse_screen_pos = mm.position
+		_set_active_device(InputDevice.KEYBOARD_MOUSE)
+		return
+	elif event is InputEventKey:
 		var key_ev: InputEventKey = event as InputEventKey
 		if key_ev.echo:
 			return
 		_set_active_device(InputDevice.KEYBOARD_MOUSE)
 	elif event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		mouse_screen_pos = mb.position
 		_set_active_device(InputDevice.KEYBOARD_MOUSE)
+		if not gameplay_input_enabled:
+			return
 	elif event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		if event is InputEventJoypadMotion:
 			var motion: InputEventJoypadMotion = event as InputEventJoypadMotion
@@ -61,7 +72,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_active_device(InputDevice.GAMEPAD)
 
 	for action_name: StringName in ACTIONS:
-		if get_tree().paused and action_name != &"pause":
+		if (get_tree().paused or not gameplay_input_enabled) and action_name != &"pause":
 			continue
 		if event.is_action_pressed(action_name, false, true):
 			_set_action_held(action_name, true)
@@ -73,7 +84,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 func get_move_vector() -> Vector2:
-	var digital_or_joy: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down", 0.18)
+	if not gameplay_input_enabled:
+		return Vector2.ZERO
+	var digital_or_joy: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down", 0.16)
 	if digital_or_joy.length_squared() > 0.01:
 		return digital_or_joy.limit_length(1.0)
 	return touch_move
@@ -96,6 +109,8 @@ func release_touch_action(action_name: StringName) -> void:
 		action_released.emit(action_name)
 
 func is_action_held(action_name: StringName) -> bool:
+	if not gameplay_input_enabled:
+		return false
 	return bool(_held_actions.get(action_name, false)) or Input.is_action_pressed(action_name)
 
 func reset_all() -> void:
@@ -109,12 +124,18 @@ func reset_all() -> void:
 func rebind_action_key(action_name: StringName, keycode: int) -> void:
 	_key_bindings[action_name] = keycode
 	_rebuild_action_events(action_name)
+	_ensure_secondary_events()
 
 func get_binding_label(action_name: StringName) -> String:
 	if active_device == InputDevice.TOUCH:
 		return _touch_label(action_name)
 	if active_device == InputDevice.GAMEPAD:
 		return _gamepad_label(action_name)
+	match action_name:
+		&"light_attack":
+			return "Click Izq / %s" % OS.get_keycode_string(int(_key_bindings.get(action_name, KEY_J)))
+		&"heavy_attack":
+			return "Click Der / %s" % OS.get_keycode_string(int(_key_bindings.get(action_name, KEY_K)))
 	var keycode: int = int(_key_bindings.get(action_name, KEY_NONE))
 	if keycode == KEY_NONE:
 		return "-"
@@ -161,12 +182,17 @@ func _ensure_secondary_events() -> void:
 		&"move_right": KEY_RIGHT,
 		&"move_up": KEY_UP,
 		&"move_down": KEY_DOWN,
+		&"block": KEY_L,
 	}
 	for action_name: StringName in extra_keys.keys():
 		var ev: InputEventKey = InputEventKey.new()
 		ev.physical_keycode = int(extra_keys[action_name])
 		if not InputMap.action_has_event(action_name, ev):
 			InputMap.action_add_event(action_name, ev)
+
+	_add_mouse_button(&"light_attack", MOUSE_BUTTON_LEFT)
+	_add_mouse_button(&"heavy_attack", MOUSE_BUTTON_RIGHT)
+	_add_mouse_button(&"block", MOUSE_BUTTON_XBUTTON1)
 
 	_add_joy_axis(&"move_left", JOY_AXIS_LEFT_X, -1.0)
 	_add_joy_axis(&"move_right", JOY_AXIS_LEFT_X, 1.0)
@@ -181,8 +207,6 @@ func _ensure_secondary_events() -> void:
 	_add_joy_button(&"interact", JOY_BUTTON_A)
 	_add_joy_button(&"target_lock", JOY_BUTTON_RIGHT_STICK)
 	_add_joy_button(&"pause", JOY_BUTTON_START)
-
-	_add_mouse_button(&"block", MOUSE_BUTTON_RIGHT)
 
 func _add_joy_axis(action_name: StringName, axis: JoyAxis, value: float) -> void:
 	var ev: InputEventJoypadMotion = InputEventJoypadMotion.new()
