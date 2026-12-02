@@ -15,6 +15,9 @@ var wicket_unlocked: bool = false
 var mili_calmed: bool = false
 var cacho_talked: bool = false
 var turco_confronted: bool = false
+var has_mili_video: bool = false
+var carnicero_defeated: bool = false
+var carnicero_exposed: bool = false
 var route_taken: String = ""
 var knockouts_count: int = 0
 var rumors: Array[String] = []
@@ -40,7 +43,7 @@ func record_shutter_decoy() -> void:
 func record_planilla_found() -> void:
 	if not has_planilla:
 		has_planilla = true
-		_add_rumor("El Tubo de la Planilla 74 tiene sello previo al apagón: alguien cambió el candado antes del corte.")
+		_add_rumor("Recuperaste el bolso con el Trapo Mayor 'EL RELÁMPAGO NO SE MANCHA' antes de que lo quemen.")
 		memory_changed.emit(&"has_planilla")
 
 func record_lookout_outcome(interrogated: bool, spared: bool) -> void:
@@ -76,11 +79,23 @@ func record_gate_forced() -> void:
 func record_mili_conversation(calmed: bool) -> void:
 	mili_calmed = calmed
 	if calmed:
-		_shift_rep(&"la_guardia", 10)
-		_add_rumor("Mili Pereyra confirmó que la campera azul no era tuya y te marcó la salida lateral.")
+		has_mili_video = true
+		_shift_rep(&"la_guardia", 12)
+		_add_rumor("Mili te pasó el video donde el Carnicero Ríos entrega el bolso del Trapo en la salida.")
 	else:
-		_add_rumor("Mili se cerró en la boletería tras el cruce; anotó la patente del flete pero desconfía.")
+		_add_rumor("Mili se encerró en la boletería y te cortó el rostro sin darte la grabación.")
 	memory_changed.emit(&"mili_talked")
+
+func record_carnicero_outcome(exposed: bool) -> void:
+	if exposed:
+		carnicero_exposed = true
+		_shift_rep(&"la_guardia", 20)
+		_add_rumor("Mostraste el video frente a la tribuna: la banda desconoció al Carnicero Ríos.")
+	else:
+		carnicero_defeated = true
+		_shift_rep(&"la_guardia", 15)
+		_add_rumor("Tumbaste al Carnicero Ríos mano a mano bajo las bengalas del patio.")
+	memory_changed.emit(&"carnicero_outcome")
 
 func record_cacho_witness(pressed: bool) -> void:
 	cacho_talked = true
@@ -124,6 +139,9 @@ func to_dict() -> Dictionary:
 		"mili_calmed": mili_calmed,
 		"cacho_talked": cacho_talked,
 		"turco_confronted": turco_confronted,
+		"has_mili_video": has_mili_video,
+		"carnicero_defeated": carnicero_defeated,
+		"carnicero_exposed": carnicero_exposed,
 		"route_taken": route_taken,
 		"knockouts_count": knockouts_count,
 		"faction_reputation": rep_out,
@@ -143,6 +161,9 @@ func from_dict(data: Dictionary) -> void:
 	mili_calmed = bool(data.get("mili_calmed", false))
 	cacho_talked = bool(data.get("cacho_talked", false))
 	turco_confronted = bool(data.get("turco_confronted", false))
+	has_mili_video = bool(data.get("has_mili_video", false))
+	carnicero_defeated = bool(data.get("carnicero_defeated", false))
+	carnicero_exposed = bool(data.get("carnicero_exposed", false))
 	route_taken = String(data.get("route_taken", ""))
 	knockouts_count = int(data.get("knockouts_count", 0))
 	var rep_var: Variant = data.get("faction_reputation", {})

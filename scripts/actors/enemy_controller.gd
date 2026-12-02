@@ -33,6 +33,7 @@ var archetype: Archetype = Archetype.PUNTERO
 var faction_id: StringName = &"los_del_anden"
 var display_name: String = "Puntero"
 var is_lookout: bool = false
+var is_boss: bool = false
 var target: Node3D
 var combat_director: CombatDirector
 var performance_profile: PerformanceProfile
@@ -73,16 +74,28 @@ func configure(
 	p_director: CombatDirector,
 	p_profile: PerformanceProfile,
 	p_archetype: Archetype,
-	p_lookout: bool = false
+	p_lookout: bool = false,
+	p_boss: bool = false
 ) -> void:
 	target = p_player
 	combat_director = p_director
 	performance_profile = p_profile
 	archetype = p_archetype
 	is_lookout = p_lookout
+	is_boss = p_boss
 	_flank_sign = -1.0 if (get_instance_id() % 2 == 0) else 1.0
 
-	if archetype == Archetype.CHOQUE:
+	if is_boss:
+		faction_id = &"la_guardia"
+		display_name = "El Carnicero Ríos"
+		max_health = 96
+		max_poise = 36.0
+		move_speed = 3.55
+		attack_range = 1.95
+		attack_damage = 19
+		windup_duration = 0.58
+		detection_range = 8.5
+	elif archetype == Archetype.CHOQUE:
 		faction_id = &"los_de_la_usina"
 		display_name = "Pesado de la Usina"
 		max_health = 64
@@ -514,7 +527,17 @@ func _ensure_visual_rig() -> void:
 		_rig = RIG_SCRIPT.new() as HumanoidRig
 		_rig.name = "HumanoidRig"
 		add_child(_rig)
-		if archetype == Archetype.CHOQUE:
+		if is_boss:
+			_rig.build_rig({
+				"build_scale": 1.24,
+				"jacket_color": Color("#1b1114"),
+				"stripe_color": Color("#d42e24"),
+				"pants_color": Color("#131518"),
+				"skin_color": Color("#b48363"),
+				"shoe_color": Color("#0b0c0e"),
+				"headgear": "none",
+			})
+		elif archetype == Archetype.CHOQUE:
 			_rig.build_rig({
 				"build_scale": 1.15,
 				"jacket_color": Color("#263b2f"),

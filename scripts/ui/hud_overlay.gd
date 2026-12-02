@@ -29,9 +29,13 @@ var _hud_prompt: Label
 var _hud_controls: Label
 var _toast_label: Label
 var _toast_timer: float = 0.0
+var _subtitle_panel: PanelContainer
+var _subtitle_label: Label
+var _subtitle_timer: float = 0.0
 
 var _modal_center: CenterContainer
 var _menu_panel: PanelContainer
+var _menu_endings_label: Label
 var _continue_btn: Button
 var _pause_panel: PanelContainer
 var _settings_panel: PanelContainer
@@ -79,6 +83,10 @@ func _process(delta: float) -> void:
 		_toast_timer = maxf(0.0, _toast_timer - delta)
 		if _toast_timer <= 0.0 and _toast_label != null:
 			_toast_label.visible = false
+	if _subtitle_timer > 0.0:
+		_subtitle_timer = maxf(0.0, _subtitle_timer - delta)
+		if _subtitle_timer <= 0.0 and _subtitle_panel != null:
+			_subtitle_panel.visible = false
 
 func _input(event: InputEvent) -> void:
 	if _waiting_rebind != StringName() and event is InputEventKey:
@@ -90,11 +98,15 @@ func _input(event: InputEvent) -> void:
 			set_meta(&"last_rebind_key", int(kev.physical_keycode))
 			get_viewport().set_input_as_handled()
 
-func show_main_menu(can_continue: bool) -> void:
+func show_main_menu(can_continue: bool, unlocked_count: int = 0) -> void:
 	_hide_all_modals()
 	_hud_panel.visible = false
+	if _subtitle_panel != null:
+		_subtitle_panel.visible = false
 	_menu_panel.visible = true
 	_continue_btn.visible = can_continue
+	if _menu_endings_label != null:
+		_menu_endings_label.text = "Finales desbloqueados: %d / 4  (Capo · La Cama · Fantasma · Quemado)" % unlocked_count
 
 func show_gameplay_hud() -> void:
 	_hide_all_modals()
@@ -162,6 +174,13 @@ func show_toast(msg: String, duration_s: float = 3.2) -> void:
 	_toast_label.text = msg
 	_toast_label.visible = true
 	_toast_timer = duration_s
+
+func show_subtitle(speaker: String, line_text: String, duration_s: float = 4.6) -> void:
+	if _subtitle_panel == null or _subtitle_label == null:
+		return
+	_subtitle_label.text = "%s: %s" % [speaker.to_upper(), line_text]
+	_subtitle_panel.visible = true
+	_subtitle_timer = duration_s
 
 func update_hud(
 	zone_title: String,
@@ -280,6 +299,21 @@ func _build_layout() -> void:
 	_toast_label.visible = false
 	overlay_root.add_child(_toast_label)
 
+	_subtitle_panel = PanelContainer.new()
+	_subtitle_panel.add_theme_stylebox_override("panel", _panel_style)
+	_subtitle_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_subtitle_panel.offset_left = 120.0
+	_subtitle_panel.offset_right = -120.0
+	_subtitle_panel.offset_top = -84.0
+	_subtitle_panel.offset_bottom = -20.0
+	_subtitle_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_subtitle_panel.visible = false
+	overlay_root.add_child(_subtitle_panel)
+	_subtitle_label = _make_label(15, Color("#f4e8d2"))
+	_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_subtitle_panel.add_child(_subtitle_label)
+
 	_modal_center = CenterContainer.new()
 	_modal_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_modal_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -296,12 +330,15 @@ func _build_main_menu(parent: Control) -> void:
 	_menu_panel = _make_centered_panel(parent, 440.0)
 	var vb: VBoxContainer = VBoxContainer.new()
 	_menu_panel.add_child(vb)
-	var title: Label = _make_label(28, Color("#d8a34b"))
+	var title: Label = _make_label(30, Color("#d8a34b"))
 	title.text = "BARRAS"
-	var sub: Label = _make_label(14, Color("#9db6ac"))
-	sub.text = "Noche de Suspensión — Pasaje del Andén"
+	var sub: Label = _make_label(15, Color("#f2e8d5"))
+	sub.text = "La Noche del Trapo Robado — 00:15 hs"
+	_menu_endings_label = _make_label(13, Color("#9db6ac"))
+	_menu_endings_label.text = "Finales desbloqueados: 0 / 4"
 	vb.add_child(title)
 	vb.add_child(sub)
+	vb.add_child(_menu_endings_label)
 
 	_continue_btn = _make_button("Continuar último checkpoint", func() -> void: continue_game_requested.emit())
 	vb.add_child(_continue_btn)
@@ -372,7 +409,9 @@ func _build_settings_panel(parent: Control) -> void:
 	vb.add_child(_make_button("Cerrar ajustes", func() -> void:
 		var from_menu: bool = bool(_settings_panel.get_meta(&"from_menu", false))
 		if from_menu:
-			show_main_menu(SaveSystem.has_checkpoint())
+			var saved: Dictionary = SaveSystem.load_data()
+			var unlocked_arr: Array = saved.get("unlocked_endings", []) as Array
+			show_main_menu(SaveSystem.has_checkpoint(), unlocked_arr.size())
 		else:
 			show_pause_menu()
 	))

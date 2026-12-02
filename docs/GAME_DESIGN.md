@@ -1,16 +1,20 @@
 # BARRAS — Game Design Document (Vertical Slice Foundation)
 
-## 1. Identidad y Premisa Narrativa ("Noche de Suspensión")
+## 1. Identidad y Premisa Narrativa ("La Noche del Trapo Robado")
 
-- **Género:** Beat 'em up 3D top-down / Acción urbana / Thriller psicológico.
-- **Idioma:** Español argentino (rioplatense natural, sobrio y cotidiano).
-- **Protagonista:** **Nico "Tano" Verón**, ex juvenil de club de barrio convertido en sereno nocturno del **Club Social El Relámpago**.
-- **Incidente disparador:** A las 23:25, durante una fecha nocturna caliente, el partido se suspende en el minuto 74 tras un corte eléctrico sospechoso y una gresca en el bajo vías. Al volver la luz de emergencia, falta el manojo de llaves de servicio de Nico y la caja de recaudación del portón norte aparece forzada.
-- **Evidencia central:** **El Tubo de la Planilla 74** — un cilindro de aluminio abollado con la planilla sellada y el ticket térmico del molinete, tirado junto a la caja de térmicas del pasaje. El sello horario demuestra que cambiaron el candado del portón *antes* del apagón.
-- **Testigos poco confiables (Vertical Slice):**
-  1. **El Turco Maidana** (bufetero del club): culpa al transformador municipal para ocultar que destrabó la persiana lateral para un flete fuera de libro.
-  2. **Mili Pereyra** (fotógrafa barrial): jura haber visto una campera azul petróleo arrojar el tubo junto a las vías, pero su flash falló y confunde la voz salvo que Nico la calme sin acorralarla.
-  3. **Cacho "Rengo" Benítez** (cuidacoches): cambia la cantidad de gente que vio ("tres... no, cinco de verde") para no nombrar a la cuadrilla que le paga la esquina.
+- **Género:** Beat 'em up 3D top-down / Acción urbana / Thriller de barra argentina.
+- **Idioma:** Español argentino (rioplatense vivo, callejero y directo).
+- **Protagonista:** **Nico "El Tano"**, referente joven de *La Guardia del Relámpago*, acompañado por **Rama**.
+- **Incidente disparador:** A las 00:15 hs, tras perder el clásico sobre la hora y un corte de luz en la salida, alguien golpea por la espalda al viejo **Tío Sosa** y vende el **Trapo Mayor ("EL RELÁMPAGO NO SE MANCHA")**. **El Carnicero Ríos** manda un audio acusando a Nico frente a toda la tribuna para quedarse con el mando.
+- **Testigos y Actores Clave:**
+  1. **Cacho "Rengo" Benítez** (cuidacoches de esquina): sabe dónde tiraron el bolso del Trapo y quién pagó el corte de luz.
+  2. **Mili Pereyra** (boletería del club): grabó con su celular el momento en que el Carnicero Ríos entregó el bolso.
+  3. **El Turco Maidana** (bufetero frente a la tribuna) y **El Carnicero Ríos** (mini-boss en el patio).
+- **Cuatro Finales Jugables Desbloqueables:**
+  1. **Final 1 — El Nuevo Capo de la Tribuna:** Recuperar el Trapo Mayor y tumbar al Carnicero Ríos mano a mano bajo las bengalas.
+  2. **Final 2 — La Cama del Siglo:** Conseguir el video de Mili y exponer al Carnicero ante la tribuna sin regalar sangre.
+  3. **Final 3 — Fantasma del Bajo:** Cortar la térmica, recuperar el Trapo con `0` KOs y desaparecer en la noche.
+  4. **Final 4 — Traidor Quemado:** Caer en pelea o escapar sin pruebas ni Trapo.
 
 ## 2. Espacio del Vertical Slice
 

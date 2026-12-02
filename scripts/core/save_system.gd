@@ -40,6 +40,7 @@ static func default_data() -> Dictionary:
 		},
 		"player_signature": {},
 		"city_memory": {},
+		"unlocked_endings": [],
 	}
 
 static func save_data(payload: Dictionary) -> bool:
@@ -129,4 +130,6 @@ static func _merge_defaults(loaded: Dictionary) -> Dictionary:
 			var src: Dictionary = loaded[section] as Dictionary
 			for k: Variant in src.keys():
 				target[k] = src[k]
+	if loaded.has("unlocked_endings") and typeof(loaded["unlocked_endings"]) == TYPE_ARRAY:
+		merged["unlocked_endings"] = (loaded["unlocked_endings"] as Array).duplicate()
 	return merged
