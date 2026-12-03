@@ -36,9 +36,11 @@ signal signature_event(axis: StringName, delta_val: float)
 signal technique_callout(label_text: String)
 
 const BASE_SPEED: float = 6.2
+const CROUCH_SPEED: float = 3.6
 const SPRINT_SPEED: float = 8.8
 const BLOCK_SPEED: float = 3.2
 const DODGE_SPEED: float = 14.0
+const Z_DASH_SPEED: float = 19.5
 const GRAVITY: float = 24.0
 const MAX_HEALTH: int = 100
 const MAX_STAMINA: float = 100.0
@@ -53,6 +55,8 @@ var stamina: float = MAX_STAMINA
 var mistica: float = 0.0
 var exhausted: bool = false
 var in_shadow_alcove: bool = false
+var is_crouching: bool = false
+var _is_z_dashing: bool = false
 var state: CombatState = CombatState.IDLE
 var improvised_charges: int = 0
 var improvised_label: String = ""
@@ -121,7 +125,7 @@ func get_facing_dir() -> Vector3:
 	return fwd.normalized()
 
 func is_hidden_in_shadow() -> bool:
-	return in_shadow_alcove and state in [CombatState.IDLE, CombatState.MOVE]
+	return (in_shadow_alcove or is_crouching) and state in [CombatState.IDLE, CombatState.MOVE]
 
 func has_improvised_weapon() -> bool:
 	return improvised_charges > 0
@@ -204,6 +208,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_update_stamina(delta)
 	_update_rig_pose(delta)
+	if _rig != null:
+		_rig.set_aura_intensity(mistica / MAX_MISTICA, mistica >= MAX_MISTICA)
 
 func _camera_relative_move_dir() -> Vector3:
 	var move_vec: Vector2 = input_router.get_move_vector() if input_router != null else Vector2.ZERO
@@ -253,6 +259,7 @@ func _process_locomotion(delta: float) -> void:
 		return
 
 	if wants_sprint:
+		is_crouching = false
 		_set_state(CombatState.SPRINT)
 		_spend_stamina(14.0 * delta)
 		velocity.x = move_toward(velocity.x, move_dir.x * SPRINT_SPEED, 72.0 * delta)
@@ -261,11 +268,13 @@ func _process_locomotion(delta: float) -> void:
 		_tick_footstep(0.24, delta)
 	elif has_move:
 		_set_state(CombatState.MOVE)
-		velocity.x = move_toward(velocity.x, move_dir.x * BASE_SPEED, 68.0 * delta)
-		velocity.z = move_toward(velocity.z, move_dir.z * BASE_SPEED, 68.0 * delta)
+		var spd: float = CROUCH_SPEED if is_crouching else BASE_SPEED
+		velocity.x = move_toward(velocity.x, move_dir.x * spd, 68.0 * delta)
+		velocity.z = move_toward(velocity.z, move_dir.z * spd, 68.0 * delta)
 		var face_dir: Vector3 = mouse_aim if mouse_aim.length_squared() > 0.01 else move_dir
 		rotation.y = lerp_angle(rotation.y, atan2(face_dir.x, face_dir.z), 26.0 * delta)
-		_tick_footstep(0.35, delta)
+		if not is_crouching:
+			_tick_footstep(0.35, delta)
 	else:
 		_set_state(CombatState.IDLE)
 		velocity.x = move_toward(velocity.x, 0.0, 84.0 * delta)
@@ -294,9 +303,18 @@ func _tick_footstep(interval: float, delta: float) -> void:
 
 func _process_dodge(delta: float) -> void:
 	_state_timer -= delta
-	velocity.x = _dodge_dir.x * DODGE_SPEED
-	velocity.z = _dodge_dir.z * DODGE_SPEED
+	var spd: float = Z_DASH_SPEED if _is_z_dashing else DODGE_SPEED
+	velocity.x = _dodge_dir.x * spd
+	velocity.z = _dodge_dir.z * spd
+	if _is_z_dashing and combat_director != null:
+		var near_target: Node3D = combat_director.find_assist_target(global_position, _dodge_dir, 1.85)
+		if near_target != null:
+			_is_z_dashing = false
+			_start_attack(&"z_burst")
+			technique_callout.emit("¡Z-BURST!")
+			return
 	if _state_timer <= 0.0:
+		_is_z_dashing = false
 		_set_state(CombatState.IDLE)
 
 func _process_attack_startup(delta: float) -> void:
@@ -427,6 +445,11 @@ func _on_action_pressed(action_name: StringName) -> void:
 	if action_name == &"interact":
 		interact_requested.emit()
 		return
+	if action_name == &"crouch":
+		is_crouching = not is_crouching
+		_apply_state_visual()
+		technique_callout.emit("MODO SIGILO (TENCHU)" if is_crouching else "DE PIE")
+		return
 	if action_name == &"target_lock":
 		target_lock_requested.emit()
 		return
@@ -499,18 +522,31 @@ func start_throw_anim() -> void:
 func _start_dodge() -> void:
 	if exhausted or stamina < 10.0:
 		return
-	_spend_stamina(16.0)
+	is_crouching = false
+	_spend_stamina(14.0)
 	var move_dir: Vector3 = _camera_relative_move_dir()
 	var mouse_aim: Vector3 = _get_mouse_aim_dir()
-	if move_dir.length_squared() > 0.04:
-		_dodge_dir = move_dir.normalized()
-	elif mouse_aim.length_squared() > 0.04:
-		_dodge_dir = mouse_aim
-	else:
-		_dodge_dir = get_facing_dir()
+	_is_z_dashing = false
+	if combat_director != null and move_dir.length_squared() < 0.04:
+		var dash_target: Node3D = combat_director.find_assist_target(global_position, get_facing_dir(), 9.5)
+		if dash_target != null:
+			var to_t: Vector3 = dash_target.global_position - global_position
+			to_t.y = 0.0
+			if to_t.length() > 1.8:
+				_dodge_dir = to_t.normalized()
+				_is_z_dashing = true
+				if camera_rig != null:
+					camera_rig.add_fov_kick(6.5)
+	if not _is_z_dashing:
+		if move_dir.length_squared() > 0.04:
+			_dodge_dir = move_dir.normalized()
+		elif mouse_aim.length_squared() > 0.04:
+			_dodge_dir = mouse_aim
+		else:
+			_dodge_dir = get_facing_dir()
 	rotation.y = atan2(_dodge_dir.x, _dodge_dir.z)
 	_invuln_timer = 0.28
-	_state_timer = 0.24
+	_state_timer = 0.26 if _is_z_dashing else 0.24
 	_set_state(CombatState.DODGE)
 	sfx_requested.emit(&"dodge")
 	signature_event.emit(&"evasion", 0.03)
@@ -644,14 +680,14 @@ func _update_rig_pose(delta: float) -> void:
 	var speed_norm: float = clampf(Vector2(velocity.x, velocity.z).length() / SPRINT_SPEED, 0.0, 1.0)
 	var pose: HumanoidRig.Pose = HumanoidRig.Pose.IDLE
 	match state:
-		CombatState.MOVE:
-			pose = HumanoidRig.Pose.MOVE
+		CombatState.IDLE, CombatState.MOVE:
+			pose = HumanoidRig.Pose.CROUCH if is_crouching else (HumanoidRig.Pose.MOVE if state == CombatState.MOVE else HumanoidRig.Pose.IDLE)
 		CombatState.SPRINT:
 			pose = HumanoidRig.Pose.SPRINT
 		CombatState.BLOCK:
 			pose = HumanoidRig.Pose.BLOCK
 		CombatState.DODGE:
-			pose = HumanoidRig.Pose.DODGE
+			pose = HumanoidRig.Pose.DASH if _is_z_dashing else HumanoidRig.Pose.DODGE
 		CombatState.ATTACK_STARTUP:
 			pose = HumanoidRig.Pose.WINDUP
 		CombatState.ATTACK_ACTIVE, CombatState.ATTACK_RECOVERY, CombatState.THROW:

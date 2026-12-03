@@ -142,7 +142,7 @@ func show_main_menu(can_continue: bool, unlocked_count: int = 0) -> void:
 	_menu_panel.visible = true
 	_continue_btn.visible = can_continue
 	if _menu_endings_label != null:
-		_menu_endings_label.text = "Finales desbloqueados: %d / 4  (Capo · La Cama · Fantasma · Quemado)" % unlocked_count
+		_menu_endings_label.text = "Finales desbloqueados: %d / 4  (Rey · Taller · Sombra · Madrugada)" % unlocked_count
 
 func show_gameplay_hud() -> void:
 	_hide_all_modals()
@@ -261,7 +261,7 @@ func update_hud(
 	prompt_text: String,
 	controls_line: String
 ) -> void:
-	_player_title.text = "NICO 'EL TANO'  //  %s  (Rivales: %d · %s)" % [zone_title, enemies_alive, perf_label]
+	_player_title.text = "MATEO 'EL ZURDO'  //  %s  (Rivales: %d · %s)" % [zone_title, enemies_alive, perf_label]
 	_hp_bar.max_value = float(maxi(1, max_hp))
 	_hp_bar.value = float(hp)
 	_stamina_bar.value = stamina
@@ -269,7 +269,7 @@ func update_hud(
 
 	if mistica >= 100.0:
 		_mistica_bar.add_theme_stylebox_override("fill", _mistica_full_style)
-		_mistica_label.text = "MÍSTICA 100% — ¡PRESIONÁ [R] PARA AVALANCHA!"
+		_mistica_label.text = "MÍSTICA 100% — ¡PRESIONÁ [R] PARA ESTALLIDO DEL BAJO!"
 		_mistica_label.add_theme_color_override("font_color", Color("#54e8ff"))
 	else:
 		_mistica_bar.add_theme_stylebox_override("fill", _mistica_fill_style)

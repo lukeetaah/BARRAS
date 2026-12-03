@@ -39,14 +39,14 @@ class AttackSpec extends RefCounted:
 
 static func build_factions() -> Dictionary:
 	var specs: Array[FactionSpec] = [
-		_make_faction(&"la_guardia", "La Guardia del Relámpago", "Club Social El Relámpago", Color("#0f766e"), Color("#f59e0b"), 8, 5, 9, 6, 7, "Hinchada jugable: aguante firme, contragolpe limpio y código de tablón."),
-		_make_faction(&"los_del_anden", "Los Borrachos del Tablón Sur", "Pasaje del Tablón y bajo vías", Color("#f4f4f5"), Color("#dc2626"), 6, 9, 6, 8, 6, "Banda picante de banda roja: pibes rápidos, botellazos y flanqueo."),
-		_make_faction(&"los_de_la_usina", "La Doce del Docke", "Dársena sur y patio del clásico", Color("#1d4ed8"), Color("#facc15"), 9, 4, 9, 6, 7, "Peso pesado azul y oro: choque frontal, guardia dura y presión en bloque."),
-		_make_faction(&"talleres_del_sur", "Talleres del Sur", "Galpones mecánicos Av. Pavón", Color("#c93b2b"), Color("#1a1d1f"), 10, 4, 9, 7, 5, "Golpe pesado y presencia de choque; baja movilidad sostenida."),
-		_make_faction(&"barra_del_puente", "Barra del Puente", "Bajada del viaducto y corralón", Color("#b8332a"), Color("#5c6468"), 9, 5, 7, 5, 9, "Empuje compacto en bloque y control de accesos estrechos."),
-		_make_faction(&"nocturnos_feria", "Los Nocturnos de la Feria", "Playón del mercado", Color("#e09f3e"), Color("#223843"), 5, 10, 5, 7, 8, "Rotación rápida, bengalas y cobertura mutua."),
-		_make_faction(&"consorcio_ribera", "Consorcio de la Ribera", "Depósitos portuarios", Color("#0e2430"), Color("#7d9b76"), 7, 6, 7, 9, 6, "Disciplina táctica y control calculado de distancias."),
-		_make_faction(&"los_sin_camiseta", "Los Sin Camiseta", "Monoblocks y canchita", Color("#788082"), Color("#d1493b"), 6, 7, 8, 4, 10, "Cohesión barrial cerrada y aguante colectivo."),
+		_make_faction(&"la_guardia", "Club Barracas del Sur", "Barrio El Bajo del Puente", Color("#0f766e"), Color("#f59e0b"), 8, 6, 8, 6, 7, "Frente jugable: boxeadores de club de barrio, aguante y código de esquina."),
+		_make_faction(&"los_del_anden", "Los Cuervos del Riachuelo", "Muelles y bajo vías del sur", Color("#1e293b"), Color("#dc2626"), 6, 9, 6, 8, 6, "Contrabandistas nocturnos ágiles: pibes rápidos, bengalas y flanqueo."),
+		_make_faction(&"los_de_la_usina", "La Banda del Hierro", "Galpón metalúrgico y patio sur", Color("#3b1d2a"), Color("#f59e0b"), 9, 4, 9, 6, 7, "Patota pesada de Dante Kranevitter: choque frontal, guardia dura y presión."),
+		_make_faction(&"talleres_del_sur", "Talleristas de Pompeya", "Galpones mecánicos del sur", Color("#c93b2b"), Color("#1a1d1f"), 10, 4, 9, 7, 5, "Golpe pesado con herramientas y presencia de choque."),
+		_make_faction(&"barra_del_puente", "Los del Puente Viejo", "Bajada del viaducto y corralón", Color("#7c2d12"), Color("#94a3b8"), 9, 5, 7, 5, 9, "Empuje compacto en bloque y control de accesos estrechos."),
+		_make_faction(&"nocturnos_feria", "Los de la Feria Franca", "Playón del mercado nocturno", Color("#e09f3e"), Color("#223843"), 5, 10, 5, 7, 8, "Rotación rápida, bengalas y cobertura mutua."),
+		_make_faction(&"consorcio_ribera", "Sindicato de la Usina", "Subestación y depósitos portuarios", Color("#0e2430"), Color("#7d9b76"), 7, 6, 7, 9, 6, "Saboteadores eléctricos y control calculado de distancias."),
+		_make_faction(&"los_sin_camiseta", "Guardia del Monoblock", "Monoblocks y canchita", Color("#64748b"), Color("#d1493b"), 6, 7, 8, 4, 10, "Cohesión barrial cerrada y aguante colectivo."),
 	]
 	var catalog: Dictionary = {}
 	for spec: FactionSpec in specs:
@@ -105,6 +105,7 @@ static func build_attack_specs() -> Dictionary:
 		&"uppercut": _make_attack(&"uppercut", 25.0, 0.06, 0.12, 0.16, 2.25, 72.0, 3.2, 0.095, 7.2, 7.0, true, true, 8.2, &"hook_left", &"roundhouse_kick"),
 		&"roundhouse_kick": _make_attack(&"roundhouse_kick", 23.0, 0.08, 0.12, 0.18, 2.55, 105.0, 10.5, 0.090, 6.4, 8.0, true, true, 3.8, &"hook_right", &""),
 		&"clinch_headbutt": _make_attack(&"clinch_headbutt", 27.0, 0.05, 0.10, 0.16, 1.75, 65.0, 9.0, 0.110, 8.2, 6.0, true, true, 4.5, &"uppercut", &""),
+		&"z_burst": _make_attack(&"z_burst", 20.0, 0.03, 0.12, 0.12, 2.50, 85.0, 8.5, 0.080, 12.0, 8.0, true, false, 2.5, &"hook_left", &"uppercut"),
 	}
 
 static func _make_attack(

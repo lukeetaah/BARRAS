@@ -15,6 +15,7 @@ const ACTIONS: Array[StringName] = [
 	&"heavy_attack",
 	&"super_move",
 	&"dodge",
+	&"crouch",
 	&"block",
 	&"sprint",
 	&"interact",
@@ -40,6 +41,7 @@ var _key_bindings: Dictionary = {
 	&"heavy_attack": KEY_K,
 	&"super_move": KEY_R,
 	&"dodge": KEY_SPACE,
+	&"crouch": KEY_C,
 	&"block": KEY_F,
 	&"sprint": KEY_SHIFT,
 	&"interact": KEY_E,
@@ -213,6 +215,7 @@ func _ensure_secondary_events() -> void:
 		&"move_up": KEY_UP,
 		&"move_down": KEY_DOWN,
 		&"block": KEY_L,
+		&"crouch": KEY_CTRL,
 	}
 	for action_name: StringName in extra_keys.keys():
 		var ev: InputEventKey = InputEventKey.new()

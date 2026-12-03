@@ -3,13 +3,14 @@ extends Node3D
 
 ## Punchy oblique 3/4 Camera3D with in-street menu framing, AABB-aware occlusion fading, FOV kicks, and zoom/orbit.
 
-@export var base_offset: Vector3 = Vector3(0.0, 6.8, 7.8)
-@export var look_offset: Vector3 = Vector3(0.0, 1.05, 0.0)
+@export var base_offset: Vector3 = Vector3(0.45, 2.85, 5.15)
+@export var look_offset: Vector3 = Vector3(0.0, 1.30, 0.0)
 
-const BASE_FOV: float = 48.0
+const BASE_FOV: float = 56.0
 
 var camera: Camera3D
 var follow_target: Node3D
+var locked_target: Node3D
 var zoom_factor: float = 1.0
 var yaw_deg: float = 0.0
 var _sprint_zoom: float = 0.0
@@ -36,6 +37,9 @@ func set_target(target: Node3D) -> void:
 	if follow_target != null:
 		camera.global_position = follow_target.global_position + _rotated_offset() * zoom_factor
 		camera.look_at(follow_target.global_position + look_offset, Vector3.UP)
+
+func set_lock_target(target: Node3D) -> void:
+	locked_target = target
 
 func set_menu_overview() -> void:
 	follow_target = null
@@ -125,7 +129,12 @@ func _process(delta: float) -> void:
 		_shake_trauma = maxf(0.0, _shake_trauma - delta * 3.2)
 
 	camera.global_position += shake_offset
-	camera.look_at(target_pos + look_offset, Vector3.UP)
+	var focus_pt: Vector3 = target_pos + look_offset
+	if locked_target != null and is_instance_valid(locked_target):
+		var to_lock: Vector3 = locked_target.global_position - target_pos
+		if to_lock.length_squared() < 196.0:
+			focus_pt = focus_pt.lerp(locked_target.global_position + look_offset, 0.28)
+	camera.look_at(focus_pt, Vector3.UP)
 	_update_occluders(target_pos)
 
 func _rotated_offset() -> Vector3:

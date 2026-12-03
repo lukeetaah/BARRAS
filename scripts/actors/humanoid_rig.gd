@@ -10,6 +10,8 @@ enum Pose {
 	IDLE,
 	MOVE,
 	SPRINT,
+	CROUCH,
+	DASH,
 	BLOCK,
 	DODGE,
 	WINDUP,
@@ -39,6 +41,8 @@ var weapon_anchor: MeshInstance3D
 
 var _torso_mesh: MeshInstance3D
 var _shadow_disc: MeshInstance3D
+var _aura_mesh: MeshInstance3D
+var _mat_aura: StandardMaterial3D
 var _mat_jacket: StandardMaterial3D
 var _mat_flash_hurt: StandardMaterial3D
 var _mat_flash_windup: StandardMaterial3D
@@ -108,6 +112,27 @@ func build_rig(config: Dictionary) -> void:
 	sh_mat.roughness = 0.98
 	_shadow_disc.material_override = sh_mat
 	add_child(_shadow_disc)
+
+	# Tenkaichi-style translucent Mistica aura ring/column (cached once, zero allocations)
+	_aura_mesh = MeshInstance3D.new()
+	var aura_cyl: CylinderMesh = CylinderMesh.new()
+	aura_cyl.top_radius = 0.56 * build_scale
+	aura_cyl.bottom_radius = 0.48 * build_scale
+	aura_cyl.height = 1.65
+	aura_cyl.radial_segments = 16
+	_aura_mesh.mesh = aura_cyl
+	_aura_mesh.position = Vector3(0.0, 0.85, 0.0)
+	_mat_aura = StandardMaterial3D.new()
+	_mat_aura.albedo_color = Color(0.25, 0.82, 1.0, 0.0)
+	_mat_aura.emission_enabled = true
+	_mat_aura.emission = Color("#38bdf8")
+	_mat_aura.emission_energy_multiplier = 2.4
+	_mat_aura.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_aura.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat_aura.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_aura_mesh.material_override = _mat_aura
+	_aura_mesh.visible = false
+	add_child(_aura_mesh)
 
 	hips = Node3D.new()
 	hips.position = Vector3(0.0, 0.94, 0.0)
@@ -222,6 +247,19 @@ func set_weapon_visible(active: bool) -> void:
 	if weapon_anchor != null:
 		weapon_anchor.visible = active
 
+func set_aura_intensity(ratio: float, full_super: bool = false) -> void:
+	if _aura_mesh == null or _mat_aura == null:
+		return
+	if ratio <= 0.05:
+		_aura_mesh.visible = false
+		return
+	_aura_mesh.visible = true
+	var col: Color = Color("#facc15") if full_super else Color("#38bdf8")
+	_mat_aura.albedo_color = Color(col.r, col.g, col.b, clampf(ratio * 0.22, 0.04, 0.26))
+	_mat_aura.emission = col
+	_mat_aura.emission_energy_multiplier = 2.8 if full_super else 1.8
+	_aura_mesh.rotation.y += 0.08
+
 func set_jacket_state(state_name: StringName) -> void:
 	if _torso_mesh == null:
 		return
@@ -242,7 +280,7 @@ func set_jacket_state(state_name: StringName) -> void:
 func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 	if hips == null:
 		return
-	var blend_speed: float = 36.0 if pose in [Pose.WINDUP, Pose.STRIKE, Pose.STRIKE_LEFT, Pose.STRIKE_UPPERCUT, Pose.STRIKE_KICK, Pose.DODGE] else 18.0
+	var blend_speed: float = 36.0 if pose in [Pose.WINDUP, Pose.STRIKE, Pose.STRIKE_LEFT, Pose.STRIKE_UPPERCUT, Pose.STRIKE_KICK, Pose.DODGE, Pose.DASH] else 18.0
 	var blend: float = clampf(delta * blend_speed, 0.0, 1.0)
 
 	var target_hips_y: float = 0.94
@@ -302,6 +340,30 @@ func update_pose(pose: Pose, speed_ratio: float, delta: float) -> void:
 			kl_x = 0.82
 			hr_x = 0.38
 			kr_x = 0.58
+		Pose.CROUCH:
+			var c_bob: float = sin(_stride_phase) * 0.04 if speed_ratio > 0.05 else 0.0
+			_stride_phase += delta * (7.5 if speed_ratio > 0.05 else 1.5)
+			target_hips_y = 0.60 + absf(c_bob)
+			target_spine_rx = 0.42
+			sl_x = -0.55
+			el_x = -1.05
+			sr_x = -0.55
+			er_x = -1.05
+			hl_x = -0.82 + c_bob * 4.0
+			kl_x = 1.48
+			hr_x = -0.68 - c_bob * 4.0
+			kr_x = 1.38
+		Pose.DASH:
+			target_hips_y = 0.78
+			target_spine_rx = 0.58
+			sl_x = 0.65
+			el_x = -0.45
+			sr_x = 0.65
+			er_x = -0.45
+			hl_x = -0.35
+			kl_x = 0.45
+			hr_x = 0.55
+			kr_x = 0.40
 		Pose.WINDUP:
 			target_hips_y = 0.89
 			target_spine_ry = -0.58

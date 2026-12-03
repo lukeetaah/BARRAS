@@ -60,3 +60,11 @@ Registro oficial de decisiones del Director Ejecutivo frente a hallazgos y objec
 ### ADR-013: PBR realista liviano ("estilo Rockstar emulado") sin tildes en gama baja
 - **Contexto:** El combo `forward_plus` + `MSAA_4X` + `SSR` + `SSAO` + `SSIL` + `VolumetricFog` + ruido FBM por píxel y contornos cartoon `next_pass` consumía demasiada GPU en equipos de bajos recursos y daba aspecto caricaturesco en vez de realismo urbano.
 - **Decisión:** Volver a `gl_compatibility` con `FXAA` y texturas PBR `256x256` pre-horneadas al inicio (cero bucles FBM pesados por píxel), reflejo especular analítico de charcos mojados, proporciones adultas realistas (`1:7.5`) sin cajas en rostro ni torso, faroles curvos y props biselados/orgánicos para 60 FPS fluidos en hardware modesto.
+
+### ADR-014: Fusión GTA × Tenchu × Tenkaichi Budokai e historia única sin copyright
+- **Contexto:** El usuario exigió elevar el juego al nivel de una fusión **GTA + Tenchu + Tenkaichi Budokai** con identidad argentina original libre de referencias con copyright y una historia única atrapante.
+- **Decisión:**
+  1. Eliminar toda alusión a hinchadas o marcas reales: reemplazar el catálogo por 8 facciones argentinas ficticias nuevas bajo la historia **"La Noche del Apagón"** (*Mateo "El Zurdo" Páez*, *Don Roque*, *La Flaca Vera*, *Los Cuervos del Riachuelo* y *Dante "El Fierro" Kranevitter*).
+  2. **Cámara GTA/Tenkaichi:** bajar y acercar la cámara de tercera persona (`56°` FOV, auto-encuadre en Lock-On, kick de FOV en `Z-Dash`).
+  3. **Tenchu:** añadir agachado (`C`), conos de visión proyectados en el suelo, medidor de sigilo y **Takedown Silencioso** letal desde la espalda.
+  4. **Tenkaichi:** añadir **Z-Dash** hacia el objetivo fijado, **Aura de Mística** visible en el personaje, knockback con choque contra autos/paredes y Súper `ESTALLIDO DEL BAJO`.

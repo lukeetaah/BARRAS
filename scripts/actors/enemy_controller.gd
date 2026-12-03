@@ -1,7 +1,7 @@
 class_name EnemyController
 extends CharacterBody3D
 
-## Contra x SF rival brawler AI: Los Borrachos (Puntero/Botellero), La Doce del Docke (Choque), Boss El Carnicero Rios, air juggles, emissive telegraphs.
+## GTA x Tenchu x Tenkaichi rival AI: Los Cuervos del Riachuelo, La Banda del Hierro, Dante "El Fierro" Kranevitter, vision cones & stealth takedowns.
 
 const RIG_SCRIPT: Script = preload("res://scripts/actors/humanoid_rig.gd")
 
@@ -68,9 +68,11 @@ var _is_target_locked: bool = false
 
 var _rig: HumanoidRig
 var _ring_mesh: MeshInstance3D
+var _vision_cone_mesh: MeshInstance3D
 var _mat_ring_windup: StandardMaterial3D
 var _mat_ring_unblockable: StandardMaterial3D
 var _mat_ring_lock: StandardMaterial3D
+var _mat_vision_patrol: StandardMaterial3D
 
 func configure(
 	p_player: Node3D,
@@ -89,18 +91,18 @@ func configure(
 	_flank_sign = -1.0 if (get_instance_id() % 2 == 0) else 1.0
 
 	if is_boss:
-		faction_id = &"la_guardia"
-		display_name = "El Carnicero Ríos"
-		max_health = 110
+		faction_id = &"los_de_la_usina"
+		display_name = "Dante 'El Fierro' Kranevitter"
+		max_health = 115
 		max_poise = 36.0
-		move_speed = 3.65
-		attack_range = 2.0
+		move_speed = 3.70
+		attack_range = 2.05
 		attack_damage = 19
 		windup_duration = 0.60
 		detection_range = 9.0
 	elif archetype == Archetype.CHOQUE:
 		faction_id = &"los_de_la_usina"
-		display_name = "Pesado de La Doce"
+		display_name = "Pesado del Hierro"
 		max_health = 66
 		max_poise = 26.0
 		move_speed = 3.35
@@ -109,7 +111,7 @@ func configure(
 		windup_duration = 0.66
 	elif archetype == Archetype.BOTELLERO:
 		faction_id = &"los_del_anden"
-		display_name = "Tirabengalas del Tablón"
+		display_name = "Tirador de Bengala"
 		max_health = 30
 		max_poise = 6.0
 		move_speed = 4.15
@@ -119,7 +121,7 @@ func configure(
 		detection_range = 12.5
 	else:
 		faction_id = &"los_del_anden"
-		display_name = "Campana de Los Borrachos" if is_lookout else "Puntero del Tablón"
+		display_name = "Vigía del Riachuelo" if is_lookout else "Cuervo del Muelle"
 		max_health = 36
 		max_poise = 8.0
 		move_speed = 4.45
@@ -143,6 +145,35 @@ func is_surrendered() -> bool:
 
 func is_stunned() -> bool:
 	return state == State.STUNNED
+
+func can_be_stealth_takedown(player_pos: Vector3) -> bool:
+	if is_boss or not is_targetable() or _alerted:
+		return false
+	if state not in [State.IDLE, State.OBSERVE]:
+		return false
+	var to_player: Vector3 = player_pos - global_position
+	to_player.y = 0.0
+	if to_player.length() > 2.25:
+		return false
+	var fwd: Vector3 = global_transform.basis.z
+	fwd.y = 0.0
+	return fwd.normalized().dot(to_player.normalized()) < 0.15
+
+func execute_stealth_takedown(attacker_dir: Vector3) -> void:
+	if not is_targetable():
+		return
+	_release_token()
+	_alerted = false
+	health = 0
+	poise = 0.0
+	_knockback_vel = attacker_dir.normalized() * 3.5
+	collision_layer = 0
+	_ko_cleanup_timer = 3.5
+	_set_state(State.DEFEATED)
+	if combat_director != null:
+		combat_director.unregister_enemy(self)
+	health_updated.emit(self, 0, max_health)
+	defeated.emit(self, false)
 
 func set_target_locked(locked: bool) -> void:
 	_is_target_locked = locked
@@ -514,6 +545,8 @@ func _flash_jacket(mat_state: StringName, duration: float) -> void:
 		_rig.set_jacket_state(mat_state)
 
 func _update_ring_visual() -> void:
+	if _vision_cone_mesh != null:
+		_vision_cone_mesh.visible = (not _alerted) and (state in [State.IDLE, State.OBSERVE]) and is_targetable()
 	if _ring_mesh == null:
 		return
 	if state in [State.WINDUP, State.ATTACK]:
@@ -552,6 +585,14 @@ func _build_ring_materials() -> void:
 	_mat_ring_windup = _make_emissive_mat(Color("#ff3824"), 2.4)
 	_mat_ring_unblockable = _make_emissive_mat(Color("#ff29a6"), 3.0)
 	_mat_ring_lock = _make_emissive_mat(Color("#f59e0b"), 2.2)
+	_mat_vision_patrol = StandardMaterial3D.new()
+	_mat_vision_patrol.albedo_color = Color(0.95, 0.72, 0.18, 0.16)
+	_mat_vision_patrol.emission_enabled = true
+	_mat_vision_patrol.emission = Color("#f59e0b")
+	_mat_vision_patrol.emission_energy_multiplier = 0.65
+	_mat_vision_patrol.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_vision_patrol.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mat_vision_patrol.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 func _make_emissive_mat(color: Color, energy: float) -> StandardMaterial3D:
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -594,11 +635,11 @@ func _ensure_visual_rig() -> void:
 				"jersey_pattern": "boss_vest",
 			})
 		elif archetype == Archetype.CHOQUE:
-			# La Doce del Docke (Royal Blue & Gold horizontal band)
+			# La Banda del Hierro (Burgundy & Amber vest)
 			_rig.build_rig({
 				"build_scale": 1.16,
-				"jacket_color": Color("#1d4ed8"),
-				"stripe_color": Color("#facc15"),
+				"jacket_color": Color("#3b1d2a"),
+				"stripe_color": Color("#f59e0b"),
 				"pants_color": Color("#171b21"),
 				"skin_color": Color("#ba8b6b"),
 				"shoe_color": Color("#0e1013"),
@@ -607,10 +648,10 @@ func _ensure_visual_rig() -> void:
 				"jersey_pattern": "horizontal_band",
 			})
 		elif archetype == Archetype.BOTELLERO:
-			# Tirabengalas (Los Borrachos del Tablon Sur, bandana)
+			# Tirador de Bengala (Los Cuervos del Riachuelo)
 			_rig.build_rig({
 				"build_scale": 0.94,
-				"jacket_color": Color("#f4f4f5"),
+				"jacket_color": Color("#1e293b"),
 				"stripe_color": Color("#dc2626"),
 				"pants_color": Color("#1c2026"),
 				"skin_color": Color("#c99b7a"),
@@ -620,10 +661,10 @@ func _ensure_visual_rig() -> void:
 				"jersey_pattern": "diagonal_sash",
 			})
 		else:
-			# Puntero (Los Borrachos del Tablon Sur, diagonal sash)
+			# Cuervo del Muelle (Los Cuervos del Riachuelo)
 			_rig.build_rig({
 				"build_scale": 0.98,
-				"jacket_color": Color("#f4f4f5"),
+				"jacket_color": Color("#1e293b"),
 				"stripe_color": Color("#dc2626"),
 				"pants_color": Color("#1d2024"),
 				"skin_color": Color("#c49776"),
@@ -644,3 +685,23 @@ func _ensure_visual_rig() -> void:
 		_ring_mesh.position = Vector3(0.0, 0.025, 0.0)
 		_ring_mesh.visible = false
 		add_child(_ring_mesh)
+
+	if get_node_or_null("VisionCone") == null:
+		_vision_cone_mesh = MeshInstance3D.new()
+		_vision_cone_mesh.name = "VisionCone"
+		var st: SurfaceTool = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var cone_len: float = 6.2
+		var half_ang: float = deg_to_rad(32.0)
+		var segs: int = 8
+		for i: int in range(segs):
+			var a0: float = lerpf(-half_ang, half_ang, float(i) / float(segs))
+			var a1: float = lerpf(-half_ang, half_ang, float(i + 1) / float(segs))
+			st.add_vertex(Vector3(0.0, 0.035, 0.0))
+			st.add_vertex(Vector3(sin(a0) * cone_len, 0.035, cos(a0) * cone_len))
+			st.add_vertex(Vector3(sin(a1) * cone_len, 0.035, cos(a1) * cone_len))
+		st.generate_normals()
+		_vision_cone_mesh.mesh = st.commit()
+		_vision_cone_mesh.material_override = _mat_vision_patrol
+		_vision_cone_mesh.visible = (not _alerted) and (state in [State.IDLE, State.OBSERVE])
+		add_child(_vision_cone_mesh)

@@ -593,17 +593,17 @@ func _build_atmosphere_particles(perf_profile: PerformanceProfile) -> void:
 
 func _build_interactables() -> void:
 	_interactables = [
-		{"id": &"witness_cacho", "label": "HABLAR CON CACHO", "pos": Vector3(-10.2, 0.0, -3.4), "enabled": true},
-		{"id": &"breaker", "label": "BAJAR TÉRMICA (SIGILO)", "pos": Vector3(-7.6, 0.0, 4.3), "enabled": true},
+		{"id": &"witness_cacho", "label": "HABLAR CON DON ROQUE", "pos": Vector3(-10.2, 0.0, -3.4), "enabled": true},
+		{"id": &"breaker", "label": "BAJAR TÉRMICA DEL BAJO (TENCHU)", "pos": Vector3(-7.6, 0.0, 4.3), "enabled": true},
 		{"id": &"shutter", "label": "GOLPEAR PERSIANA (SEÑUELO)", "pos": Vector3(1.2, 0.0, 5.1), "enabled": true},
 		{"id": &"pickup_fierro", "label": "AGARRAR FIERRO", "pos": Vector3(-4.8, 0.0, -4.8), "enabled": true},
-		{"id": &"trapo_mayor", "label": "AGARRAR TRAPO MAYOR", "pos": Vector3(2.2, 0.0, -5.6), "enabled": true},
+		{"id": &"trapo_mayor", "label": "AGARRAR ESCRITURA DEL CLUB", "pos": Vector3(2.2, 0.0, -5.6), "enabled": true},
 		{"id": &"side_wicket", "label": "CRUZAR POSTIGO (SIGILO)", "pos": Vector3(11.1, 0.0, -6.5), "enabled": true},
 		{"id": &"main_gate", "label": "VOLAR PORTÓN DEL CLUB", "pos": Vector3(11.1, 0.0, 0.0), "enabled": true},
-		{"id": &"pickup_palo", "label": "AGARRAR PALO DEL CLUB", "pos": Vector3(18.2, 0.0, 3.6), "enabled": true},
-		{"id": &"witness_mili", "label": "PEDIR VIDEO A MILI", "pos": Vector3(18.5, 0.0, -3.7), "enabled": true},
-		{"id": &"witness_turco", "label": "QUEMAR AL CARNICERO (VIDEO)", "pos": Vector3(23.2, 0.0, -4.3), "enabled": true},
-		{"id": &"escape_exit", "label": "SALIR DE LA QUEMA", "pos": Vector3(26.6, 0.0, 0.0), "enabled": true},
+		{"id": &"pickup_palo", "label": "AGARRAR BATE DEL CLUB", "pos": Vector3(18.2, 0.0, 3.6), "enabled": true},
+		{"id": &"witness_mili", "label": "PEDIR GRABACIÓN A LA FLACA VERA", "pos": Vector3(18.5, 0.0, -3.7), "enabled": true},
+		{"id": &"witness_turco", "label": "EXPONER A DANTE ANTE EL BARRIO", "pos": Vector3(23.2, 0.0, -4.3), "enabled": true},
+		{"id": &"escape_exit", "label": "SALIR DEL BAJO", "pos": Vector3(26.6, 0.0, 0.0), "enabled": true},
 	]
 
 func _build_waypoint_beacon() -> void:
