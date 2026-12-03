@@ -68,3 +68,7 @@ Registro oficial de decisiones del Director Ejecutivo frente a hallazgos y objec
   2. **Cámara GTA/Tenkaichi:** bajar y acercar la cámara de tercera persona (`56°` FOV, auto-encuadre en Lock-On, kick de FOV en `Z-Dash`).
   3. **Tenchu:** añadir agachado (`C`), conos de visión proyectados en el suelo, medidor de sigilo y **Takedown Silencioso** letal desde la espalda.
   4. **Tenkaichi:** añadir **Z-Dash** hacia el objetivo fijado, **Aura de Mística** visible en el personaje, knockback con choque contra autos/paredes y Súper `ESTALLIDO DEL BAJO`.
+
+### ADR-015: Mapa abierto de 4 barrios porteños, Radar GTA y vida urbana
+- **Contexto:** Un único pasillo de 40 metros seguía percibiéndose pequeño y lineal frente a la escala prometida.
+- **Decisión:** Expandir el mundo a un mapa abierto de `110m × 64m` dividido en 4 barrios conectados (**Estación Riachuelo**, **Plaza del Potrero y Barracas**, **Muelles del Sur** y **Club Atlético Barracas**), con edificios de 3 pisos, carteles `Label3D` legibles, tren estacionado, semáforos activos, cancha de fútbol 5, agua del Riachuelo animada, transeúntes de vereda, Radar circular estilo GTA en tiempo real y banners de cambio de barrio.

@@ -1,7 +1,7 @@
 class_name NeighborhoodBuilder
 extends Node3D
 
-## Fileteado Noir Buenos Aires diorama: storm sky, wet SSR puddles, arched viaduct, ochava buildings, GPUParticles3D rain/embers/smoke, and sculpted cars.
+## Open 4-district Buenos Aires map (110m x 64m): Estacion Riachuelo, Plaza del Potrero, Muelles del Sur, and Club Barracas.
 
 const MAT_LIB_SCRIPT: Script = preload("res://scripts/world/porteno_materials.gd")
 const SCULPTOR_SCRIPT: Script = preload("res://scripts/world/mesh_sculptor.gd")
@@ -10,11 +10,15 @@ const SKY_SHADER: Shader = preload("res://shaders/porteno_sky.gdshader")
 
 var _mat_lib: PortenoMaterials
 var _alcove_centers: Array[Vector3] = [
-	Vector3(-7.5, 0.0, -7.6),
-	Vector3(-0.5, 0.0, -7.6),
-	Vector3(6.5, 0.0, -7.6),
+	Vector3(-26.0, 0.0, -7.5),
+	Vector3(-6.0, 0.0, -7.5),
+	Vector3(14.0, 0.0, -7.5),
+	Vector3(34.0, 0.0, -6.0),
 ]
 var _interactables: Array[Dictionary] = []
+var _minimap_blocks: Array[Dictionary] = []
+var _pedestrians: Array[Dictionary] = []
+var _traffic_lights: Array[Dictionary] = []
 
 var world_env_node: WorldEnvironment
 var street_lamp_light: SpotLight3D
@@ -43,11 +47,17 @@ var _anim_t: float = 0.0
 func build_world(camera_rig: CameraRig, perf_profile: PerformanceProfile) -> void:
 	_mat_lib = MAT_LIB_SCRIPT.new() as PortenoMaterials
 	_mat_lib.build_all()
+	_minimap_blocks.clear()
+	_pedestrians.clear()
+	_traffic_lights.clear()
 	_build_lighting(perf_profile)
-	_build_ground_and_bounds(camera_rig)
+	_build_open_city_ground()
 	_build_skyline_backdrop()
-	_build_zone_a_pasaje(camera_rig)
-	_build_zone_b_patio(camera_rig)
+	_build_district_estacion(camera_rig)
+	_build_district_barracas_y_plaza(camera_rig)
+	_build_district_muelles(camera_rig)
+	_build_district_club(camera_rig)
+	_build_pedestrians()
 	_build_atmosphere_particles(perf_profile)
 	_build_interactables()
 	_build_waypoint_beacon()
@@ -62,8 +72,54 @@ func _process(delta: float) -> void:
 		if is_instance_valid(node) and node.visible:
 			node.rotation.y += delta * 1.8
 	if waypoint_beacon != null and waypoint_beacon.visible:
-		waypoint_beacon.position.y = 0.18 + sin(_anim_t * 5.0) * 0.06
+		waypoint_beacon.position.y = 0.22 + sin(_anim_t * 5.0) * 0.08
 		waypoint_beacon.rotation.y += delta * 2.5
+
+	# Animate living neighborhood pedestrians along sidewalks
+	for ped: Dictionary in _pedestrians:
+		var rig: HumanoidRig = ped["rig"] as HumanoidRig
+		if not is_instance_valid(rig):
+			continue
+		var p_a: Vector3 = ped["a"] as Vector3
+		var p_b: Vector3 = ped["b"] as Vector3
+		var spd: float = float(ped["speed"])
+		var phase: float = float(ped["phase"]) + delta * spd
+		ped["phase"] = phase
+		var t: float = pingpong(phase, 1.0)
+		var next_pos: Vector3 = p_a.lerp(p_b, t)
+		var dir: Vector3 = next_pos - rig.position
+		dir.y = 0.0
+		if dir.length_squared() > 0.0001:
+			rig.rotation.y = atan2(dir.x, dir.z)
+		rig.position = next_pos
+		rig.update_pose(HumanoidRig.Pose.MOVE, 0.55, delta)
+
+	# Cycle street traffic lights every 6 seconds
+	var cycle: int = int(_anim_t / 6.0) % 3
+	for tl: Dictionary in _traffic_lights:
+		var r_bulb: MeshInstance3D = tl["red"] as MeshInstance3D
+		var y_bulb: MeshInstance3D = tl["amber"] as MeshInstance3D
+		var g_bulb: MeshInstance3D = tl["green"] as MeshInstance3D
+		if is_instance_valid(r_bulb):
+			r_bulb.visible = (cycle == 0)
+		if is_instance_valid(y_bulb):
+			y_bulb.visible = (cycle == 1)
+		if is_instance_valid(g_bulb):
+			g_bulb.visible = (cycle == 2)
+
+func get_district_info(pos: Vector3) -> Dictionary:
+	if pos.x < -12.0:
+		return {"id": &"estacion", "title": "ESTACIÓN RIACHUELO", "sub": "Territorio de Los Cuervos · Andén Sur"}
+	if pos.x >= 22.0 and pos.z < 6.0:
+		return {"id": &"muelles", "title": "MUELLES DEL SUR", "sub": "Depósitos Portuarios y Contenedores"}
+	if pos.x >= 22.0 and pos.z >= 6.0:
+		return {"id": &"club", "title": "CLUB BARRACAS DEL SUR", "sub": "Fortín de La Banda del Hierro"}
+	if pos.z < -7.5:
+		return {"id": &"plaza", "title": "PLAZA DEL POTRERO", "sub": "Canchita Barrial y Obradores"}
+	return {"id": &"avenida", "title": "AV. MONTES DE OCA (EL BAJO)", "sub": "Taller La Flaca · Parrilla y Comercios"}
+
+func get_minimap_blocks() -> Array[Dictionary]:
+	return _minimap_blocks
 
 func set_waypoint(target_pos: Vector3, active: bool) -> void:
 	if waypoint_beacon == null:
@@ -75,13 +131,13 @@ func set_waypoint(target_pos: Vector3, active: bool) -> void:
 
 func is_in_shadow_alcove(world_pos: Vector3, breaker_cut: bool) -> bool:
 	for center: Vector3 in _alcove_centers:
-		if absf(world_pos.x - center.x) <= 1.9 and absf(world_pos.z - center.z) <= 1.7:
+		if absf(world_pos.x - center.x) <= 2.4 and absf(world_pos.z - center.z) <= 2.0:
 			return true
-	if breaker_cut and world_pos.x < 11.5 and world_pos.z < 2.8:
+	if breaker_cut and world_pos.x < 22.0 and world_pos.z < 6.0:
 		return true
 	return false
 
-func get_nearest_interactable(world_pos: Vector3, max_dist: float = 2.4) -> Dictionary:
+func get_nearest_interactable(world_pos: Vector3, max_dist: float = 2.6) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d: float = max_dist
 	for item: Dictionary in _interactables:
@@ -101,13 +157,13 @@ func set_interactable_enabled(item_id: StringName, enabled: bool) -> void:
 
 func apply_city_memory(memory: CityMemory) -> void:
 	if street_lamp_light != null:
-		street_lamp_light.light_energy = 0.40 if memory.breaker_cut else 4.8
+		street_lamp_light.light_energy = 0.50 if memory.breaker_cut else 4.8
 	if lamp_halo_mesh != null:
 		lamp_halo_mesh.visible = not memory.breaker_cut
 	if kiosk_tube_light != null:
-		kiosk_tube_light.light_energy = 0.25 if memory.breaker_cut else 2.6
+		kiosk_tube_light.light_energy = 0.35 if memory.breaker_cut else 2.8
 	if stadium_spot_a != null:
-		stadium_spot_a.light_energy = 3.5 if memory.breaker_cut else 6.8
+		stadium_spot_a.light_energy = 4.0 if memory.breaker_cut else 7.0
 	if trapo_node != null:
 		trapo_node.visible = not memory.has_planilla
 	set_interactable_enabled(&"trapo_mayor", not memory.has_planilla)
@@ -165,32 +221,32 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	var sky_mat: ShaderMaterial = ShaderMaterial.new()
 	sky_mat.shader = SKY_SHADER
 	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 0.85
-	env.ambient_light_energy = 0.78
+	env.ambient_light_energy = 0.82
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.24
 	env.tonemap_white = 4.5
 	env.fog_enabled = true
 	env.fog_light_color = Color("#1b2d45")
-	env.fog_density = 0.007
+	env.fog_density = 0.0045
 	env.glow_enabled = true
-	env.glow_intensity = 0.72
-	env.glow_bloom = 0.24
+	env.glow_intensity = 0.68
+	env.glow_bloom = 0.22
 	env.glow_hdr_threshold = 0.95
 	world_env_node.environment = env
 	add_child(world_env_node)
 
 	directional_light = DirectionalLight3D.new()
 	directional_light.name = "MoonKeyDirectional"
-	directional_light.rotation_degrees = Vector3(-58.0, -32.0, 0.0)
+	directional_light.rotation_degrees = Vector3(-56.0, -32.0, 0.0)
 	directional_light.light_color = Color("#c8e0f7")
 	directional_light.light_energy = 0.95
-	directional_light.shadow_opacity = 0.65
+	directional_light.shadow_opacity = 0.62
 	directional_light.shadow_bias = 0.04
 	add_child(directional_light)
 
@@ -202,328 +258,299 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	fill_light.name = "BounceFillDirectional"
 	fill_light.rotation_degrees = Vector3(36.0, 145.0, 0.0)
 	fill_light.light_color = Color("#8f7359")
-	fill_light.light_energy = 0.34
+	fill_light.light_energy = 0.36
 	fill_light.shadow_enabled = false
 	add_child(fill_light)
 
 	street_lamp_light = SpotLight3D.new()
 	street_lamp_light.name = "SodiumLamp"
-	street_lamp_light.position = Vector3(-4.0, 6.4, 1.8)
-	street_lamp_light.rotation_degrees = Vector3(-86.0, 0.0, 0.0)
+	street_lamp_light.position = Vector3(-16.0, 6.4, 1.8)
+	street_lamp_light.rotation_degrees = Vector3(-84.0, 0.0, 0.0)
 	street_lamp_light.light_color = Color("#ff9f38")
 	street_lamp_light.light_energy = 4.8
-	street_lamp_light.spot_range = 19.0
-	street_lamp_light.spot_angle = 56.0
+	street_lamp_light.spot_range = 24.0
+	street_lamp_light.spot_angle = 64.0
 	add_child(street_lamp_light)
 
 	kiosk_tube_light = OmniLight3D.new()
 	kiosk_tube_light.name = "KioskFluorescent"
-	kiosk_tube_light.position = Vector3(-4.5, 2.8, 4.9)
+	kiosk_tube_light.position = Vector3(-18.5, 2.8, 6.2)
 	kiosk_tube_light.light_color = Color("#72f598")
-	kiosk_tube_light.light_energy = 2.6
-	kiosk_tube_light.omni_range = 11.0
+	kiosk_tube_light.light_energy = 2.8
+	kiosk_tube_light.omni_range = 12.0
 	add_child(kiosk_tube_light)
 
 	stadium_spot_a = SpotLight3D.new()
-	stadium_spot_a.name = "StadiumFloodZoneA"
-	stadium_spot_a.position = Vector3(4.5, 11.5, -9.0)
+	stadium_spot_a.name = "PlazaFloodLight"
+	stadium_spot_a.position = Vector3(5.0, 12.0, -22.0)
 	stadium_spot_a.rotation_degrees = Vector3(-52.0, 0.0, 0.0)
 	stadium_spot_a.light_color = Color("#dff1ff")
-	stadium_spot_a.light_energy = 6.8
-	stadium_spot_a.spot_range = 28.0
-	stadium_spot_a.spot_angle = 58.0
+	stadium_spot_a.light_energy = 7.0
+	stadium_spot_a.spot_range = 32.0
+	stadium_spot_a.spot_angle = 65.0
 	add_child(stadium_spot_a)
 
 	stadium_spot_b = SpotLight3D.new()
-	stadium_spot_b.name = "StadiumFloodZoneB"
-	stadium_spot_b.position = Vector3(21.0, 11.5, -9.0)
-	stadium_spot_b.rotation_degrees = Vector3(-52.0, 0.0, 0.0)
+	stadium_spot_b.name = "ClubFloodLight"
+	stadium_spot_b.position = Vector3(44.0, 12.0, 26.0)
+	stadium_spot_b.rotation_degrees = Vector3(-52.0, 180.0, 0.0)
 	stadium_spot_b.light_color = Color("#dff1ff")
-	stadium_spot_b.light_energy = 7.0
-	stadium_spot_b.spot_range = 28.0
-	stadium_spot_b.spot_angle = 58.0
+	stadium_spot_b.light_energy = 7.2
+	stadium_spot_b.spot_range = 34.0
+	stadium_spot_b.spot_angle = 65.0
 	add_child(stadium_spot_b)
 
 	drum_light_a = OmniLight3D.new()
 	drum_light_a.name = "DrumFireZoneA"
-	drum_light_a.position = Vector3(7.8, 1.5, -4.4)
+	drum_light_a.position = Vector3(32.0, 1.8, -6.5)
 	drum_light_a.light_color = Color("#ff822e")
 	drum_light_a.light_energy = 3.2
-	drum_light_a.omni_range = 10.5
+	drum_light_a.omni_range = 13.0
 	add_child(drum_light_a)
 
 	drum_light_b = OmniLight3D.new()
 	drum_light_b.name = "DrumFireZoneB"
-	drum_light_b.position = Vector3(21.5, 1.6, 2.2)
+	drum_light_b.position = Vector3(44.0, 1.8, 16.0)
 	drum_light_b.light_color = Color("#ff5b36")
 	drum_light_b.light_energy = 3.4
-	drum_light_b.omni_range = 12.0
+	drum_light_b.omni_range = 14.0
 	add_child(drum_light_b)
 
-func _build_ground_and_bounds(camera_rig: CameraRig) -> void:
-	_spawn_static_box("StreetAsphalt", Vector3(8.0, -0.2, 0.0), Vector3(42.0, 0.4, 20.0), _mat_lib.get_mat("asphalt_wet"), null)
-	_spawn_visual_box("CobblestoneAlley", Vector3(0.0, 0.01, -1.5), Vector3(22.0, 0.02, 7.6), _mat_lib.get_mat("cobblestone"))
-	_spawn_static_box("SidewalkSouth", Vector3(8.0, 0.04, 7.3), Vector3(41.0, 0.08, 4.4), _mat_lib.get_mat("sidewalk_tiles"), null)
-	_spawn_static_box("SidewalkNorth", Vector3(8.0, 0.04, -7.8), Vector3(41.0, 0.08, 3.2), _mat_lib.get_mat("sidewalk_tiles"), null)
+func _build_open_city_ground() -> void:
+	# Main 114m x 60m city block ground
+	_spawn_static_box("CityAsphaltBase", Vector3(9.0, -0.2, 0.0), Vector3(114.0, 0.4, 58.0), _mat_lib.get_mat("asphalt_wet"), null)
 
-	for i: int in range(6):
-		_spawn_visual_box("Crosswalk_%d" % i, Vector3(-11.2, 0.016, -4.2 + float(i) * 1.45), Vector3(1.6, 0.01, 0.65), _mat_lib.get_mat("road_paint_white"))
-	for i: int in range(5):
-		_spawn_visual_box("CenterLine_%d" % i, Vector3(-7.0 + float(i) * 4.2, 0.016, 0.6), Vector3(2.0, 0.01, 0.16), _mat_lib.get_mat("road_paint_yellow"))
+	# Sidewalks framing main Av. Montes de Oca (z: -4..+6 is roadway)
+	_spawn_static_box("SidewalkSouth", Vector3(9.0, 0.04, 8.2), Vector3(110.0, 0.08, 4.4), _mat_lib.get_mat("sidewalk_tiles"), null)
+	_spawn_static_box("SidewalkNorthWest", Vector3(-12.0, 0.04, -6.2), Vector3(68.0, 0.08, 4.4), _mat_lib.get_mat("sidewalk_tiles"), null)
+	_spawn_visual_box("CobblestoneStrip", Vector3(-18.0, 0.012, 1.0), Vector3(36.0, 0.02, 7.6), _mat_lib.get_mat("cobblestone"))
 
-	_spawn_visual_box("CurbSouth", Vector3(8.0, 0.05, 5.05), Vector3(41.0, 0.10, 0.22), _mat_lib.get_mat("concrete_curb"))
-	_spawn_visual_box("CurbNorth", Vector3(8.0, 0.05, -6.15), Vector3(41.0, 0.10, 0.22), _mat_lib.get_mat("concrete_curb"))
-	_spawn_visual_box("StormDrainA", Vector3(-5.8, 0.015, 4.75), Vector3(1.1, 0.02, 0.55), _mat_lib.get_mat("dark_metal"))
-	_spawn_visual_box("StormDrainB", Vector3(5.2, 0.015, 4.75), Vector3(1.1, 0.02, 0.55), _mat_lib.get_mat("dark_metal"))
+	# Crosswalks & yellow center lines along Av. Montes de Oca
+	for cx: float in [-34.0, -12.0, 22.0]:
+		for i: int in range(6):
+			_spawn_visual_box("Crosswalk_%d_%d" % [int(cx), i], Vector3(cx, 0.016, -3.0 + float(i) * 1.4), Vector3(1.8, 0.01, 0.65), _mat_lib.get_mat("road_paint_white"))
+	for i: int in range(18):
+		_spawn_visual_box("CenterLine_%d" % i, Vector3(-40.0 + float(i) * 5.2, 0.016, 1.0), Vector3(2.4, 0.01, 0.18), _mat_lib.get_mat("road_paint_yellow"))
 
-	# Hidden physics rail wall + real sculpted brick arch viaducts along North border
-	var arch_mesh: ArrayMesh = MeshSculptor.build_arched_viaduct(6.4, 4.1, 1.4, 1.85, 12)
-	for ax: float in [-9.2, -2.8, 3.6, 10.0, 16.4, 22.8]:
-		var arch_inst: MeshInstance3D = MeshInstance3D.new()
-		arch_inst.name = "ViaductArch_%d" % int(ax)
-		arch_inst.mesh = arch_mesh
-		arch_inst.position = Vector3(ax, 0.0, -9.9)
-		arch_inst.material_override = _mat_lib.get_mat("brick_wall")
-		add_child(arch_inst)
-		_spawn_visual_box("ViaductCoping_%d" % int(ax), Vector3(ax, 4.18, -9.9), Vector3(6.45, 0.22, 1.56), _mat_lib.get_mat("concrete_curb"))
+	_spawn_visual_box("CurbSouth", Vector3(9.0, 0.05, 6.0), Vector3(110.0, 0.10, 0.22), _mat_lib.get_mat("concrete_curb"))
+	_spawn_visual_box("CurbNorth", Vector3(-12.0, 0.05, -4.0), Vector3(68.0, 0.10, 0.22), _mat_lib.get_mat("concrete_curb"))
 
-	# Collision-only North rail backing so physics stays airtight
-	var north_col: StaticBody3D = StaticBody3D.new()
-	north_col.name = "RailwayWallNorth"
-	north_col.collision_layer = 1
-	north_col.collision_mask = 0
-	north_col.position = Vector3(8.0, 2.0, -9.9)
-	var ncol: CollisionShape3D = CollisionShape3D.new()
-	var nbox: BoxShape3D = BoxShape3D.new()
-	nbox.size = Vector3(42.0, 4.0, 1.4)
-	ncol.shape = nbox
-	north_col.add_child(ncol)
-	add_child(north_col)
+	# Perimeter world boundaries (no claustrophobic inner boxes)
+	_spawn_static_box("WestBoundary", Vector3(-47.0, 2.0, 0.0), Vector3(1.5, 4.0, 58.0), _mat_lib.get_mat("brick_wall"), null)
+	_spawn_static_box("EastBoundary", Vector3(65.0, 2.0, 0.0), Vector3(1.5, 4.0, 58.0), _mat_lib.get_mat("plaster_wall"), null)
+	_spawn_static_box("NorthBoundary", Vector3(9.0, 2.0, -28.5), Vector3(114.0, 4.0, 1.5), _mat_lib.get_mat("brick_wall"), null)
+	_spawn_static_box("SouthBoundary", Vector3(9.0, 2.0, 28.5), Vector3(114.0, 4.0, 1.5), _mat_lib.get_mat("plaster_wall"), null)
 
-	_spawn_static_box("WestBoundary", Vector3(-12.6, 1.8, 0.0), Vector3(1.2, 3.6, 20.0), _mat_lib.get_mat("brick_wall"), null)
-	_spawn_static_box("EastBoundary", Vector3(28.6, 1.8, 0.0), Vector3(1.2, 3.6, 20.0), _mat_lib.get_mat("plaster_wall"), null)
-	_spawn_static_box("SouthParapet", Vector3(8.0, 0.85, 9.6), Vector3(42.0, 1.7, 1.0), _mat_lib.get_mat("plaster_wall"), camera_rig)
+	# Minimap street corridors
+	_minimap_blocks.append({"rect": Rect2(-46.0, -4.0, 110.0, 10.0), "color": Color("#2b333d")})
+	_minimap_blocks.append({"rect": Rect2(22.0, -26.0, 10.0, 52.0), "color": Color("#2b333d")})
 
 func _build_skyline_backdrop() -> void:
 	var skyline_specs: Array = [
-		[Vector3(-12.0, 6.5, -20.0), Vector3(7.0, 13.0, 5.0)],
-		[Vector3(-3.0, 8.5, -23.0), Vector3(8.5, 17.0, 6.0)],
-		[Vector3(6.5, 7.0, -21.0), Vector3(7.5, 14.0, 5.5)],
-		[Vector3(16.0, 9.5, -24.0), Vector3(9.0, 19.0, 6.0)],
-		[Vector3(26.0, 7.2, -20.0), Vector3(7.5, 14.4, 5.5)],
+		[Vector3(-38.0, 9.0, -40.0), Vector3(10.0, 18.0, 6.0)],
+		[Vector3(-18.0, 11.5, -42.0), Vector3(12.0, 23.0, 6.0)],
+		[Vector3(4.0, 10.0, -41.0), Vector3(11.0, 20.0, 6.0)],
+		[Vector3(28.0, 12.5, -43.0), Vector3(13.0, 25.0, 7.0)],
+		[Vector3(52.0, 9.5, -40.0), Vector3(10.0, 19.0, 6.0)],
 	]
 	for i: int in range(skyline_specs.size()):
 		var s: Array = skyline_specs[i] as Array
 		_spawn_visual_box("SkylineBlock_%d" % i, s[0] as Vector3, s[1] as Vector3, _mat_lib.get_mat("skyline_dark"))
 
-func _build_zone_a_pasaje(camera_rig: CameraRig) -> void:
-	for idx: int in range(_alcove_centers.size()):
-		var c: Vector3 = _alcove_centers[idx]
-		_spawn_visual_box("StealthAlcove_%d" % idx, Vector3(c.x, 0.09, c.z), Vector3(3.2, 0.02, 2.4), _mat_lib.get_mat("deep_shadow"))
+func _build_district_estacion(camera_rig: CameraRig) -> void:
+	# Elevated train platform + illuminated commuter train car
+	_spawn_static_box("EstacionAnden", Vector3(-30.0, 0.45, -16.5), Vector3(28.0, 0.9, 6.5), _mat_lib.get_mat("concrete_curb"), null)
+	_spawn_visual_box("AndenTecho", Vector3(-30.0, 4.4, -16.5), Vector3(26.0, 0.18, 5.2), _mat_lib.get_mat("dark_metal"))
+	for px: float in [-41.0, -33.5, -26.0, -18.5]:
+		_spawn_visual_box("AndenPoste_%d" % int(px), Vector3(px, 2.4, -16.5), Vector3(0.24, 3.8, 0.24), _mat_lib.get_mat("dark_metal"))
 
-	_spawn_floodlight_tower("TowerPasaje", Vector3(4.5, 0.0, -10.8))
+	# Train coach parked at platform
+	_spawn_static_box("TrenVagon1", Vector3(-34.0, 2.2, -22.2), Vector3(15.5, 3.1, 3.0), _mat_lib.get_mat("train_steel"), null)
+	_spawn_static_box("TrenVagon2", Vector3(-17.5, 2.2, -22.2), Vector3(15.5, 3.1, 3.0), _mat_lib.get_mat("train_steel"), null)
+	_spawn_visual_box("TrenFranja1", Vector3(-34.0, 1.8, -20.66), Vector3(15.5, 0.45, 0.08), _mat_lib.get_mat("train_stripe"))
+	_spawn_visual_box("TrenFranja2", Vector3(-17.5, 1.8, -20.66), Vector3(15.5, 0.45, 0.08), _mat_lib.get_mat("train_stripe"))
+	for wx: float in [-39.0, -35.5, -32.0, -28.5, -22.5, -19.0, -15.5, -12.0]:
+		_spawn_visual_box("TrenWin_%d" % int(wx), Vector3(wx, 2.55, -20.65), Vector3(1.8, 0.9, 0.08), _mat_lib.get_mat("window_warm"))
+	_spawn_sign_3d("ESTACIÓN RIACHUELO", Vector3(-30.0, 4.85, -13.8), Color("#60a5fa"), 2.2)
+	_minimap_blocks.append({"rect": Rect2(-44.0, -24.0, 28.0, 11.0), "color": Color("#3b4a5e")})
 
-	# Porteño Corner Building (Kiosco 24hs + French Balcony + Corrugated Awning + Rooftop Water Tank)
-	_spawn_static_box("EdificioQuiosco", Vector3(-4.5, 2.5, 7.2), Vector3(5.6, 5.0, 2.6), _mat_lib.get_mat("plaster_wall"), camera_rig)
-	_spawn_visual_box("CornisaQuiosco", Vector3(-4.5, 5.08, 5.80), Vector3(5.85, 0.22, 0.42), _mat_lib.get_mat("concrete_curb"))
-	_spawn_visual_box("PilastraL", Vector3(-7.1, 2.5, 5.86), Vector3(0.36, 5.0, 0.22), _mat_lib.get_mat("concrete_curb"))
-	_spawn_visual_box("PilastraR", Vector3(-1.9, 2.5, 5.86), Vector3(0.36, 5.0, 0.22), _mat_lib.get_mat("concrete_curb"))
+	# Kiosco 24hs + 3-story apartment building on South sidewalk
+	_spawn_three_story_building("EdificioEstacion", Vector3(-24.0, 0.0, 13.5), Vector3(12.0, 9.0, 6.0), _mat_lib.get_mat("plaster_wall"), camera_rig)
+	_spawn_sign_3d("KIOSCO 24 HS", Vector3(-24.0, 3.25, 10.35), Color("#4ade80"), 1.6)
+	_spawn_visual_box("PersianaQuiosco", Vector3(-24.0, 1.2, 10.42), Vector3(4.2, 2.2, 0.14), _mat_lib.get_mat("corrugated_shutter"))
 
-	# Corrugated awning over Kiosco
-	var awning_mesh: ArrayMesh = MeshSculptor.build_corrugated_canopy(4.4, 1.35, 14)
-	var awning: MeshInstance3D = MeshInstance3D.new()
-	awning.mesh = awning_mesh
-	awning.position = Vector3(-4.5, 2.42, 5.20)
-	awning.rotation.y = PI
-	awning.material_override = _mat_lib.get_mat("corrugated_shutter")
-	add_child(awning)
+	# Curved gooseneck streetlamps + traffic light
+	_spawn_gooseneck_lamp(Vector3(-34.0, 0.0, 6.2), 0.0)
+	_spawn_gooseneck_lamp(Vector3(-16.0, 0.0, 6.2), 0.0)
+	_spawn_traffic_light(Vector3(-12.5, 0.0, 6.3))
 
-	# Wrought-iron French Balcony + Billowing Guardia Banner
-	_spawn_visual_box("BalconBase", Vector3(-4.5, 3.05, 5.55), Vector3(4.2, 0.14, 0.72), _mat_lib.get_mat("concrete_curb"))
-	_spawn_visual_box("BalconBarandaTop", Vector3(-4.5, 3.68, 5.22), Vector3(4.1, 0.06, 0.06), _mat_lib.get_mat("dark_metal"))
-	for bx: int in range(11):
-		_spawn_visual_box("BalconBar_%d" % bx, Vector3(-6.3 + float(bx) * 0.36, 3.36, 5.22), Vector3(0.04, 0.62, 0.04), _mat_lib.get_mat("dark_metal"))
+	# Parked sedans & Breaker box
+	_spawn_parked_car("ParkedSedanA", Vector3(-30.0, 0.0, 4.3), _mat_lib.get_mat("car_sedan_dark"), 0.04)
+	_spawn_parked_car("ParkedSedanB", Vector3(-19.5, 0.0, -2.5), _mat_lib.get_mat("car_sedan_grey"), 3.10)
+	_spawn_static_box("BreakerPillar", Vector3(-13.8, 0.95, 6.6), Vector3(0.85, 1.9, 0.85), _mat_lib.get_mat("dark_metal"), camera_rig)
+	_spawn_visual_box("BreakerLed", Vector3(-13.8, 1.35, 6.12), Vector3(0.32, 0.32, 0.1), _mat_lib.get_mat("neon_blue"))
 
-	var balcony_banner: MeshInstance3D = MeshInstance3D.new()
-	balcony_banner.mesh = MeshSculptor.build_subdivided_banner(3.2, 0.95, 14, 6)
-	balcony_banner.position = Vector3(-4.5, 2.82, 5.16)
-	balcony_banner.material_override = _mat_lib.get_mat("banner_guardia")
-	add_child(balcony_banner)
+	# Don Roque witness near the station corner
+	cacho_node = _spawn_witness_npc("WitnessDonRoque", Vector3(-22.0, 0.0, -5.2), Color("#344047"), Color("#f59e0b"), "piluso", "goatee", "horizontal_band")
+	fierro_node = _spawn_pickup_bar("PickupFierro", Vector3(-28.0, 0.36, -6.5), _mat_lib.get_mat("pickup_glow"))
+	_bob_pickups.append(fierro_node)
+	_minimap_blocks.append({"rect": Rect2(-30.0, 10.5, 12.0, 6.0), "color": Color("#475569")})
 
-	# Parallax depth windows
-	_spawn_visual_box("VentanaDepto1", Vector3(-5.5, 4.0, 5.87), Vector3(0.96, 1.28, 0.08), _mat_lib.get_mat("window_warm"))
-	_spawn_visual_box("VentanaDepto2", Vector3(-3.5, 4.0, 5.87), Vector3(0.96, 1.28, 0.08), _mat_lib.get_mat("window_tv"))
-	_spawn_visual_box("ACUnit1", Vector3(-2.3, 3.4, 5.76), Vector3(0.62, 0.42, 0.32), _mat_lib.get_mat("concrete_curb"))
-	_spawn_cylinder_static("WaterTankQuiosco", Vector3(-5.8, 5.75, 7.2), 0.58, 1.2, _mat_lib.get_mat("concrete_curb"))
+func _build_district_barracas_y_plaza(camera_rig: CameraRig) -> void:
+	# North: Plaza del Potrero + F5 Soccer Pitch
+	_spawn_visual_box("CanchitaCesped", Vector3(5.0, 0.02, -16.5), Vector3(24.0, 0.04, 13.0), _mat_lib.get_mat("turf_pitch"))
+	_spawn_visual_box("CanchaLineN", Vector3(5.0, 0.05, -22.5), Vector3(23.0, 0.02, 0.18), _mat_lib.get_mat("road_paint_white"))
+	_spawn_visual_box("CanchaLineS", Vector3(5.0, 0.05, -10.5), Vector3(23.0, 0.02, 0.18), _mat_lib.get_mat("road_paint_white"))
+	_spawn_visual_box("CanchaMidLine", Vector3(5.0, 0.05, -16.5), Vector3(0.18, 0.02, 12.0), _mat_lib.get_mat("road_paint_white"))
+	for gx: float in [-6.5, 16.5]:
+		_spawn_visual_box("ArcoTop_%d" % int(gx), Vector3(gx, 1.85, -16.5), Vector3(0.14, 0.14, 3.8), _mat_lib.get_mat("road_paint_white"))
+		_spawn_visual_box("ArcoL_%d" % int(gx), Vector3(gx, 0.92, -18.4), Vector3(0.14, 1.85, 0.14), _mat_lib.get_mat("road_paint_white"))
+		_spawn_visual_box("ArcoR_%d" % int(gx), Vector3(gx, 0.92, -14.6), Vector3(0.14, 1.85, 0.14), _mat_lib.get_mat("road_paint_white"))
+	_spawn_sign_3d("PLAZA DEL POTRERO", Vector3(5.0, 3.6, -9.8), Color("#fbbf24"), 2.0)
+	_minimap_blocks.append({"rect": Rect2(-7.0, -23.0, 24.0, 13.0), "color": Color("#1f5e3b")})
 
-	_spawn_visual_box("PersianaQuiosco", Vector3(-4.5, 1.15, 5.84), Vector3(3.4, 2.1, 0.12), _mat_lib.get_mat("corrugated_shutter"))
-	_spawn_visual_box("NeonQuiosco", Vector3(-4.5, 2.66, 5.82), Vector3(2.8, 0.22, 0.14), _mat_lib.get_mat("neon_green"))
+	# Trees & wooden plaza benches
+	for tx: float in [-8.5, 0.0, 10.0, 18.5]:
+		_spawn_street_tree("PlazaTree_%d" % int(tx), Vector3(tx, 0.0, -8.2))
+	_spawn_static_box("PlazaBanco1", Vector3(-3.0, 0.35, -9.4), Vector3(2.2, 0.5, 0.7), _mat_lib.get_mat("wood_bench"), null)
+	_spawn_static_box("PlazaBanco2", Vector3(13.0, 0.35, -9.4), Vector3(2.2, 0.5, 0.7), _mat_lib.get_mat("wood_bench"), null)
 
-	# Second building: El Almacen & Choripan Grill Stand
-	_spawn_static_box("EdificioAlmacen", Vector3(2.2, 2.3, 7.3), Vector3(5.8, 4.6, 2.5), _mat_lib.get_mat("brick_wall"), camera_rig)
-	_spawn_visual_box("CornisaAlmacen", Vector3(2.2, 4.68, 5.98), Vector3(6.0, 0.20, 0.36), _mat_lib.get_mat("concrete_curb"))
-	_spawn_visual_box("VentanaAlmacen", Vector3(2.2, 3.6, 6.01), Vector3(1.4, 1.05, 0.08), _mat_lib.get_mat("window_warm"))
-	_spawn_visual_box("PersianaFloja", Vector3(1.2, 1.15, 5.98), Vector3(2.8, 2.1, 0.12), _mat_lib.get_mat("corrugated_shutter"))
-	_spawn_choripan_stand(Vector3(5.8, 0.0, 5.4))
-
-	# Corrugated Bus stop shelter
-	var bus_roof: MeshInstance3D = MeshInstance3D.new()
-	bus_roof.mesh = MeshSculptor.build_corrugated_canopy(2.6, 1.25, 10)
-	bus_roof.position = Vector3(-7.4, 2.40, -6.5)
-	bus_roof.material_override = _mat_lib.get_mat("dark_metal")
-	add_child(bus_roof)
-	_spawn_visual_box("ParadaPosteL", Vector3(-8.4, 1.2, -6.9), Vector3(0.10, 2.3, 0.10), _mat_lib.get_mat("dark_metal"))
-	_spawn_visual_box("ParadaPosteR", Vector3(-6.4, 1.2, -6.9), Vector3(0.10, 2.3, 0.10), _mat_lib.get_mat("dark_metal"))
-	_spawn_visual_box("ParadaBanco", Vector3(-7.4, 0.48, -6.6), Vector3(1.7, 0.12, 0.45), _mat_lib.get_mat("concrete_curb"))
-
-	# Curved Gooseneck Sodium Streetlamp + Billowing Overhead Barra Trapos
-	var pole_inst: MeshInstance3D = MeshInstance3D.new()
-	pole_inst.mesh = MeshSculptor.build_gooseneck_pole(6.2, 2.9)
-	pole_inst.position = Vector3(-4.0, 0.0, 4.9)
-	pole_inst.material_override = _mat_lib.get_mat("dark_metal")
-	add_child(pole_inst)
-	var pole_body: StaticBody3D = StaticBody3D.new()
-	pole_body.collision_layer = 1
-	pole_body.collision_mask = 0
-	pole_body.position = Vector3(-4.0, 3.1, 4.9)
-	var pcol: CollisionShape3D = CollisionShape3D.new()
-	var pcyl: CylinderShape3D = CylinderShape3D.new()
-	pcyl.radius = 0.12
-	pcyl.height = 6.2
-	pcol.shape = pcyl
-	pole_body.add_child(pcol)
-	add_child(pole_body)
-	_spawn_visual_box("LampBulb", Vector3(-4.0, 6.02, 2.0), Vector3(0.36, 0.12, 0.24), _mat_lib.get_mat("lamp_amber"))
-
-	# Urban Porteño Street Trees & Organic Trash Bags
-	_spawn_street_tree("TreeWest", Vector3(-10.2, 0.0, 6.6))
-	_spawn_street_tree("TreePatio", Vector3(14.5, 0.0, -7.2))
-	_spawn_trash_bag(Vector3(3.1, 0.0, -3.4))
-	_spawn_trash_bag(Vector3(3.5, 0.0, -3.1))
-	_spawn_trash_bag(Vector3(-6.7, 0.0, 5.2))
-
-	lamp_halo_mesh = MeshInstance3D.new()
-	var cone: CylinderMesh = CylinderMesh.new()
-	cone.top_radius = 0.35
-	cone.bottom_radius = 3.8
-	cone.height = 5.8
-	lamp_halo_mesh.mesh = cone
-	lamp_halo_mesh.position = Vector3(-4.0, 3.1, 2.0)
-	lamp_halo_mesh.material_override = _mat_lib.get_mat("lamp_halo")
-	add_child(lamp_halo_mesh)
-
-	_spawn_visual_box("CableA", Vector3(-1.0, 5.7, -1.5), Vector3(0.03, 0.03, 14.5), _mat_lib.get_mat("dark_metal"))
-	_spawn_visual_box("CableB", Vector3(7.2, 5.9, -1.5), Vector3(0.03, 0.03, 14.5), _mat_lib.get_mat("dark_metal"))
-
-	var banner_b: MeshInstance3D = MeshInstance3D.new()
-	banner_b.mesh = MeshSculptor.build_subdivided_banner(3.4, 1.15, 16, 8)
-	banner_b.position = Vector3(-1.0, 5.1, -2.5)
-	banner_b.rotation.y = PI * 0.5
-	banner_b.material_override = _mat_lib.get_mat("banner_borrachos")
-	add_child(banner_b)
-
-	var banner_d: MeshInstance3D = MeshInstance3D.new()
-	banner_d.mesh = MeshSculptor.build_subdivided_banner(3.4, 1.15, 16, 8)
-	banner_d.position = Vector3(7.2, 5.3, 1.8)
-	banner_d.rotation.y = PI * 0.5
-	banner_d.material_override = _mat_lib.get_mat("banner_doce")
-	add_child(banner_d)
-
-	# Sculpted Retro Porteño Sedans
-	_spawn_parked_car("ParkedSedanA", Vector3(-9.0, 0.0, 3.6), _mat_lib.get_mat("car_sedan_dark"), 0.06)
-	_spawn_parked_car("ParkedSedanB", Vector3(7.8, 0.0, 3.7), _mat_lib.get_mat("car_sedan_grey"), -0.05)
-
-	# Burning 200L oil drums with procedural flame shader
-	_spawn_fire_drum("FireDrumA1", Vector3(-6.2, 0.0, 4.4))
-	_spawn_fire_drum("FireDrumA2", Vector3(8.2, 0.0, -4.6))
-
-	_spawn_static_box("BreakerPillar", Vector3(-7.6, 0.95, 5.2), Vector3(0.85, 1.9, 0.85), _mat_lib.get_mat("dark_metal"), camera_rig)
-	_spawn_visual_box("BreakerLed", Vector3(-7.6, 1.35, 4.74), Vector3(0.32, 0.32, 0.1), _mat_lib.get_mat("neon_blue"))
-
-	_spawn_static_box("CajonesCerveza", Vector3(-1.4, 0.55, -2.5), Vector3(1.5, 1.1, 1.2), _mat_lib.get_mat("concrete_curb"), null)
-	_spawn_static_box("ContenedorBasura", Vector3(4.2, 0.65, -3.1), Vector3(2.1, 1.3, 1.3), _mat_lib.get_mat("dark_metal"), null)
-
-	_spawn_static_box("DividerWallSouth", Vector3(12.0, 1.5, 5.6), Vector3(0.8, 3.0, 7.2), _mat_lib.get_mat("brick_wall"), camera_rig)
-	_spawn_static_box("DividerWallMid", Vector3(12.0, 1.5, -3.4), Vector3(0.8, 3.0, 3.6), _mat_lib.get_mat("brick_wall"), camera_rig)
-
-	var gate_pair: Array = _spawn_static_box_ref("MainGate", Vector3(12.0, 1.25, 0.0), Vector3(0.45, 2.5, 3.2), _mat_lib.get_mat("corrugated_shutter"))
-	main_gate_body = gate_pair[0] as StaticBody3D
-	main_gate_mesh = gate_pair[1] as MeshInstance3D
-
-	var wicket_pair: Array = _spawn_static_box_ref("SideWicket", Vector3(12.0, 1.15, -6.5), Vector3(0.42, 2.3, 2.2), _mat_lib.get_mat("dark_metal"))
-	side_wicket_body = wicket_pair[0] as StaticBody3D
-	side_wicket_mesh = wicket_pair[1] as MeshInstance3D
-
+	# Escritura del Club hidden near containers in the Plaza corner
+	_spawn_static_box("ObradorPlaza", Vector3(14.0, 1.1, -21.0), Vector3(3.2, 2.2, 2.2), _mat_lib.get_mat("container_blue"), null)
 	trapo_node = Node3D.new()
-	trapo_node.name = "TrapoMayorBolso"
-	trapo_node.position = Vector3(2.2, 0.32, -5.6)
+	trapo_node.name = "EscrituraClub"
+	trapo_node.position = Vector3(10.5, 0.35, -20.5)
 	var bag: MeshInstance3D = MeshInstance3D.new()
 	var cap: CapsuleMesh = CapsuleMesh.new()
 	cap.radius = 0.25
-	cap.height = 0.90
+	cap.height = 0.85
 	bag.mesh = cap
 	bag.rotation_degrees.z = 90.0
 	bag.material_override = _mat_lib.get_mat("mural_club")
 	trapo_node.add_child(bag)
 	var tag: MeshInstance3D = MeshInstance3D.new()
 	var t_cyl: CylinderMesh = CylinderMesh.new()
-	t_cyl.top_radius = 0.58
-	t_cyl.bottom_radius = 0.58
+	t_cyl.top_radius = 0.65
+	t_cyl.bottom_radius = 0.65
 	t_cyl.height = 0.04
 	tag.mesh = t_cyl
 	tag.position.y = -0.22
-	tag.material_override = _mat_lib.get_mat("neon_red")
+	tag.material_override = _mat_lib.get_mat("pickup_glow")
 	trapo_node.add_child(tag)
 	add_child(trapo_node)
 	_bob_pickups.append(trapo_node)
 
-	fierro_node = _spawn_pickup_bar("PickupFierro", Vector3(-4.8, 0.36, -4.8), _mat_lib.get_mat("pickup_glow"))
-	_bob_pickups.append(fierro_node)
-	cacho_node = _spawn_witness_npc("WitnessCacho", Vector3(-10.2, 0.0, -3.4), Color("#344047"), Color("#f59e0b"), "piluso", "goatee", "horizontal_band")
+	# South: 3-story apartments, Parrilla El Puente, Taller La Flaca
+	_spawn_three_story_building("EdificioBarracas", Vector3(-3.0, 0.0, 14.0), Vector3(14.0, 9.2, 6.5), _mat_lib.get_mat("brick_wall"), camera_rig)
+	_spawn_visual_box("PersianaTaller", Vector3(-3.0, 1.2, 10.65), Vector3(3.6, 2.2, 0.14), _mat_lib.get_mat("corrugated_shutter"))
+	_spawn_sign_3d("PARRILLA EL PUENTE", Vector3(-5.0, 3.4, 10.55), Color("#fb923c"), 1.5)
+	_spawn_choripan_stand(Vector3(6.5, 0.0, 7.6))
 
-func _build_zone_b_patio(camera_rig: CameraRig) -> void:
-	_spawn_floodlight_tower("TowerPatio", Vector3(21.0, 0.0, -10.8))
-	_spawn_visual_box("MuralClub", Vector3(20.0, 1.8, -9.15), Vector3(11.5, 2.6, 0.14), _mat_lib.get_mat("mural_club"))
-	var banner_p: MeshInstance3D = MeshInstance3D.new()
-	banner_p.mesh = MeshSculptor.build_subdivided_banner(4.2, 1.05, 16, 6)
-	banner_p.position = Vector3(15.5, 3.2, -8.85)
-	banner_p.material_override = _mat_lib.get_mat("banner_doce")
-	add_child(banner_p)
+	_spawn_three_story_building("TallerLaFlaca", Vector3(14.0, 0.0, 14.5), Vector3(11.0, 7.5, 6.5), _mat_lib.get_mat("plaster_wall"), camera_rig)
+	_spawn_sign_3d("TALLER LA FLACA", Vector3(14.0, 3.6, 11.1), Color("#38bdf8"), 1.7)
+	mili_node = _spawn_witness_npc("WitnessLaFlaca", Vector3(14.0, 0.0, 9.4), Color("#0f766e"), Color("#facc15"), "bandana", "none", "diagonal_sash")
 
-	_spawn_visual_box("CourtBorderN", Vector3(20.0, 0.02, -5.8), Vector3(13.0, 0.04, 0.24), _mat_lib.get_mat("road_paint_white"))
-	_spawn_visual_box("CourtBorderS", Vector3(20.0, 0.02, 5.8), Vector3(13.0, 0.04, 0.24), _mat_lib.get_mat("road_paint_white"))
+	_spawn_gooseneck_lamp(Vector3(-2.0, 0.0, 6.2), 0.0)
+	_spawn_gooseneck_lamp(Vector3(14.0, 0.0, 6.2), 0.0)
+	_spawn_traffic_light(Vector3(21.5, 0.0, 6.3))
+	_spawn_parked_car("ParkedSedanC", Vector3(4.5, 0.0, -2.5), _mat_lib.get_mat("car_sedan_dark"), 3.12)
+	_minimap_blocks.append({"rect": Rect2(-10.0, 11.0, 29.0, 7.0), "color": Color("#475569")})
 
-	_spawn_fire_drum("FireDrumB1", Vector3(17.0, 0.0, 4.2))
-	_spawn_fire_drum("FireDrumB2", Vector3(24.6, 0.0, -3.8))
-	_spawn_cylinder_static("BengalaN", Vector3(24.0, 0.15, -2.5), 0.09, 0.32, _mat_lib.get_mat("neon_red"))
-	_spawn_cylinder_static("BengalaS", Vector3(24.0, 0.15, 2.5), 0.09, 0.32, _mat_lib.get_mat("neon_red"))
+func _build_district_muelles(camera_rig: CameraRig) -> void:
+	# Animated Riachuelo dark port water along the north-east edge
+	var water_mesh: MeshInstance3D = MeshInstance3D.new()
+	water_mesh.name = "RiachueloWater"
+	var w_plane: PlaneMesh = PlaneMesh.new()
+	w_plane.size = Vector2(36.0, 14.0)
+	water_mesh.mesh = w_plane
+	water_mesh.position = Vector3(46.0, -0.05, -21.5)
+	water_mesh.material_override = _mat_lib.get_mat("water_riachuelo")
+	add_child(water_mesh)
+	_spawn_visual_box("MuelleBorde", Vector3(46.0, 0.15, -14.2), Vector3(36.0, 0.35, 0.5), _mat_lib.get_mat("concrete_curb"))
+	_minimap_blocks.append({"rect": Rect2(28.0, -28.0, 36.0, 13.5), "color": Color("#0f2c47")})
 
-	_spawn_static_box("Boleteria", Vector3(18.5, 1.35, -6.5), Vector3(3.8, 2.7, 2.2), _mat_lib.get_mat("plaster_wall"), camera_rig)
-	_spawn_visual_box("BoleteriaSign", Vector3(18.5, 2.4, -5.35), Vector3(2.4, 0.26, 0.1), _mat_lib.get_mat("lamp_amber"))
-	_spawn_static_box("PatioTable", Vector3(19.5, 0.5, 2.8), Vector3(2.0, 1.0, 1.2), _mat_lib.get_mat("concrete_curb"), camera_rig)
+	# Port shipping containers & fire drums
+	_spawn_static_box("ContenedorRojo1", Vector3(34.0, 1.3, -9.5), Vector3(6.2, 2.6, 2.5), _mat_lib.get_mat("container_red"), camera_rig)
+	_spawn_static_box("ContenedorAzul1", Vector3(44.0, 1.3, -9.5), Vector3(6.2, 2.6, 2.5), _mat_lib.get_mat("container_blue"), camera_rig)
+	_spawn_static_box("ContenedorRojo2", Vector3(44.0, 3.9, -9.5), Vector3(6.2, 2.6, 2.5), _mat_lib.get_mat("container_red"), camera_rig)
+	_spawn_static_box("ContenedorAzul2", Vector3(54.0, 1.3, -5.0), Vector3(2.6, 2.6, 6.2), _mat_lib.get_mat("container_blue"), camera_rig)
 
-	mili_node = _spawn_witness_npc("WitnessMili", Vector3(18.5, 0.0, -4.6), Color("#0f766e"), Color("#facc15"), "bandana", "none", "diagonal_sash")
-	turco_node = _spawn_witness_npc("WitnessTurco", Vector3(23.2, 0.0, -5.2), Color("#2c353d"), Color("#dc2626"), "none", "thick_beard", "vertical_stripes")
-	palo_node = _spawn_pickup_bar("PickupPalo", Vector3(18.2, 0.36, 3.6), _mat_lib.get_mat("pickup_glow"))
+	_spawn_fire_drum("FireDrumMuelle", Vector3(32.0, 0.0, -6.5))
+	_spawn_sign_3d("MUELLES DEL SUR", Vector3(39.0, 3.6, -7.8), Color("#f87171"), 1.9)
+	_spawn_trash_bag(Vector3(38.0, 0.0, -8.2))
+	_spawn_trash_bag(Vector3(38.5, 0.0, -8.0))
+	_minimap_blocks.append({"rect": Rect2(31.0, -11.0, 26.0, 5.0), "color": Color("#6e3630")})
+
+	# Divider & gates leading South into Club Barracas (can be opened or entered via open side avenue)
+	_spawn_static_box("DividerClubW", Vector3(31.0, 1.5, 6.8), Vector3(8.0, 3.0, 0.8), _mat_lib.get_mat("brick_wall"), camera_rig)
+	var gate_pair: Array = _spawn_static_box_ref("MainGate", Vector3(37.5, 1.25, 6.8), Vector3(4.5, 2.5, 0.5), _mat_lib.get_mat("corrugated_shutter"))
+	main_gate_body = gate_pair[0] as StaticBody3D
+	main_gate_mesh = gate_pair[1] as MeshInstance3D
+	var wicket_pair: Array = _spawn_static_box_ref("SideWicket", Vector3(56.0, 1.15, 6.8), Vector3(3.0, 2.3, 0.45), _mat_lib.get_mat("dark_metal"))
+	side_wicket_body = wicket_pair[0] as StaticBody3D
+	side_wicket_mesh = wicket_pair[1] as MeshInstance3D
+
+func _build_district_club(camera_rig: CameraRig) -> void:
+	_spawn_floodlight_tower("TowerClubA", Vector3(34.0, 0.0, 26.5))
+	_spawn_floodlight_tower("TowerClubB", Vector3(54.0, 0.0, 26.5))
+	_spawn_visual_box("MuralClub", Vector3(44.0, 2.2, 27.6), Vector3(14.0, 3.2, 0.16), _mat_lib.get_mat("mural_club"))
+	_spawn_sign_3d("CLUB ATLÉTICO BARRACAS", Vector3(44.0, 4.6, 27.3), Color("#facc15"), 2.3)
+
+	# Concrete stepped bleachers along south wall
+	_spawn_visual_box("Grada1", Vector3(44.0, 0.35, 25.0), Vector3(16.0, 0.7, 1.4), _mat_lib.get_mat("concrete_curb"))
+	_spawn_visual_box("Grada2", Vector3(44.0, 0.85, 26.2), Vector3(16.0, 1.0, 1.2), _mat_lib.get_mat("concrete_curb"))
+
+	_spawn_visual_box("CourtBorderN", Vector3(44.0, 0.02, 10.5), Vector3(18.0, 0.04, 0.24), _mat_lib.get_mat("road_paint_white"))
+	_spawn_visual_box("CourtBorderS", Vector3(44.0, 0.02, 22.5), Vector3(18.0, 0.04, 0.24), _mat_lib.get_mat("road_paint_white"))
+	_spawn_fire_drum("FireDrumClub", Vector3(44.0, 0.0, 16.0))
+
+	turco_node = _spawn_witness_npc("WitnessTurco", Vector3(35.0, 0.0, 12.0), Color("#2c353d"), Color("#dc2626"), "none", "thick_beard", "vertical_stripes")
+	palo_node = _spawn_pickup_bar("PickupPalo", Vector3(33.5, 0.36, 18.0), _mat_lib.get_mat("pickup_glow"))
 	_bob_pickups.append(palo_node)
-	_spawn_visual_box("SalidaFrame", Vector3(27.8, 1.4, 0.0), Vector3(0.45, 2.8, 3.0), _mat_lib.get_mat("neon_red"))
+	_spawn_visual_box("SalidaFrame", Vector3(63.5, 1.6, 16.0), Vector3(0.55, 3.2, 3.6), _mat_lib.get_mat("neon_red"))
+	_minimap_blocks.append({"rect": Rect2(32.0, 9.5, 26.0, 16.0), "color": Color("#164e48")})
+
+func _build_pedestrians() -> void:
+	var ped_routes: Array = [
+		[Vector3(-34.0, 0.0, 7.6), Vector3(-16.0, 0.0, 7.6), 0.11, Color("#334155"), Color("#e2e8f0")],
+		[Vector3(-8.0, 0.0, 7.8), Vector3(10.0, 0.0, 7.8), 0.10, Color("#475569"), Color("#f59e0b")],
+		[Vector3(-2.0, 0.0, -7.2), Vector3(16.0, 0.0, -7.2), 0.09, Color("#1e293b"), Color("#38bdf8")],
+		[Vector3(24.0, 0.0, -2.0), Vector3(24.0, 0.0, 5.0), 0.14, Color("#3f3f46"), Color("#f87171")],
+	]
+	for i: int in range(ped_routes.size()):
+		var r: Array = ped_routes[i] as Array
+		var rig: HumanoidRig = RIG_SCRIPT.new() as HumanoidRig
+		rig.name = "Vecino_%d" % i
+		rig.position = r[0] as Vector3
+		add_child(rig)
+		rig.build_rig({
+			"build_scale": 0.96,
+			"jacket_color": r[3] as Color,
+			"stripe_color": r[4] as Color,
+			"pants_color": Color("#1c2024"),
+			"skin_color": Color("#cfa07e"),
+			"shoe_color": Color("#e5e7eb"),
+			"headgear": "none" if i % 2 == 0 else "cap",
+			"beard_style": "none",
+			"jersey_pattern": "horizontal_band",
+		})
+		_pedestrians.append({"rig": rig, "a": r[0], "b": r[1], "speed": float(r[2]), "phase": float(i) * 0.25})
 
 func _build_atmosphere_particles(perf_profile: PerformanceProfile) -> void:
 	var ratio: float = perf_profile.get_particle_ratio() if perf_profile != null else 0.70
 	if ratio <= 0.40:
 		return
 
-	# Lean nocturnal storm rain (low GPU cost, disabled in ECO)
 	var rain: GPUParticles3D = GPUParticles3D.new()
 	rain.name = "StormRainParticles"
-	rain.position = Vector3(8.0, 11.0, 0.0)
-	rain.amount = maxi(32, int(96.0 * ratio))
-	rain.lifetime = 0.65
+	rain.position = Vector3(10.0, 12.0, 0.0)
+	rain.amount = maxi(48, int(140.0 * ratio))
+	rain.lifetime = 0.70
 	rain.preprocess = 0.4
-	rain.visibility_aabb = AABB(Vector3(-24.0, -12.0, -14.0), Vector3(48.0, 14.0, 28.0))
+	rain.visibility_aabb = AABB(Vector3(-56.0, -14.0, -30.0), Vector3(114.0, 16.0, 60.0))
 	var r_mat: ParticleProcessMaterial = ParticleProcessMaterial.new()
 	r_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	r_mat.emission_box_extents = Vector3(21.0, 0.4, 10.5)
+	r_mat.emission_box_extents = Vector3(48.0, 0.5, 24.0)
 	r_mat.direction = Vector3(0.14, -1.0, 0.05)
 	r_mat.spread = 3.0
 	r_mat.initial_velocity_min = 18.0
@@ -531,79 +558,28 @@ func _build_atmosphere_particles(perf_profile: PerformanceProfile) -> void:
 	r_mat.gravity = Vector3(0.0, -10.0, 0.0)
 	rain.process_material = r_mat
 	var drop_mesh: BoxMesh = BoxMesh.new()
-	drop_mesh.size = Vector3(0.015, 0.50, 0.015)
+	drop_mesh.size = Vector3(0.018, 0.55, 0.018)
 	var drop_mat: StandardMaterial3D = StandardMaterial3D.new()
-	drop_mat.albedo_color = Color(0.68, 0.85, 1.0, 0.26)
+	drop_mat.albedo_color = Color(0.68, 0.85, 1.0, 0.24)
 	drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	drop_mesh.material = drop_mat
 	rain.draw_pass_1 = drop_mesh
 	add_child(rain)
 
-	# Rising embers from fire drums
-	for drum_pos: Vector3 in [Vector3(-6.2, 1.1, 4.4), Vector3(8.2, 1.1, -4.6)]:
-		var embers: GPUParticles3D = GPUParticles3D.new()
-		embers.position = drum_pos
-		embers.amount = maxi(6, int(12.0 * ratio))
-		embers.lifetime = 1.5
-		var e_mat: ParticleProcessMaterial = ParticleProcessMaterial.new()
-		e_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-		e_mat.emission_sphere_radius = 0.24
-		e_mat.direction = Vector3(0.15, 1.0, 0.0)
-		e_mat.spread = 20.0
-		e_mat.initial_velocity_min = 1.2
-		e_mat.initial_velocity_max = 2.4
-		e_mat.gravity = Vector3(0.3, 0.5, 0.0)
-		embers.process_material = e_mat
-		var spark_mesh: BoxMesh = BoxMesh.new()
-		spark_mesh.size = Vector3(0.04, 0.04, 0.04)
-		spark_mesh.material = _mat_lib.get_mat("ember_glow")
-		embers.draw_pass_1 = spark_mesh
-		add_child(embers)
-
-	# Soft translucent smoke over the Choripan stand
-	var smoke: GPUParticles3D = GPUParticles3D.new()
-	smoke.name = "ChoripanSmokeParticles"
-	smoke.position = Vector3(5.8, 1.15, 5.4)
-	smoke.amount = maxi(5, int(10.0 * ratio))
-	smoke.lifetime = 2.0
-	var s_mat: ParticleProcessMaterial = ParticleProcessMaterial.new()
-	s_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	s_mat.emission_box_extents = Vector3(0.75, 0.08, 0.35)
-	s_mat.direction = Vector3(0.1, 1.0, -0.08)
-	s_mat.spread = 15.0
-	s_mat.initial_velocity_min = 0.65
-	s_mat.initial_velocity_max = 1.10
-	s_mat.gravity = Vector3(0.1, 0.2, 0.0)
-	s_mat.scale_min = 0.6
-	s_mat.scale_max = 1.5
-	smoke.process_material = s_mat
-	var puff_mesh: SphereMesh = SphereMesh.new()
-	puff_mesh.radius = 0.18
-	puff_mesh.height = 0.36
-	puff_mesh.radial_segments = 8
-	puff_mesh.rings = 6
-	var puff_mat: StandardMaterial3D = StandardMaterial3D.new()
-	puff_mat.albedo_color = Color(0.78, 0.84, 0.90, 0.14)
-	puff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	puff_mesh.material = puff_mat
-	smoke.draw_pass_1 = puff_mesh
-	add_child(smoke)
-
 func _build_interactables() -> void:
 	_interactables = [
-		{"id": &"witness_cacho", "label": "HABLAR CON DON ROQUE", "pos": Vector3(-10.2, 0.0, -3.4), "enabled": true},
-		{"id": &"breaker", "label": "BAJAR TÉRMICA DEL BAJO (TENCHU)", "pos": Vector3(-7.6, 0.0, 4.3), "enabled": true},
-		{"id": &"shutter", "label": "GOLPEAR PERSIANA (SEÑUELO)", "pos": Vector3(1.2, 0.0, 5.1), "enabled": true},
-		{"id": &"pickup_fierro", "label": "AGARRAR FIERRO", "pos": Vector3(-4.8, 0.0, -4.8), "enabled": true},
-		{"id": &"trapo_mayor", "label": "AGARRAR ESCRITURA DEL CLUB", "pos": Vector3(2.2, 0.0, -5.6), "enabled": true},
-		{"id": &"side_wicket", "label": "CRUZAR POSTIGO (SIGILO)", "pos": Vector3(11.1, 0.0, -6.5), "enabled": true},
-		{"id": &"main_gate", "label": "VOLAR PORTÓN DEL CLUB", "pos": Vector3(11.1, 0.0, 0.0), "enabled": true},
-		{"id": &"pickup_palo", "label": "AGARRAR BATE DEL CLUB", "pos": Vector3(18.2, 0.0, 3.6), "enabled": true},
-		{"id": &"witness_mili", "label": "PEDIR GRABACIÓN A LA FLACA VERA", "pos": Vector3(18.5, 0.0, -3.7), "enabled": true},
-		{"id": &"witness_turco", "label": "EXPONER A DANTE ANTE EL BARRIO", "pos": Vector3(23.2, 0.0, -4.3), "enabled": true},
-		{"id": &"escape_exit", "label": "SALIR DEL BAJO", "pos": Vector3(26.6, 0.0, 0.0), "enabled": true},
+		{"id": &"witness_cacho", "label": "HABLAR CON DON ROQUE", "pos": Vector3(-22.0, 0.0, -5.2), "enabled": true},
+		{"id": &"breaker", "label": "BAJAR TÉRMICA DEL BAJO (TENCHU)", "pos": Vector3(-13.8, 0.0, 5.2), "enabled": true},
+		{"id": &"shutter", "label": "GOLPEAR PERSIANA (SEÑUELO)", "pos": Vector3(-3.0, 0.0, 9.6), "enabled": true},
+		{"id": &"pickup_fierro", "label": "AGARRAR FIERRO", "pos": Vector3(-28.0, 0.0, -6.5), "enabled": true},
+		{"id": &"trapo_mayor", "label": "AGARRAR ESCRITURA DEL CLUB", "pos": Vector3(10.5, 0.0, -20.5), "enabled": true},
+		{"id": &"side_wicket", "label": "CRUZAR POSTIGO (SIGILO)", "pos": Vector3(56.0, 0.0, 5.5), "enabled": true},
+		{"id": &"main_gate", "label": "VOLAR PORTÓN DEL CLUB", "pos": Vector3(37.5, 0.0, 5.5), "enabled": true},
+		{"id": &"pickup_palo", "label": "AGARRAR BATE DEL CLUB", "pos": Vector3(33.5, 0.0, 18.0), "enabled": true},
+		{"id": &"witness_mili", "label": "PEDIR GRABACIÓN A LA FLACA VERA", "pos": Vector3(14.0, 0.0, 9.4), "enabled": true},
+		{"id": &"witness_turco", "label": "EXPONER A DANTE ANTE EL BARRIO", "pos": Vector3(35.0, 0.0, 12.0), "enabled": true},
+		{"id": &"escape_exit", "label": "SALIR DEL BAJO", "pos": Vector3(62.2, 0.0, 16.0), "enabled": true},
 	]
 
 func _build_waypoint_beacon() -> void:
@@ -611,21 +587,69 @@ func _build_waypoint_beacon() -> void:
 	waypoint_beacon.name = "WaypointBeacon"
 	var cyl: CylinderMesh = CylinderMesh.new()
 	cyl.top_radius = 0.02
-	cyl.bottom_radius = 0.42
-	cyl.height = 0.48
+	cyl.bottom_radius = 0.48
+	cyl.height = 0.56
 	waypoint_beacon.mesh = cyl
 	waypoint_beacon.rotation.x = PI
 	waypoint_beacon.material_override = _mat_lib.get_mat("pickup_glow")
 	waypoint_beacon.visible = false
 	add_child(waypoint_beacon)
 
+func _spawn_three_story_building(b_name: String, pos: Vector3, b_size: Vector3, wall_mat: Material, camera_rig: CameraRig) -> void:
+	_spawn_static_box(b_name, pos + Vector3(0.0, b_size.y * 0.5, 0.0), b_size, wall_mat, camera_rig)
+	_spawn_visual_box("%s_Cornice" % b_name, pos + Vector3(0.0, b_size.y + 0.14, -b_size.z * 0.5 - 0.12), Vector3(b_size.x + 0.4, 0.28, 0.45), _mat_lib.get_mat("concrete_curb"))
+	_spawn_cylinder_static("%s_WaterTank" % b_name, pos + Vector3(-b_size.x * 0.25, b_size.y + 0.85, 0.0), 0.72, 1.4, _mat_lib.get_mat("concrete_curb"))
+	var cols: int = maxi(2, int(b_size.x / 3.4))
+	for floor_y: float in [4.2, 7.0]:
+		for i: int in range(cols):
+			var wx: float = pos.x - b_size.x * 0.35 + float(i) * (b_size.x * 0.7 / float(maxi(1, cols - 1)))
+			var wmat: Material = _mat_lib.get_mat("window_tv") if ((i + int(floor_y)) % 2 == 0) else _mat_lib.get_mat("window_warm")
+			var win: MeshInstance3D = _spawn_visual_box("%s_Win_%d_%d" % [b_name, int(floor_y), i], Vector3(wx, floor_y, pos.z - b_size.z * 0.5 - 0.04), Vector3(1.1, 1.35, 0.08), wmat)
+			win.visibility_range_end = 54.0
+
+func _spawn_sign_3d(text_str: String, pos: Vector3, glow_col: Color, font_scale: float = 1.6) -> void:
+	var board: MeshInstance3D = _spawn_visual_box("SignBoard_%s" % text_str.left(6), pos + Vector3(0.0, 0.0, 0.06), Vector3(maxf(2.6, float(text_str.length()) * 0.24), 0.72, 0.12), _mat_lib.get_mat("sign_board"))
+	board.visibility_range_end = 58.0
+	var lbl: Label3D = Label3D.new()
+	lbl.text = text_str
+	lbl.position = pos + Vector3(0.0, 0.0, -0.02)
+	lbl.rotation.y = PI
+	lbl.pixel_size = 0.012 * font_scale
+	lbl.modulate = glow_col
+	lbl.outline_modulate = Color("#05070b")
+	lbl.outline_size = 8
+	lbl.visibility_range_end = 58.0
+	add_child(lbl)
+
+func _spawn_gooseneck_lamp(pos: Vector3, yaw: float) -> void:
+	var root: Node3D = Node3D.new()
+	root.position = pos
+	root.rotation.y = yaw
+	var pole: MeshInstance3D = MeshInstance3D.new()
+	pole.mesh = MeshSculptor.build_gooseneck_pole(6.2, 2.8)
+	pole.material_override = _mat_lib.get_mat("dark_metal")
+	root.add_child(pole)
+	_add_child_box(root, Vector3(0.36, 0.12, 0.24), Vector3(0.0, 6.02, -2.8), _mat_lib.get_mat("lamp_amber"))
+	add_child(root)
+
+func _spawn_traffic_light(pos: Vector3) -> void:
+	var root: Node3D = Node3D.new()
+	root.position = pos
+	_add_child_box(root, Vector3(0.18, 4.6, 0.18), Vector3(0.0, 2.3, 0.0), _mat_lib.get_mat("dark_metal"))
+	_add_child_box(root, Vector3(0.36, 1.1, 0.32), Vector3(0.0, 4.2, -0.2), _mat_lib.get_mat("sign_board"))
+	var r_b: MeshInstance3D = _add_child_box_ref(root, Vector3(0.22, 0.22, 0.10), Vector3(0.0, 4.52, -0.35), _mat_lib.get_mat("traffic_red"))
+	var y_b: MeshInstance3D = _add_child_box_ref(root, Vector3(0.22, 0.22, 0.10), Vector3(0.0, 4.20, -0.35), _mat_lib.get_mat("traffic_amber"))
+	var g_b: MeshInstance3D = _add_child_box_ref(root, Vector3(0.22, 0.22, 0.10), Vector3(0.0, 3.88, -0.35), _mat_lib.get_mat("traffic_green"))
+	add_child(root)
+	_traffic_lights.append({"red": r_b, "amber": y_b, "green": g_b})
+
 func _spawn_floodlight_tower(tower_name: String, pos: Vector3) -> void:
 	var root: Node3D = Node3D.new()
 	root.name = tower_name
 	root.position = pos
-	_add_child_box(root, Vector3(0.32, 11.2, 0.32), Vector3(0.0, 5.6, 0.0), _mat_lib.get_mat("dark_metal"))
-	_add_child_box(root, Vector3(2.8, 0.9, 0.25), Vector3(0.0, 11.2, 0.2), _mat_lib.get_mat("dark_metal"))
-	_add_child_box(root, Vector3(2.4, 0.65, 0.14), Vector3(0.0, 11.2, 0.35), _mat_lib.get_mat("lamp_halide"))
+	_add_child_box(root, Vector3(0.35, 11.5, 0.35), Vector3(0.0, 5.75, 0.0), _mat_lib.get_mat("dark_metal"))
+	_add_child_box(root, Vector3(3.0, 0.95, 0.28), Vector3(0.0, 11.5, 0.0), _mat_lib.get_mat("dark_metal"))
+	_add_child_box(root, Vector3(2.6, 0.70, 0.36), Vector3(0.0, 11.5, 0.0), _mat_lib.get_mat("lamp_halide"))
 	add_child(root)
 
 func _spawn_fire_drum(drum_name: String, pos: Vector3) -> void:
@@ -643,7 +667,7 @@ func _spawn_fire_drum(drum_name: String, pos: Vector3) -> void:
 
 func _spawn_choripan_stand(pos: Vector3) -> void:
 	var stand: StaticBody3D = StaticBody3D.new()
-	stand.name = "PuestoChoripan"
+	stand.name = "PuestoParrilla"
 	stand.collision_layer = 1
 	stand.collision_mask = 0
 	stand.position = pos
@@ -660,11 +684,6 @@ func _spawn_choripan_stand(pos: Vector3) -> void:
 	canopy.position = Vector3(0.0, 2.28, 0.0)
 	canopy.material_override = _mat_lib.get_mat("corrugated_shutter")
 	stand.add_child(canopy)
-	var skirt: MeshInstance3D = MeshInstance3D.new()
-	skirt.mesh = MeshSculptor.build_subdivided_banner(2.3, 0.55, 12, 4)
-	skirt.position = Vector3(0.0, 2.0, -0.78)
-	skirt.material_override = _mat_lib.get_mat("banner_borrachos")
-	stand.add_child(skirt)
 	for px: float in [-1.05, 1.05]:
 		for pz: float in [-0.55, 0.55]:
 			_add_child_box(stand, Vector3(0.08, 1.3, 0.08), Vector3(px, 1.6, pz), _mat_lib.get_mat("dark_metal"))
@@ -691,25 +710,10 @@ func _spawn_parked_car(car_name: String, pos: Vector3, body_mat: Material, yaw_r
 	car.add_child(body_inst)
 
 	_add_child_box(car, Vector3(1.45, 0.34, 1.46), Vector3(-0.02, 0.96, 0.0), _mat_lib.get_mat("car_glass"))
-	_add_child_box(car, Vector3(0.14, 0.14, 1.74), Vector3(2.14, 0.30, 0.0), _mat_lib.get_mat("dark_metal"))
-	_add_child_box(car, Vector3(0.14, 0.14, 1.74), Vector3(-2.10, 0.30, 0.0), _mat_lib.get_mat("dark_metal"))
 	_add_child_box(car, Vector3(0.08, 0.14, 0.32), Vector3(2.12, 0.52, -0.58), _mat_lib.get_mat("car_headlight"))
 	_add_child_box(car, Vector3(0.08, 0.14, 0.32), Vector3(2.12, 0.52, 0.58), _mat_lib.get_mat("car_headlight"))
 	_add_child_box(car, Vector3(0.08, 0.14, 0.32), Vector3(-2.08, 0.54, -0.58), _mat_lib.get_mat("car_taillight"))
 	_add_child_box(car, Vector3(0.08, 0.14, 0.32), Vector3(-2.08, 0.54, 0.58), _mat_lib.get_mat("car_taillight"))
-
-	# Volumetric headlight cones
-	for bz: float in [-0.58, 0.58]:
-		var cone: MeshInstance3D = MeshInstance3D.new()
-		var c_mesh: CylinderMesh = CylinderMesh.new()
-		c_mesh.top_radius = 0.08
-		c_mesh.bottom_radius = 0.85
-		c_mesh.height = 3.2
-		cone.mesh = c_mesh
-		cone.position = Vector3(3.75, 0.36, bz)
-		cone.rotation_degrees = Vector3(0.0, 0.0, 84.0)
-		cone.material_override = _mat_lib.get_mat("headlight_cone")
-		car.add_child(cone)
 
 	for wx: float in [-1.25, 1.28]:
 		for wz: float in [-0.82, 0.82]:
@@ -718,27 +722,18 @@ func _spawn_parked_car(car_name: String, pos: Vector3, body_mat: Material, yaw_r
 			t_cyl.top_radius = 0.31
 			t_cyl.bottom_radius = 0.31
 			t_cyl.height = 0.22
-			t_cyl.radial_segments = 16
+			t_cyl.radial_segments = 14
 			tire.mesh = t_cyl
 			tire.position = Vector3(wx, 0.31, wz)
 			tire.rotation.x = PI * 0.5
 			tire.material_override = _mat_lib.get_mat("deep_shadow")
 			car.add_child(tire)
-
-			var rim: MeshInstance3D = MeshInstance3D.new()
-			var r_cyl: CylinderMesh = CylinderMesh.new()
-			r_cyl.top_radius = 0.17
-			r_cyl.bottom_radius = 0.17
-			r_cyl.height = 0.24
-			r_cyl.radial_segments = 12
-			rim.mesh = r_cyl
-			rim.position = Vector3(wx, 0.31, wz)
-			rim.rotation.x = PI * 0.5
-			rim.material_override = _mat_lib.get_mat("car_rim")
-			car.add_child(rim)
 	add_child(car)
 
 func _add_child_box(parent: Node3D, box_size: Vector3, pos: Vector3, mat: Material) -> void:
+	_add_child_box_ref(parent, box_size, pos, mat)
+
+func _add_child_box_ref(parent: Node3D, box_size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var m: MeshInstance3D = MeshInstance3D.new()
 	var b: BoxMesh = BoxMesh.new()
 	b.size = box_size
@@ -746,6 +741,7 @@ func _add_child_box(parent: Node3D, box_size: Vector3, pos: Vector3, mat: Materi
 	m.position = pos
 	m.material_override = mat
 	parent.add_child(m)
+	return m
 
 func _spawn_cylinder_static(node_name: String, pos: Vector3, r: float, h: float, mat: Material) -> void:
 	var body: StaticBody3D = StaticBody3D.new()
@@ -758,7 +754,7 @@ func _spawn_cylinder_static(node_name: String, pos: Vector3, r: float, h: float,
 	cyl.top_radius = r
 	cyl.bottom_radius = r
 	cyl.height = h
-	cyl.radial_segments = 14
+	cyl.radial_segments = 12
 	m.mesh = cyl
 	m.material_override = mat
 	body.add_child(m)
@@ -834,8 +830,8 @@ func _spawn_static_box_ref(node_name: String, pos: Vector3, box_size: Vector3, m
 	body.position = pos
 
 	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
-	if box_size.y >= 0.8 and box_size.x <= 8.0 and box_size.z <= 8.0:
-		mesh_inst.mesh = MeshSculptor.build_chamfered_box(box_size, 0.08)
+	if box_size.y >= 0.8 and box_size.x <= 15.0 and box_size.z <= 8.0:
+		mesh_inst.mesh = MeshSculptor.build_chamfered_box(box_size, 0.09)
 	else:
 		var box: BoxMesh = BoxMesh.new()
 		box.size = box_size
@@ -872,6 +868,7 @@ func _spawn_street_tree(tree_name: String, pos: Vector3) -> void:
 		crown.mesh = sph
 		crown.position = offset
 		crown.material_override = _mat_lib.get_mat("tree_leaves")
+		crown.visibility_range_end = 56.0
 		tree_body.add_child(crown)
 	var col: CollisionShape3D = CollisionShape3D.new()
 	var cyl: CylinderShape3D = CylinderShape3D.new()
@@ -887,9 +884,10 @@ func _spawn_trash_bag(pos: Vector3) -> void:
 	bag.mesh = MeshSculptor.build_trash_bag()
 	bag.position = pos
 	bag.material_override = _mat_lib.get_mat("trash_bag")
+	bag.visibility_range_end = 45.0
 	add_child(bag)
 
-func _spawn_visual_box(node_name: String, pos: Vector3, box_size: Vector3, mat: Material) -> void:
+func _spawn_visual_box(node_name: String, pos: Vector3, box_size: Vector3, mat: Material) -> MeshInstance3D:
 	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
 	mesh_inst.name = node_name
 	var box: BoxMesh = BoxMesh.new()
@@ -898,3 +896,4 @@ func _spawn_visual_box(node_name: String, pos: Vector3, box_size: Vector3, mat: 
 	mesh_inst.position = pos
 	mesh_inst.material_override = mat
 	add_child(mesh_inst)
+	return mesh_inst

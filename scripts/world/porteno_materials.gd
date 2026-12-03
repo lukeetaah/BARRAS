@@ -7,6 +7,7 @@ const SHADER_STREET: Shader = preload("res://shaders/wet_street.gdshader")
 const SHADER_WINDOW: Shader = preload("res://shaders/window_parallax.gdshader")
 const SHADER_TRAPO: Shader = preload("res://shaders/billowing_trapo.gdshader")
 const SHADER_FLAME: Shader = preload("res://shaders/fire_flame.gdshader")
+const SHADER_WATER: Shader = preload("res://shaders/water_riachuelo.gdshader")
 
 var materials: Dictionary = {}
 
@@ -34,6 +35,21 @@ func build_all() -> void:
 	var flame_mat: ShaderMaterial = ShaderMaterial.new()
 	flame_mat.shader = SHADER_FLAME
 	materials["flame_shader"] = flame_mat
+
+	var water_mat: ShaderMaterial = ShaderMaterial.new()
+	water_mat.shader = SHADER_WATER
+	materials["water_riachuelo"] = water_mat
+
+	materials["turf_pitch"] = _flat_mat(Color("#1d4d32"), 0.88, 0.0)
+	materials["container_red"] = _flat_mat(Color("#7c2824"), 0.56, 0.42)
+	materials["container_blue"] = _flat_mat(Color("#1e3a5f"), 0.54, 0.42)
+	materials["train_steel"] = _flat_mat(Color("#54606b"), 0.34, 0.72)
+	materials["train_stripe"] = _flat_mat(Color("#1e5ea8"), 0.45, 0.25)
+	materials["wood_bench"] = _flat_mat(Color("#5e3e27"), 0.84, 0.0)
+	materials["sign_board"] = _flat_mat(Color("#121a24"), 0.42, 0.25)
+	materials["traffic_red"] = _emissive_mat(Color("#ff3824"), Color("#ff2414"), 3.8)
+	materials["traffic_green"] = _emissive_mat(Color("#38f57a"), Color("#22d460"), 3.8)
+	materials["traffic_amber"] = _emissive_mat(Color("#ffc438"), Color("#f59e0b"), 3.4)
 
 	materials["drum_rust"] = _flat_mat(Color("#4f3328"), 0.72, 0.40)
 	materials["dark_metal"] = _flat_mat(Color("#252c33"), 0.36, 0.72)

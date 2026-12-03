@@ -20,8 +20,13 @@ signal mute_toggled(enabled: bool)
 signal rebind_key_requested(action_name: StringName)
 signal dialogue_choice_selected(choice_id: StringName)
 
+const RADAR_SCRIPT: Script = preload("res://scripts/ui/gta_radar.gd")
+
 var _root_margin: MarginContainer
 var _hud_layer_root: Control
+var _radar_box: VBoxContainer
+var _radar: GtaRadar
+var _radar_district_label: Label
 var _player_card: PanelContainer
 var _player_title: Label
 var _hp_bar: ProgressBar
@@ -228,6 +233,24 @@ func show_round_banner(title_text: String, sub_text: String, duration_s: float =
 
 func show_technique_callout(label_text: String) -> void:
 	show_toast(label_text, 0.9)
+
+func set_radar_blocks(blocks: Array[Dictionary]) -> void:
+	if _radar != null:
+		_radar.set_blocks(blocks)
+
+func update_radar(
+	p_pos: Vector3,
+	p_yaw: float,
+	enemies_pos: Array[Vector3],
+	witnesses_pos: Array[Vector3],
+	obj_pos: Vector3,
+	obj_active: bool,
+	district_name: String
+) -> void:
+	if _radar != null:
+		_radar.update_state(p_pos, p_yaw, enemies_pos, witnesses_pos, obj_pos, obj_active, district_name)
+	if _radar_district_label != null:
+		_radar_district_label.text = district_name
 
 func update_combo(count: int, rank_label: String, _timer_ratio: float) -> void:
 	if _combo_label == null:
@@ -444,6 +467,19 @@ func _build_layout() -> void:
 	_controls_chip.offset_top = -22.0
 	_controls_chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hud_layer_root.add_child(_controls_chip)
+
+	# Bottom-Left Live GTA Radar + District Tag
+	_radar_box = VBoxContainer.new()
+	_radar_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_radar_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_radar_box.offset_bottom = -28.0
+	_radar_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_layer_root.add_child(_radar_box)
+	_radar_district_label = _make_label(12, Color("#facc15"))
+	_radar_district_label.text = "ESTACIÓN RIACHUELO"
+	_radar = RADAR_SCRIPT.new() as GtaRadar
+	_radar_box.add_child(_radar_district_label)
+	_radar_box.add_child(_radar)
 
 	_toast_label = _make_label(16, Color("#ffd15c"))
 	_toast_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)

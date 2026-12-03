@@ -48,6 +48,7 @@ var _force_touch_ui: bool = false
 var _orbit_dragging: bool = false
 var _story_beat_flags: Dictionary = {}
 var _boss_enemy: EnemyController
+var _last_district_id: StringName = StringName()
 
 func _ready() -> void:
 	factions = GAME_STATE_SCRIPT.build_factions()
@@ -127,13 +128,22 @@ func _process(delta: float) -> void:
 	elif _elapsed_run_s >= 5.8 and not bool(_story_beat_flags.get("intro_2", false)):
 		_story_beat_flags["intro_2"] = true
 		hud.show_subtitle("Mateo", "Agachate con [C] para bajarlos en silencio, o usá [Espacio] Z-Dash y agitá el mouse para reventarlos.", 5.0)
-	elif player.global_position.x >= 12.2 and not bool(_story_beat_flags.get("zone_b", false)):
+	elif player.global_position.x >= 22.0 and player.global_position.z >= 7.0 and not bool(_story_beat_flags.get("zone_b", false)):
 		_story_beat_flags["zone_b"] = true
 		hud.show_round_banner("ROUND 2 // PATIO DEL CLUB BARRACAS", "MATEO 'EL ZURDO' vs. LA BANDA DEL HIERRO", 2.8)
 		hud.show_subtitle("Dante 'El Fierro'", "¡La escritura del club ya es nuestra, Zurdo! ¡Entrá al patio si te animás!", 5.0)
 	_update_story_waypoint()
 
-	var zone_name: String = "EL BAJO DEL PUENTE — 23:40" if player.global_position.x < 12.0 else "CLUB BARRACAS DEL SUR — 23:55"
+	var dist_info: Dictionary = world_builder.get_district_info(player.global_position)
+	var dist_id: StringName = dist_info["id"] as StringName
+	var dist_title: String = String(dist_info["title"])
+	if dist_id != _last_district_id:
+		var had_prev: bool = _last_district_id != StringName()
+		_last_district_id = dist_id
+		if had_prev:
+			hud.show_round_banner(dist_title, String(dist_info["sub"]), 2.5)
+
+	var zone_name: String = dist_title
 	var ctrl_line: String = "%s: mover · C: agachar (Tenchu) · Espacio: Z-Dash · Arrastrar Click Izq: Ganchos/Uppercut/Patada · Q: Lock · R: Estallido" % [
 		"Joystick" if input_router.active_device == InputRouter.InputDevice.TOUCH else "WASD",
 	]
@@ -151,6 +161,14 @@ func _process(delta: float) -> void:
 		prompt_text,
 		ctrl_line
 	)
+	var e_pts: Array[Vector3] = []
+	for en: EnemyController in enemies:
+		if is_instance_valid(en) and en.is_targetable():
+			e_pts.append(en.global_position)
+	var w_pts: Array[Vector3] = [Vector3(-22.0, 0.0, -5.2), Vector3(14.0, 0.0, 9.4), Vector3(35.0, 0.0, 12.0)]
+	var obj_pos: Vector3 = world_builder.waypoint_beacon.position if world_builder.waypoint_beacon != null else Vector3.ZERO
+	var obj_on: bool = world_builder.waypoint_beacon != null and world_builder.waypoint_beacon.visible
+	hud.update_radar(player.global_position, player.rotation.y, e_pts, w_pts, obj_pos, obj_on, dist_title)
 
 func _build_core_nodes() -> void:
 	input_router = INPUT_SCRIPT.new() as InputRouter
@@ -265,8 +283,9 @@ func _spawn_run(from_checkpoint: bool) -> void:
 
 	player = PLAYER_SCRIPT.new() as PlayerController
 	player.name = "PlayerNico"
-	var cp_zone: String = String((_save_data.get("checkpoint", {}) as Dictionary).get("zone", "pasaje_anden"))
-	player.position = Vector3(14.0, 0.05, 0.0) if (from_checkpoint and cp_zone == "patio_club") else Vector3(-9.5, 0.05, 1.5)
+	var cp_zone: String = String((_save_data.get("checkpoint", {}) as Dictionary).get("zone", "estacion"))
+	player.position = Vector3(38.0, 0.05, 14.0) if (from_checkpoint and cp_zone == "patio_club") else Vector3(-34.0, 0.05, 1.0)
+	player.rotation.y = PI * 0.5
 	player.set_spawn_point(player.position)
 	add_child(player)
 	player.setup(input_router, combat_director, camera_rig)
@@ -297,30 +316,37 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	_spawn_encounter_squad(from_checkpoint and cp_zone == "patio_club")
 	_refresh_touch_visibility()
 	_story_beat_flags.clear()
+	_last_district_id = StringName()
+	hud.set_radar_blocks(world_builder.get_minimap_blocks())
 	input_router.gameplay_input_enabled = true
 	hud.show_gameplay_hud()
 	if from_checkpoint:
 		_story_beat_flags["intro_1"] = true
 		_story_beat_flags["intro_2"] = true
-		hud.show_round_banner("CONTINUÁS LA NOCHE", "NO AFLOJES — LA TRIBUNA MIRA", 2.4)
+		hud.show_round_banner("CONTINUÁS LA NOCHE", "NO AFLOJES — EL BARRIO MIRA", 2.4)
 	else:
-		hud.show_round_banner("ROUND 1 // EL BAJO DEL PUENTE", "CLUB BARRACAS DEL SUR vs. LOS CUERVOS DEL RIACHUELO", 3.0)
+		hud.show_round_banner("ESTACIÓN RIACHUELO // 23:40", "EXPLORÁ LOS 4 BARRIOS — SIGILO TENCHU O COMBATE TENKAICHI", 3.2)
 
 func _spawn_encounter_squad(skip_zone_a: bool = false) -> void:
 	_boss_enemy = null
 	var defs: Array[Dictionary] = []
 	if not skip_zone_a:
-		defs.append({"pos": Vector3(-1.2, 0.05, -0.8), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": true, "boss": false})
-		defs.append({"pos": Vector3(5.6, 0.05, -2.8), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": false, "boss": false})
-		defs.append({"pos": Vector3(8.5, 0.05, -3.5), "arch": int(EnemyController.Archetype.BOTELLERO), "lookout": false, "boss": false})
-		defs.append({"pos": Vector3(7.4, 0.05, 2.8), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": false})
+		# Barrio 1: Estacion Riachuelo
+		defs.append({"pos": Vector3(-20.0, 0.05, -0.5), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": true, "boss": false})
+		defs.append({"pos": Vector3(-15.5, 0.05, 2.5), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": false, "boss": false})
+		# Barrio 2: Plaza del Potrero & Avenida
+		defs.append({"pos": Vector3(2.5, 0.05, -14.0), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": false, "boss": false})
+		defs.append({"pos": Vector3(8.5, 0.05, -18.0), "arch": int(EnemyController.Archetype.BOTELLERO), "lookout": false, "boss": false})
+		defs.append({"pos": Vector3(8.0, 0.05, 1.5), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": false})
+		# Barrio 3: Muelles del Sur
+		defs.append({"pos": Vector3(33.0, 0.05, -3.5), "arch": int(EnemyController.Archetype.BOTELLERO), "lookout": false, "boss": false})
+		defs.append({"pos": Vector3(43.0, 0.05, -2.0), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": false})
 
 	if not city_memory.carnicero_defeated and not city_memory.carnicero_exposed:
-		defs.append({"pos": Vector3(15.2, 0.05, -1.8), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": false, "boss": false})
-		defs.append({"pos": Vector3(24.5, 0.05, 2.6), "arch": int(EnemyController.Archetype.BOTELLERO), "lookout": false, "boss": false})
-		defs.append({"pos": Vector3(22.2, 0.05, 0.3), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": true})
-		if city_memory.knockouts_count >= 2 and not city_memory.lookout_spared:
-			defs.append({"pos": Vector3(15.0, 0.05, 2.4), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": false})
+		# Barrio 4: Club Barracas del Sur
+		defs.append({"pos": Vector3(39.0, 0.05, 13.0), "arch": int(EnemyController.Archetype.PUNTERO), "lookout": false, "boss": false})
+		defs.append({"pos": Vector3(48.0, 0.05, 19.0), "arch": int(EnemyController.Archetype.BOTELLERO), "lookout": false, "boss": false})
+		defs.append({"pos": Vector3(46.0, 0.05, 16.0), "arch": int(EnemyController.Archetype.CHOQUE), "lookout": false, "boss": true})
 
 	for idx: int in range(defs.size()):
 		var d: Dictionary = defs[idx]
@@ -753,7 +779,7 @@ func _on_manual_save() -> void:
 
 func _save_checkpoint() -> bool:
 	var cp: Dictionary = _save_data.get("checkpoint", {}) as Dictionary
-	cp["zone"] = "patio_club" if (player != null and player.global_position.x >= 12.0) else "pasaje_anden"
+	cp["zone"] = "patio_club" if (player != null and player.global_position.x >= 22.0 and player.global_position.z >= 7.0) else "estacion"
 	cp["has_planilla"] = city_memory.has_planilla
 	cp["breaker_cut"] = city_memory.breaker_cut
 	cp["shutter_decoy_used"] = city_memory.shutter_decoy_used
@@ -900,15 +926,15 @@ func _alive_enemy_count() -> int:
 func _alive_zone_a_count() -> int:
 	var count: int = 0
 	for enemy: EnemyController in enemies:
-		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion() and enemy.global_position.x < 12.0:
+		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion() and (enemy.global_position.x < 22.0 or enemy.global_position.z < 6.8):
 			count += 1
 	return count
 
 func _current_objective_text() -> String:
 	if not city_memory.has_planilla:
-		return "OBJETIVO: Recuperá la ESCRITURA DEL CLUB en el pasaje (C = sigilo Tenchu · Z-Dash = Espacio)."
-	if player != null and player.global_position.x < 12.0:
-		return "OBJETIVO: Cruzá al patio del Club Barracas (postigo lateral o portón central)."
+		return "OBJETIVO: Recuperá la ESCRITURA DEL CLUB en la Plaza del Potrero (mirá el Radar)."
+	if player != null and (player.global_position.x < 22.0 or player.global_position.z < 7.0):
+		return "OBJETIVO: Entrá al Club Barracas (portón o postigo en los Muelles)."
 	if not city_memory.carnicero_defeated and not city_memory.carnicero_exposed:
 		if not city_memory.has_mili_video:
 			return "CLÍMAX: Tumbá a DANTE KRANEVITTER o pedile la grabación a La Flaca Vera en el taller."
@@ -919,17 +945,17 @@ func _update_story_waypoint() -> void:
 	if world_builder == null or player == null:
 		return
 	if not city_memory.has_planilla:
-		world_builder.set_waypoint(Vector3(2.2, 0.0, -5.6), true)
-	elif player.global_position.x < 12.0:
-		var wicket_pos: Vector3 = Vector3(11.1, 0.0, -6.5) if city_memory.breaker_cut else Vector3(11.1, 0.0, 0.0)
+		world_builder.set_waypoint(Vector3(10.5, 0.0, -20.5), true)
+	elif player.global_position.x < 22.0 or player.global_position.z < 7.0:
+		var wicket_pos: Vector3 = Vector3(56.0, 0.0, 5.5) if city_memory.breaker_cut else Vector3(37.5, 0.0, 5.5)
 		world_builder.set_waypoint(wicket_pos, true)
 	elif not city_memory.carnicero_defeated and not city_memory.carnicero_exposed:
 		if city_memory.has_mili_video:
-			world_builder.set_waypoint(Vector3(23.2, 0.0, -4.3), true)
+			world_builder.set_waypoint(Vector3(35.0, 0.0, 12.0), true)
 		else:
-			world_builder.set_waypoint(Vector3(18.5, 0.0, -3.7), true)
+			world_builder.set_waypoint(Vector3(14.0, 0.0, 9.4), true)
 	else:
-		world_builder.set_waypoint(Vector3(26.6, 0.0, 0.0), true)
+		world_builder.set_waypoint(Vector3(62.2, 0.0, 16.0), true)
 
 func _clear_actors() -> void:
 	if projectile_pool != null:

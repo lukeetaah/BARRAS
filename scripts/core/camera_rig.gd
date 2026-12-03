@@ -45,9 +45,8 @@ func set_menu_overview() -> void:
 	follow_target = null
 	_menu_overview_active = true
 	if camera != null:
-		# Low-angle cinematic street framing over rain-rippled puddles & fire drums
-		camera.global_position = Vector3(-5.8, 2.75, 4.1)
-		camera.look_at(Vector3(3.2, 1.45, -1.6), Vector3.UP)
+		camera.global_position = Vector3(-25.0, 3.4, 3.8)
+		camera.look_at(Vector3(-4.0, 1.8, -5.0), Vector3.UP)
 
 func set_zoom(factor: float) -> void:
 	zoom_factor = clampf(factor, 0.78, 1.36)
@@ -102,10 +101,10 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 	if _menu_overview_active or follow_target == null:
-		_menu_drift_t += delta * 0.24
-		var menu_pos: Vector3 = Vector3(-5.4 + sin(_menu_drift_t) * 1.9, 2.75 + cos(_menu_drift_t * 0.7) * 0.22, 4.1)
+		_menu_drift_t += delta * 0.22
+		var menu_pos: Vector3 = Vector3(-24.0 + sin(_menu_drift_t) * 3.5, 3.4 + cos(_menu_drift_t * 0.7) * 0.3, 3.8)
 		camera.global_position = camera.global_position.lerp(menu_pos, 1.0 - exp(-delta * 2.4))
-		camera.look_at(Vector3(3.2, 1.45, -1.6), Vector3.UP)
+		camera.look_at(Vector3(-4.0, 1.8, -5.0), Vector3.UP)
 		return
 
 	var target_pos: Vector3 = follow_target.global_position
