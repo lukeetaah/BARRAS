@@ -1,7 +1,7 @@
 class_name HumanoidRig
 extends Node3D
 
-## Realistic Rockstar-style adult humanoid rig (1:7.5 proportions, zero BoxMesh blocks, sculpted jersey bands & headgear).
+## Realistic adult humanoid rig (1:7.5 proportions, sculpted clothing bands and headgear).
 
 const SCULPTOR_SCRIPT: Script = preload("res://scripts/world/mesh_sculptor.gd")
 const MAT_LIB_SCRIPT: Script = preload("res://scripts/world/porteno_materials.gd")
@@ -113,7 +113,7 @@ func build_rig(config: Dictionary) -> void:
 	_shadow_disc.material_override = sh_mat
 	add_child(_shadow_disc)
 
-	# Tenkaichi-style translucent Mistica aura ring/column (cached once, zero allocations)
+	# Translucent Mística aura ring/column (cached once, zero allocations)
 	_aura_mesh = MeshInstance3D.new()
 	var aura_cyl: CylinderMesh = CylinderMesh.new()
 	aura_cyl.top_radius = 0.56 * build_scale

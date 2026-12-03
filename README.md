@@ -5,7 +5,7 @@
 ## Documentación del Comité
 
 - [AGENTS.md](AGENTS.md) — Reglas permanentes de alcance, seguridad y calidad.
-- [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) — Premisa (*Noche de Suspensión*), combate, rutas, y las 8 facciones (35 pts).
+- [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) — Premisa (*La Última Llamada*, Buenos Aires 2005), combate, rutas, y las 8 barras ficticias (35 pts).
 - [docs/ART_BIBLE.md](docs/ART_BIBLE.md) — Paleta BARRAS, presupuesto visual mobile-first y audio procedural.
 - [docs/PLAYER_PSYCHOLOGY.md](docs/PLAYER_PSYCHOLOGY.md) — `PLAYER_SIGNATURE`, `CITY_MEMORY` y ética no manipulativa.
 - [docs/MOBILE_PERFORMANCE.md](docs/MOBILE_PERFORMANCE.md) — Perfiles `ECO`/`BALANCEADO`/`ALTO`, multitouch y protocolo térmico.

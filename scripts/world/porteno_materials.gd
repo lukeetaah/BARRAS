@@ -1,7 +1,7 @@
 class_name PortenoMaterials
 extends RefCounted
 
-## Rockstar-inspired lean realistic PBR library: pre-baked 256x256 textures, fast analytical wet puddles, zero cartoon outlines.
+## Lean realistic PBR library: pre-baked 256x256 textures, fast analytical wet puddles, zero cartoon outlines.
 
 const SHADER_STREET: Shader = preload("res://shaders/wet_street.gdshader")
 const SHADER_WINDOW: Shader = preload("res://shaders/window_parallax.gdshader")
@@ -41,11 +41,15 @@ func build_all() -> void:
 	materials["water_riachuelo"] = water_mat
 
 	materials["turf_pitch"] = _flat_mat(Color("#1d4d32"), 0.88, 0.0)
+	materials["pitch_surface"] = _build_pitch_surface()
+	materials["fence_green"] = _flat_mat(Color("#315b46"), 0.74, 0.18)
+	materials["football_ball"] = _flat_mat(Color("#e7ece8"), 0.68, 0.02)
 	materials["container_red"] = _flat_mat(Color("#7c2824"), 0.56, 0.42)
 	materials["container_blue"] = _flat_mat(Color("#1e3a5f"), 0.54, 0.42)
 	materials["train_steel"] = _flat_mat(Color("#54606b"), 0.34, 0.72)
 	materials["train_stripe"] = _flat_mat(Color("#1e5ea8"), 0.45, 0.25)
 	materials["wood_bench"] = _flat_mat(Color("#5e3e27"), 0.84, 0.0)
+	materials["paper_warm"] = _flat_mat(Color("#d5c39f"), 0.92, 0.0)
 	materials["sign_board"] = _flat_mat(Color("#121a24"), 0.42, 0.25)
 	materials["traffic_red"] = _emissive_mat(Color("#ff3824"), Color("#ff2414"), 3.8)
 	materials["traffic_green"] = _emissive_mat(Color("#38f57a"), Color("#22d460"), 3.8)
@@ -118,6 +122,23 @@ func _build_puddle_mask() -> ImageTexture:
 			var v: float = clampf(w * 0.85 + n, 0.0, 1.0)
 			img.set_pixel(x, y, Color(v, v, v, 1.0))
 	return ImageTexture.create_from_image(img)
+
+func _build_pitch_surface() -> StandardMaterial3D:
+	var size: int = 256
+	var albedo: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var rough: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(size * size)
+	for y: int in range(size):
+		for x: int in range(size):
+			var grain: float = _hash2(x, y, 211) * 0.08
+			var stripe: float = 0.035 if int(float(x) / 18.0) % 2 == 0 else -0.01
+			var wear: float = _hash2(int(x / 8), int(y / 8), 223) * 0.06
+			var green: float = clampf(0.20 + stripe - wear + grain, 0.08, 0.34)
+			albedo.set_pixel(x, y, Color(green * 0.58, green * 1.18, green * 0.66, 1.0))
+			rough.set_pixel(x, y, Color(0.92, 0.92, 0.92, 1.0))
+			heights[y * size + x] = green * 1.8
+	return _pbr_mat(albedo, rough, heights, size, Vector3(2.2, 1.6, 1.0), 0.24)
 
 func _build_wet_asphalt(puddle_tex: ImageTexture) -> ShaderMaterial:
 	var size: int = 256

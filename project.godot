@@ -1,5 +1,5 @@
 ; BARRAS — Godot project configuration
-; Rockstar-inspired lean realistic PBR on gl_compatibility for 60 FPS on low-spec PC & Android (ADR-013).
+; Realismo PBR liviano y propio sobre gl_compatibility para 60 FPS en PC modesta y Android.
 config_version=5
 
 [application]

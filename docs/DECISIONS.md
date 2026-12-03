@@ -38,14 +38,14 @@ Registro oficial de decisiones del Director Ejecutivo frente a hallazgos y objec
 - **Decisión:** `PLAYER_SIGNATURE` solo informa composición táctica, diálogo de testigos y visibilidad de rutas en `CITY_MEMORY`. Se prohíbe alterar daño, salud máxima o precisión por perfil.
 
 ### ADR-008: Foco iterativo en `.exe` Windows antes de retomar `.apk` Android
-- **Contexto:** Tras probar el primer `.exe`, el usuario reportó sensación prototípica ("cutre"), personajes tipo cápsula ("minions"), movilidad rígida y ausencia de soporte funcional de mouse. Pidió priorizar primero la calidad real del `.exe` (estética porteña realista tipo GTA IV / The Warriors, identidad de hinchada, elecciones claras y soporte completo de mouse) antes de continuar iterando el `.apk`.
+- **Contexto:** Tras probar el primer `.exe`, el usuario reportó sensación prototípica, personajes rígidos, movilidad dura y ausencia de soporte funcional de mouse. Se priorizó la calidad real del `.exe`, la identidad urbana argentina, las elecciones claras y el soporte completo de mouse antes de continuar iterando el `.apk`.
 - **Decisión:** Mantener intacta la capa compartida (`InputRouter`, `MobileControls`, `PerformanceProfile`) para no romper portabilidad Android, pero concentrar los builds automáticos de push en el `.exe` de Windows (dejando el export Android bajo disparo manual `workflow_dispatch`) hasta alcanzar una experiencia sólida en escritorio.
 
 ### ADR-009: Iluminación Noir legible en SDR (`gl_compatibility`)
 - **Contexto:** La versión `v3` bajó `ambient_light_energy` a `0.24`, usó `TONE_MAPPER_ACES` y niebla `0.022`, aplastando los negros y oscureciendo en exceso la calle en monitores SDR.
 - **Decisión:** Cambiar a `TONE_MAPPER_FILMIC` (`exposure >= 1.28`), subir luz ambiental (`0.62`), sumar luz de relleno direccional sin sombras (`0.38`), reducir niebla (`0.008`), desactivar sombras direccionales en `BALANCED` (manteniendo sombras de contacto + reflectores de estadio siempre encendidos) y elevar el piso de albedo de asfalto/ladrillo por encima de `0.14`.
 
-### ADR-010: VFX en pool sin asignaciones y HUD arcade tipo Street Fighter
+### ADR-010: VFX en pool sin asignaciones y HUD de combate legible
 - **Contexto:** Los golpes sin chispas, ondas ni medidores arcade restaban impacto y legibilidad.
 - **Decisión:** Preasignar pools fijos para chispas 3D (`CombatVfxPool`), proyectiles parabólicos deflectables (`ProjectilePool`) y estilos cacheados en `HudOverlay` (barras de Salud, Aguante, Mística, Combo y Boss) con `MOUSE_FILTER_IGNORE`.
 
@@ -53,22 +53,42 @@ Registro oficial de decisiones del Director Ejecutivo frente a hallazgos y objec
 - **Contexto:** El auditor hostil detectó bug en rebind de teclas, fugas de `ESC` en diálogos/pantalla final, cámara del menú detrás de edificios y puntería por mouse secuestrando ataques WASD.
 - **Decisión:** Corregir orden de emisión/meta en rebind, bloquear `ESC` en modales finales, ubicar cámara del menú dentro de la calle iluminada, exigir movimiento reciente del mouse para apuntar con cursor y marcar golpes rompe-guardia con telegrafía emisiva diferenciada.
 
-### ADR-012: Upgrade de Desktop a `forward_plus` + Estética "Fileteado Noir Vivo"
+### ADR-012: Upgrade de Desktop a `forward_plus` + Estética urbana propia
 - **Contexto:** Tras probar `v4`, el usuario rechazó el look de primitivas simples tipo Roblox/Minecraft y exigió exprimir el máximo del motor Godot 4.7.2 con una identidad visual genuinamente novedosa y vistosa.
 - **Decisión:** Activar `forward_plus` en escritorio (`renderer/rendering_method="forward_plus"`) conservando `gl_compatibility` en móvil (`ADR-001` mobile-safe) mientras `PerformanceProfile` regula `MSAA_4X`, `SSR` (reflejos reales en charcos), `SSAO`, `SSIL` y `Volumetric Fog`. Reemplazar cajas/esferas por mallas esculpidas vía `SurfaceTool` (`MeshSculptor`), 8 shaders `.gdshader` propios (cel-shading gráfico con halftone de cómic, contorno de tinta, ondas de lluvia en pavimento mojado, fachadas con profundidad de ventana, trapos ondeando al viento y cielo tormentoso) y `GPUParticles3D` de lluvia, chispas y humo.
 
-### ADR-013: PBR realista liviano ("estilo Rockstar emulado") sin tildes en gama baja
+### ADR-013: PBR realista liviano sin tildes en gama baja
 - **Contexto:** El combo `forward_plus` + `MSAA_4X` + `SSR` + `SSAO` + `SSIL` + `VolumetricFog` + ruido FBM por píxel y contornos cartoon `next_pass` consumía demasiada GPU en equipos de bajos recursos y daba aspecto caricaturesco en vez de realismo urbano.
 - **Decisión:** Volver a `gl_compatibility` con `FXAA` y texturas PBR `256x256` pre-horneadas al inicio (cero bucles FBM pesados por píxel), reflejo especular analítico de charcos mojados, proporciones adultas realistas (`1:7.5`) sin cajas en rostro ni torso, faroles curvos y props biselados/orgánicos para 60 FPS fluidos en hardware modesto.
 
-### ADR-014: Fusión GTA × Tenchu × Tenkaichi Budokai e historia única sin copyright
-- **Contexto:** El usuario exigió elevar el juego al nivel de una fusión **GTA + Tenchu + Tenkaichi Budokai** con identidad argentina original libre de referencias con copyright y una historia única atrapante.
+### ADR-014: Acción urbana original e historia única sin copyright
+- **Contexto:** El usuario exigió elevar la experiencia con acción urbana, sigilo y combate espectacular, manteniendo una identidad argentina original libre de referencias con copyright y una historia única atrapante.
 - **Decisión:**
   1. Eliminar toda alusión a hinchadas o marcas reales: reemplazar el catálogo por 8 facciones argentinas ficticias nuevas bajo la historia **"La Noche del Apagón"** (*Mateo "El Zurdo" Páez*, *Don Roque*, *La Flaca Vera*, *Los Cuervos del Riachuelo* y *Dante "El Fierro" Kranevitter*).
-  2. **Cámara GTA/Tenkaichi:** bajar y acercar la cámara de tercera persona (`56°` FOV, auto-encuadre en Lock-On, kick de FOV en `Z-Dash`).
+  2. **Cámara de acción:** bajar y acercar la cámara de tercera persona (`56°` FOV, auto-encuadre en Lock-On, kick de FOV en `Z-Dash`).
   3. **Tenchu:** añadir agachado (`C`), conos de visión proyectados en el suelo, medidor de sigilo y **Takedown Silencioso** letal desde la espalda.
-  4. **Tenkaichi:** añadir **Z-Dash** hacia el objetivo fijado, **Aura de Mística** visible en el personaje, knockback con choque contra autos/paredes y Súper `ESTALLIDO DEL BAJO`.
+  4. **Combate espectacular:** añadir **Z-Dash** hacia el objetivo fijado, **Aura de Mística** visible en el personaje, knockback con choque contra autos/paredes y Súper `ESTALLIDO DEL BAJO`.
 
-### ADR-015: Mapa abierto de 4 barrios porteños, Radar GTA y vida urbana
+### ADR-015: Mapa abierto de 4 barrios porteños, radar de distrito y vida urbana
 - **Contexto:** Un único pasillo de 40 metros seguía percibiéndose pequeño y lineal frente a la escala prometida.
-- **Decisión:** Expandir el mundo a un mapa abierto de `110m × 64m` dividido en 4 barrios conectados (**Estación Riachuelo**, **Plaza del Potrero y Barracas**, **Muelles del Sur** y **Club Atlético Barracas**), con edificios de 3 pisos, carteles `Label3D` legibles, tren estacionado, semáforos activos, cancha de fútbol 5, agua del Riachuelo animada, transeúntes de vereda, Radar circular estilo GTA en tiempo real y banners de cambio de barrio.
+- **Decisión:** Expandir el mundo a un mapa abierto de `110m × 64m` dividido en 4 barrios conectados, con edificios de 3 pisos, carteles `Label3D` legibles, tren estacionado, semáforos activos, cancha de fútbol 5, agua animada, transeúntes de vereda, radar circular en tiempo real y banners de cambio de barrio.
+
+### ADR-016: Movilidad, herramientas y combate (Apta Todo Público)
+- **Contexto:** El usuario pidió una experiencia entretenida para público amplio, con gancho, salto, herramientas a distancia, autos y combate espectacular, sin copyright y apta para todo público.
+- **Decisión:** Incorporar doble salto (`Espacio`), gancho elástico (`Click Derecho` / `G`), disparo continuo con cuatro herramientas (`Click Izquierdo`), dos autos manejables (`E`), cápsulas flotantes y tono de aventura urbana familiar.
+
+### ADR-017: Exploración significativa y enganche ético inspirado en acción urbana
+- **Contexto:** El mapa abierto tenía escala, pero el objetivo principal podía convertirlo en un corredor entre combates. Se toma como referencia de alto nivel la combinación de combate contextual, barrios con identidad, vehículos y encuentros opcionales que popularizó el género de acción urbana; no se copian personajes, diálogos, nombres, assets ni escenas de ninguna obra externa.
+- **Decisión:** Añadir cuatro `HISTORIAS DE ESQUINA`, una por distrito, como desvíos optativos visibles en el espacio. Cada hallazgo queda guardado en `CITY_MEMORY`, aparece en el expediente local y entrega una recompensa transparente de información, perfil de conducta y Mística. No hay rachas diarias, FOMO, compras, cajas de botín, telemetría ni ajuste secreto de daño/dificultad. El enganche buscado proviene de curiosidad, dominio del combate, lectura del barrio y consecuencias persistentes.
+
+### ADR-018: Recorrido de la calle a la canchita con protección civil
+- **Contexto:** La ruta debía sentirse armada y explorable: empezar en la calle, llegar a una cancha con chicos jugando, resolver el cruce con el hermano mayor de uno de ellos y continuar con situaciones de barrio inspiradas respetuosamente en Villa 1-11-14.
+- **Decisión:** Construir una secuencia por etapas en `CITY_MEMORY`: calle, talleres, canchita, hermano mayor, resolución comunitaria y salida. Los chicos son civiles no seleccionables y la cancha es una zona protegida; el rival adulto aparece afuera del alambrado. El barrio es ficticio, sin logos ni referencias de obras externas. Las texturas de asfalto, cemento, ladrillo, pasto, alambrado y pelota se generan proceduralmente y se cachean.
+
+### ADR-019: Combate cuerpo a cuerpo como lenguaje principal
+- **Contexto:** La entrada de mouse izquierdo alimentaba a la vez el golpe y un disparo a distancia; además, el gancho podía activarse sin un objetivo contextual y el mapa mostraba cápsulas de armamento que desviaban la lectura urbana.
+- **Decisión:** Reservar Click Izq para la piña, Click Der para el golpe pesado y `G` para un gancho contextual que sólo responde ante un rival aturdido validado por colisión. Eliminar las cápsulas de armamento del recorrido y no emitir proyectiles del jugador desde la entrada de combate. Mantener el pool de proyectiles únicamente para amenazas ya existentes del mundo y verificar que el combate principal no dependa de ellas.
+
+### ADR-020: Thriller social porteño de 2005 con barras ficticias
+- **Contexto:** El tono anterior era demasiado aventurero y liviano para la nueva dirección: una noche áspera, analógica y socialmente reconocible, con historias turbias y rivalidades de barra.
+- **Decisión:** Reencuadrar la ficción en Buenos Aires, 2005, usando locutorios, teléfonos públicos, radios de kiosco, Polaroids, apagones y barras inventadas. Incorporar una historia opcional sobre la muerte de un rival y dos respuestas persistentes —exponer la evidencia o guardarla para evitar otra vendetta—. La obra mantiene nombres, personajes, escenas, música, logos y assets propios; no replica ninguna serie, juego o película.

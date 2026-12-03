@@ -3,10 +3,10 @@ extends Node3D
 
 ## Punchy oblique 3/4 Camera3D with in-street menu framing, AABB-aware occlusion fading, FOV kicks, and zoom/orbit.
 
-@export var base_offset: Vector3 = Vector3(0.45, 2.85, 5.15)
-@export var look_offset: Vector3 = Vector3(0.0, 1.30, 0.0)
+@export var base_offset: Vector3 = Vector3(0.70, 2.30, 4.40)
+@export var look_offset: Vector3 = Vector3(0.0, 1.05, 0.0)
 
-const BASE_FOV: float = 56.0
+const BASE_FOV: float = 58.0
 
 var camera: Camera3D
 var follow_target: Node3D

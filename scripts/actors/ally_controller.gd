@@ -1,7 +1,7 @@
 class_name AllyController
 extends CharacterBody3D
 
-## Rama (La Guardia del Relampago): articulated crewmate who covers Nico's flank and steps back during stealth.
+## Rama: aliada del barrio que cubre el flanco de Nico y retrocede durante el sigilo.
 
 const RIG_SCRIPT: Script = preload("res://scripts/actors/humanoid_rig.gd")
 const GRAVITY: float = 24.0

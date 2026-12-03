@@ -22,7 +22,7 @@ La base usa una escena 3D nativa de Godot 4.7.2 con gameplay compartido para And
 - `scripts/audio/procedural_audio.gd`: síntesis PCM16 en memoria RAM (sin archivos externos) con límite de voces para golpes, esquive, click de pistas/térmica y alerta urbana.
 - `scripts/ui/mobile_controls.gd`: joystick virtual y botones multitouch por `touch.index`, zonas seguras (`DisplayServer.get_display_safe_area()`), soporte zurdo, opacidad/tamaño/deadzone ajustables y limpieza ante `touch.canceled` o pausa/foco perdido.
 - `scripts/ui/hud_overlay.gd`: menú principal, pausa, ajustes gráficos/controles/remapeo, HUD legible en español argentino, prompts dinámicos por dispositivo activo y panel de expediente (`PLAYER_SIGNATURE` / `CITY_MEMORY`).
-- `scripts/world/neighborhood_builder.gd`: construcción modular de **Zona A (Pasaje del Andén)** y **Zona B (Patio Lateral del Club Social El Relámpago)** con coliders reales, nichos de sigilo, testigos poco confiables, pistas interactuables y rutas de escape.
+- `scripts/world/neighborhood_builder.gd`: construcción modular de calle, talleres, pasillos y canchita protegida con colisionadores reales, testigos, chicos civiles animados, pista de pelota, objetos interactuables y rutas de escape.
 - `scripts/core/game_root.gd`: coordinador de escena principal, ciclo de partida, pausas y conexión de módulos.
 - `scripts/benchmark/benchmark_scene.gd`: benchmark repetible con personajes articulados animados, física, luces/sombras, partículas con transparencia, cámara móvil, fases cronometradas y salida JSON/CSV.
 

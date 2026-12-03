@@ -1,7 +1,7 @@
 class_name EnemyController
 extends CharacterBody3D
 
-## GTA x Tenchu x Tenkaichi rival AI: Los Cuervos del Riachuelo, La Banda del Hierro, Dante "El Fierro" Kranevitter, vision cones & stealth takedowns.
+## Adult neighborhood rival AI: street patrols, vision cones, contextual pressure and safe takedowns.
 
 const RIG_SCRIPT: Script = preload("res://scripts/actors/humanoid_rig.gd")
 
@@ -92,37 +92,37 @@ func configure(
 
 	if is_boss:
 		faction_id = &"los_de_la_usina"
-		display_name = "Dante 'El Fierro' Kranevitter"
-		max_health = 115
-		max_poise = 36.0
+		display_name = "Hermano Mayor"
+		max_health = 135
+		max_poise = 38.0
 		move_speed = 3.70
 		attack_range = 2.05
-		attack_damage = 19
+		attack_damage = 18
 		windup_duration = 0.60
 		detection_range = 9.0
 	elif archetype == Archetype.CHOQUE:
 		faction_id = &"los_de_la_usina"
-		display_name = "Pesado del Hierro"
-		max_health = 66
-		max_poise = 26.0
+		display_name = "Hombre del pasillo"
+		max_health = 62
+		max_poise = 24.0
 		move_speed = 3.35
 		attack_range = 1.85
-		attack_damage = 16
+		attack_damage = 15
 		windup_duration = 0.66
 	elif archetype == Archetype.BOTELLERO:
 		faction_id = &"los_del_anden"
-		display_name = "Tirador de Bengala"
-		max_health = 30
+		display_name = "Vecino de la esquina"
+		max_health = 32
 		max_poise = 6.0
 		move_speed = 4.15
 		attack_range = 9.5
-		attack_damage = 13
+		attack_damage = 12
 		windup_duration = 0.56
 		detection_range = 12.5
 	else:
 		faction_id = &"los_del_anden"
-		display_name = "Vigía del Riachuelo" if is_lookout else "Cuervo del Muelle"
-		max_health = 36
+		display_name = "Vigía del barrio" if is_lookout else "Patrullero de la cuadra"
+		max_health = 34
 		max_poise = 8.0
 		move_speed = 4.45
 		attack_range = 1.60
@@ -648,7 +648,7 @@ func _ensure_visual_rig() -> void:
 				"jersey_pattern": "horizontal_band",
 			})
 		elif archetype == Archetype.BOTELLERO:
-			# Tirador de Bengala (Los Cuervos del Riachuelo)
+			# Tirador de esquina: presión a distancia y reposicionamiento
 			_rig.build_rig({
 				"build_scale": 0.94,
 				"jacket_color": Color("#1e293b"),
@@ -661,7 +661,7 @@ func _ensure_visual_rig() -> void:
 				"jersey_pattern": "diagonal_sash",
 			})
 		else:
-			# Cuervo del Muelle (Los Cuervos del Riachuelo)
+			# Rival del muelle: presión lateral y entrada rápida
 			_rig.build_rig({
 				"build_scale": 0.98,
 				"jacket_color": Color("#1e293b"),

@@ -1,11 +1,12 @@
 class_name NeighborhoodBuilder
 extends Node3D
 
-## Open 4-district Buenos Aires map (110m x 64m): Estacion Riachuelo, Plaza del Potrero, Muelles del Sur, and Club Barracas.
+## Open 4-district barrio map (110m x 64m): street, canchita, talleres, muelles and community club.
 
 const MAT_LIB_SCRIPT: Script = preload("res://scripts/world/porteno_materials.gd")
 const SCULPTOR_SCRIPT: Script = preload("res://scripts/world/mesh_sculptor.gd")
 const RIG_SCRIPT: Script = preload("res://scripts/actors/humanoid_rig.gd")
+const CAR_SCRIPT: Script = preload("res://scripts/world/drivable_car.gd")
 const SKY_SHADER: Shader = preload("res://shaders/porteno_sky.gdshader")
 
 var _mat_lib: PortenoMaterials
@@ -19,6 +20,9 @@ var _interactables: Array[Dictionary] = []
 var _minimap_blocks: Array[Dictionary] = []
 var _pedestrians: Array[Dictionary] = []
 var _traffic_lights: Array[Dictionary] = []
+var drivable_cars: Array[DrivableCar] = []
+var ranged_capsules: Array[Dictionary] = []
+var _pitch_kids: Array[Dictionary] = []
 
 var world_env_node: WorldEnvironment
 var street_lamp_light: SpotLight3D
@@ -57,8 +61,11 @@ func build_world(camera_rig: CameraRig, perf_profile: PerformanceProfile) -> voi
 	_build_district_barracas_y_plaza(camera_rig)
 	_build_district_muelles(camera_rig)
 	_build_district_club(camera_rig)
+	_build_drivable_cars_and_capsules()
 	_build_pedestrians()
+	_build_kids_on_pitch()
 	_build_atmosphere_particles(perf_profile)
+	_build_exploration_landmarks()
 	_build_interactables()
 	_build_waypoint_beacon()
 
@@ -94,6 +101,29 @@ func _process(delta: float) -> void:
 		rig.position = next_pos
 		rig.update_pose(HumanoidRig.Pose.MOVE, 0.55, delta)
 
+	# Civilian children remain inside the pitch activity and never enter combat logic.
+	for kid: Dictionary in _pitch_kids:
+		var kid_rig: HumanoidRig = kid["rig"] as HumanoidRig
+		if not is_instance_valid(kid_rig):
+			continue
+		var k_a: Vector3 = kid["a"] as Vector3
+		var k_b: Vector3 = kid["b"] as Vector3
+		var k_phase: float = float(kid["phase"]) + delta * float(kid["speed"])
+		kid["phase"] = k_phase
+		var k_t: float = pingpong(k_phase, 1.0)
+		var k_next: Vector3 = k_a.lerp(k_b, k_t)
+		var k_dir: Vector3 = k_next - kid_rig.position
+		k_dir.y = 0.0
+		if k_dir.length_squared() > 0.0001:
+			kid_rig.rotation.y = atan2(k_dir.x, k_dir.z)
+		kid_rig.position = k_next
+		kid_rig.update_pose(HumanoidRig.Pose.MOVE, 0.42, delta)
+		var ball: Node3D = kid["ball"] as Node3D
+		if is_instance_valid(ball):
+			ball.position = k_next + Vector3(sin(k_phase * 4.0) * 0.6, 0.20 + absf(sin(k_phase * 4.0)) * 0.10, cos(k_phase * 3.0) * 0.4)
+			ball.rotation.x += delta * 3.5
+			ball.rotation.z += delta * 2.8
+
 	# Cycle street traffic lights every 6 seconds
 	var cycle: int = int(_anim_t / 6.0) % 3
 	for tl: Dictionary in _traffic_lights:
@@ -109,14 +139,14 @@ func _process(delta: float) -> void:
 
 func get_district_info(pos: Vector3) -> Dictionary:
 	if pos.x < -12.0:
-		return {"id": &"estacion", "title": "ESTACIÓN RIACHUELO", "sub": "Territorio de Los Cuervos · Andén Sur"}
+		return {"id": &"estacion", "title": "CALLE DE ENTRADA", "sub": "Veredas, comercios y el camino a la canchita"}
 	if pos.x >= 22.0 and pos.z < 6.0:
 		return {"id": &"muelles", "title": "MUELLES DEL SUR", "sub": "Depósitos Portuarios y Contenedores"}
 	if pos.x >= 22.0 and pos.z >= 6.0:
-		return {"id": &"club", "title": "CLUB BARRACAS DEL SUR", "sub": "Fortín de La Banda del Hierro"}
+		return {"id": &"club", "title": "SALIDA DEL BARRIO", "sub": "Pasillo comunitario y portón de regreso"}
 	if pos.z < -7.5:
 		return {"id": &"plaza", "title": "PLAZA DEL POTRERO", "sub": "Canchita Barrial y Obradores"}
-	return {"id": &"avenida", "title": "AV. MONTES DE OCA (EL BAJO)", "sub": "Taller La Flaca · Parrilla y Comercios"}
+	return {"id": &"avenida", "title": "CALLE DE LOS TALLERES", "sub": "Rejas, persianas y comercios de la cuadra"}
 
 func get_minimap_blocks() -> Array[Dictionary]:
 	return _minimap_blocks
@@ -170,6 +200,11 @@ func apply_city_memory(memory: CityMemory) -> void:
 	set_interactable_enabled(&"witness_cacho", not memory.cacho_talked)
 	set_interactable_enabled(&"witness_mili", not memory.mili_calmed)
 	set_interactable_enabled(&"witness_turco", not memory.turco_confronted)
+	set_interactable_enabled(&"story_radio_estacion", not memory.has_landmark(&"story_radio_estacion"))
+	set_interactable_enabled(&"story_mural_plaza", not memory.has_landmark(&"story_mural_plaza"))
+	set_interactable_enabled(&"story_signal_muelles", not memory.has_landmark(&"story_signal_muelles"))
+	set_interactable_enabled(&"story_tribuna_club", not memory.has_landmark(&"story_tribuna_club"))
+	set_interactable_enabled(&"story_memorial", not memory.rival_death_recorded)
 
 	if memory.wicket_unlocked and side_wicket_body != null:
 		side_wicket_body.collision_layer = 0
@@ -226,17 +261,17 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_sky_contribution = 0.85
-	env.ambient_light_energy = 0.82
+	env.ambient_light_energy = 0.72
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.24
+	env.tonemap_exposure = 1.10
 	env.tonemap_white = 4.5
 	env.fog_enabled = true
 	env.fog_light_color = Color("#1b2d45")
-	env.fog_density = 0.0045
+	env.fog_density = 0.0030
 	env.glow_enabled = true
-	env.glow_intensity = 0.68
-	env.glow_bloom = 0.22
+	env.glow_intensity = 0.36
+	env.glow_bloom = 0.10
 	env.glow_hdr_threshold = 0.95
 	world_env_node.environment = env
 	add_child(world_env_node)
@@ -245,7 +280,7 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	directional_light.name = "MoonKeyDirectional"
 	directional_light.rotation_degrees = Vector3(-56.0, -32.0, 0.0)
 	directional_light.light_color = Color("#c8e0f7")
-	directional_light.light_energy = 0.95
+	directional_light.light_energy = 0.78
 	directional_light.shadow_opacity = 0.62
 	directional_light.shadow_bias = 0.04
 	add_child(directional_light)
@@ -258,7 +293,7 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	fill_light.name = "BounceFillDirectional"
 	fill_light.rotation_degrees = Vector3(36.0, 145.0, 0.0)
 	fill_light.light_color = Color("#8f7359")
-	fill_light.light_energy = 0.36
+	fill_light.light_energy = 0.24
 	fill_light.shadow_enabled = false
 	add_child(fill_light)
 
@@ -285,7 +320,7 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	stadium_spot_a.position = Vector3(5.0, 12.0, -22.0)
 	stadium_spot_a.rotation_degrees = Vector3(-52.0, 0.0, 0.0)
 	stadium_spot_a.light_color = Color("#dff1ff")
-	stadium_spot_a.light_energy = 7.0
+	stadium_spot_a.light_energy = 5.0
 	stadium_spot_a.spot_range = 32.0
 	stadium_spot_a.spot_angle = 65.0
 	add_child(stadium_spot_a)
@@ -295,7 +330,7 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	stadium_spot_b.position = Vector3(44.0, 12.0, 26.0)
 	stadium_spot_b.rotation_degrees = Vector3(-52.0, 180.0, 0.0)
 	stadium_spot_b.light_color = Color("#dff1ff")
-	stadium_spot_b.light_energy = 7.2
+	stadium_spot_b.light_energy = 5.0
 	stadium_spot_b.spot_range = 34.0
 	stadium_spot_b.spot_angle = 65.0
 	add_child(stadium_spot_b)
@@ -390,7 +425,7 @@ func _build_district_estacion(camera_rig: CameraRig) -> void:
 	_spawn_static_box("BreakerPillar", Vector3(-13.8, 0.95, 6.6), Vector3(0.85, 1.9, 0.85), _mat_lib.get_mat("dark_metal"), camera_rig)
 	_spawn_visual_box("BreakerLed", Vector3(-13.8, 1.35, 6.12), Vector3(0.32, 0.32, 0.1), _mat_lib.get_mat("neon_blue"))
 
-	# Don Roque witness near the station corner
+	# Adult neighbor near the street corner
 	cacho_node = _spawn_witness_npc("WitnessDonRoque", Vector3(-22.0, 0.0, -5.2), Color("#344047"), Color("#f59e0b"), "piluso", "goatee", "horizontal_band")
 	fierro_node = _spawn_pickup_bar("PickupFierro", Vector3(-28.0, 0.36, -6.5), _mat_lib.get_mat("pickup_glow"))
 	_bob_pickups.append(fierro_node)
@@ -398,7 +433,7 @@ func _build_district_estacion(camera_rig: CameraRig) -> void:
 
 func _build_district_barracas_y_plaza(camera_rig: CameraRig) -> void:
 	# North: Plaza del Potrero + F5 Soccer Pitch
-	_spawn_visual_box("CanchitaCesped", Vector3(5.0, 0.02, -16.5), Vector3(24.0, 0.04, 13.0), _mat_lib.get_mat("turf_pitch"))
+	_spawn_visual_box("CanchitaCesped", Vector3(5.0, 0.02, -16.5), Vector3(24.0, 0.04, 13.0), _mat_lib.get_mat("pitch_surface"))
 	_spawn_visual_box("CanchaLineN", Vector3(5.0, 0.05, -22.5), Vector3(23.0, 0.02, 0.18), _mat_lib.get_mat("road_paint_white"))
 	_spawn_visual_box("CanchaLineS", Vector3(5.0, 0.05, -10.5), Vector3(23.0, 0.02, 0.18), _mat_lib.get_mat("road_paint_white"))
 	_spawn_visual_box("CanchaMidLine", Vector3(5.0, 0.05, -16.5), Vector3(0.18, 0.02, 12.0), _mat_lib.get_mat("road_paint_white"))
@@ -406,7 +441,14 @@ func _build_district_barracas_y_plaza(camera_rig: CameraRig) -> void:
 		_spawn_visual_box("ArcoTop_%d" % int(gx), Vector3(gx, 1.85, -16.5), Vector3(0.14, 0.14, 3.8), _mat_lib.get_mat("road_paint_white"))
 		_spawn_visual_box("ArcoL_%d" % int(gx), Vector3(gx, 0.92, -18.4), Vector3(0.14, 1.85, 0.14), _mat_lib.get_mat("road_paint_white"))
 		_spawn_visual_box("ArcoR_%d" % int(gx), Vector3(gx, 0.92, -14.6), Vector3(0.14, 1.85, 0.14), _mat_lib.get_mat("road_paint_white"))
+	for fx: float in [-6.5, -1.0, 4.5, 10.0, 15.5]:
+		_spawn_static_box("AlambradoN_%d" % int(fx), Vector3(fx, 1.45, -23.1), Vector3(0.08, 2.8, 0.08), _mat_lib.get_mat("fence_green"), null)
+		_spawn_static_box("AlambradoS_%d" % int(fx), Vector3(fx, 1.45, -9.9), Vector3(0.08, 2.8, 0.08), _mat_lib.get_mat("fence_green"), null)
+	for fz: float in [-22.0, -18.0, -14.0, -10.5]:
+		_spawn_static_box("AlambradoO_%d" % int(fz), Vector3(-7.1, 1.45, fz), Vector3(0.08, 2.8, 0.08), _mat_lib.get_mat("fence_green"), null)
+		_spawn_static_box("AlambradoE_%d" % int(fz), Vector3(17.1, 1.45, fz), Vector3(0.08, 2.8, 0.08), _mat_lib.get_mat("fence_green"), null)
 	_spawn_sign_3d("PLAZA DEL POTRERO", Vector3(5.0, 3.6, -9.8), Color("#fbbf24"), 2.0)
+	_spawn_sign_3d("CANCHITA DEL BARRIO 11-14", Vector3(5.0, 4.45, -23.5), Color("#9ee6b2"), 1.35)
 	_minimap_blocks.append({"rect": Rect2(-7.0, -23.0, 24.0, 13.0), "color": Color("#1f5e3b")})
 
 	# Trees & wooden plaza benches
@@ -440,14 +482,14 @@ func _build_district_barracas_y_plaza(camera_rig: CameraRig) -> void:
 	add_child(trapo_node)
 	_bob_pickups.append(trapo_node)
 
-	# South: 3-story apartments, Parrilla El Puente, Taller La Flaca
+	# South: 3-story apartments, parrilla and neighborhood workshop
 	_spawn_three_story_building("EdificioBarracas", Vector3(-3.0, 0.0, 14.0), Vector3(14.0, 9.2, 6.5), _mat_lib.get_mat("brick_wall"), camera_rig)
 	_spawn_visual_box("PersianaTaller", Vector3(-3.0, 1.2, 10.65), Vector3(3.6, 2.2, 0.14), _mat_lib.get_mat("corrugated_shutter"))
 	_spawn_sign_3d("PARRILLA EL PUENTE", Vector3(-5.0, 3.4, 10.55), Color("#fb923c"), 1.5)
 	_spawn_choripan_stand(Vector3(6.5, 0.0, 7.6))
 
-	_spawn_three_story_building("TallerLaFlaca", Vector3(14.0, 0.0, 14.5), Vector3(11.0, 7.5, 6.5), _mat_lib.get_mat("plaster_wall"), camera_rig)
-	_spawn_sign_3d("TALLER LA FLACA", Vector3(14.0, 3.6, 11.1), Color("#38bdf8"), 1.7)
+	_spawn_three_story_building("TallerEsquina", Vector3(14.0, 0.0, 14.5), Vector3(11.0, 7.5, 6.5), _mat_lib.get_mat("plaster_wall"), camera_rig)
+	_spawn_sign_3d("TALLER DE LA ESQUINA", Vector3(14.0, 3.6, 11.1), Color("#38bdf8"), 1.7)
 	mili_node = _spawn_witness_npc("WitnessLaFlaca", Vector3(14.0, 0.0, 9.4), Color("#0f766e"), Color("#facc15"), "bandana", "none", "diagonal_sash")
 
 	_spawn_gooseneck_lamp(Vector3(-2.0, 0.0, 6.2), 0.0)
@@ -510,6 +552,35 @@ func _build_district_club(camera_rig: CameraRig) -> void:
 	_spawn_visual_box("SalidaFrame", Vector3(63.5, 1.6, 16.0), Vector3(0.55, 3.2, 3.6), _mat_lib.get_mat("neon_red"))
 	_minimap_blocks.append({"rect": Rect2(32.0, 9.5, 26.0, 16.0), "color": Color("#164e48")})
 
+func _build_drivable_cars_and_capsules() -> void:
+	drivable_cars.clear()
+	ranged_capsules.clear()
+	var car_specs: Array = [
+		[Vector3(-25.0, 0.05, 2.2), Color("#dc2626"), 0.0],
+		[Vector3(12.0, 0.05, 2.2), Color("#2563eb"), 0.0],
+	]
+	for i: int in range(car_specs.size()):
+		var cs: Array = car_specs[i] as Array
+		var car: DrivableCar = CAR_SCRIPT.new() as DrivableCar
+		car.name = "DeportivoBarrio_%d" % i
+		car.position = cs[0] as Vector3
+		car.rotation.y = float(cs[2])
+		add_child(car)
+		car.build_car(cs[1] as Color)
+		drivable_cars.append(car)
+
+
+func get_nearest_car(world_pos: Vector3, max_dist: float = 3.2) -> DrivableCar:
+	var best: DrivableCar = null
+	var best_d: float = max_dist
+	for car: DrivableCar in drivable_cars:
+		if is_instance_valid(car):
+			var d: float = Vector2(car.global_position.x - world_pos.x, car.global_position.z - world_pos.z).length()
+			if d <= best_d:
+				best_d = d
+				best = car
+	return best
+
 func _build_pedestrians() -> void:
 	var ped_routes: Array = [
 		[Vector3(-34.0, 0.0, 7.6), Vector3(-16.0, 0.0, 7.6), 0.11, Color("#334155"), Color("#e2e8f0")],
@@ -535,6 +606,43 @@ func _build_pedestrians() -> void:
 			"jersey_pattern": "horizontal_band",
 		})
 		_pedestrians.append({"rig": rig, "a": r[0], "b": r[1], "speed": float(r[2]), "phase": float(i) * 0.25})
+
+func _build_kids_on_pitch() -> void:
+	_pitch_kids.clear()
+	var kid_routes: Array = [
+		[Vector3(-2.8, 0.0, -18.0), Vector3(1.8, 0.0, -15.0), 0.72, Color("#2b6cb0"), Color("#f6d365")],
+		[Vector3(4.2, 0.0, -19.5), Vector3(8.0, 0.0, -16.0), 0.64, Color("#8b3a62"), Color("#f59e0b")],
+		[Vector3(9.5, 0.0, -14.0), Vector3(13.5, 0.0, -18.0), 0.68, Color("#315c43"), Color("#dce7f3")],
+		[Vector3(-1.0, 0.0, -12.2), Vector3(3.5, 0.0, -12.2), 0.60, Color("#9a5b31"), Color("#4fd1c5")],
+	]
+	for i: int in range(kid_routes.size()):
+		var route: Array = kid_routes[i] as Array
+		var kid: HumanoidRig = RIG_SCRIPT.new() as HumanoidRig
+		kid.name = "PibeCancha_%d" % i
+		kid.position = route[0] as Vector3
+		add_child(kid)
+		kid.build_rig({
+			"build_scale": float(route[2]),
+			"jacket_color": route[3] as Color,
+			"stripe_color": route[4] as Color,
+			"pants_color": Color("#252b35"),
+			"skin_color": Color("#c98f6a"),
+			"shoe_color": Color("#e7edf2"),
+			"headgear": "none",
+			"beard_style": "none",
+			"jersey_pattern": "horizontal_band",
+		})
+		var ball: MeshInstance3D = MeshInstance3D.new()
+		var sphere: SphereMesh = SphereMesh.new()
+		sphere.radius = 0.18
+		sphere.height = 0.36
+		sphere.radial_segments = 12
+		sphere.rings = 6
+		ball.mesh = sphere
+		ball.material_override = _mat_lib.get_mat("football_ball")
+		ball.position = kid.position + Vector3(0.5, 0.2, 0.2)
+		add_child(ball)
+		_pitch_kids.append({"rig": kid, "a": route[0], "b": route[1], "speed": 0.42 + float(i) * 0.06, "phase": float(i) * 0.22, "ball": ball})
 
 func _build_atmosphere_particles(perf_profile: PerformanceProfile) -> void:
 	var ratio: float = perf_profile.get_particle_ratio() if perf_profile != null else 0.70
@@ -569,18 +677,46 @@ func _build_atmosphere_particles(perf_profile: PerformanceProfile) -> void:
 
 func _build_interactables() -> void:
 	_interactables = [
-		{"id": &"witness_cacho", "label": "HABLAR CON DON ROQUE", "pos": Vector3(-22.0, 0.0, -5.2), "enabled": true},
-		{"id": &"breaker", "label": "BAJAR TÉRMICA DEL BAJO (TENCHU)", "pos": Vector3(-13.8, 0.0, 5.2), "enabled": true},
+		{"id": &"witness_cacho", "label": "HABLAR CON EL ENTRENADOR", "pos": Vector3(-22.0, 0.0, -5.2), "enabled": true},
+		{"id": &"breaker", "label": "BAJAR TÉRMICA DE LA ESQUINA", "pos": Vector3(-13.8, 0.0, 5.2), "enabled": true},
 		{"id": &"shutter", "label": "GOLPEAR PERSIANA (SEÑUELO)", "pos": Vector3(-3.0, 0.0, 9.6), "enabled": true},
 		{"id": &"pickup_fierro", "label": "AGARRAR FIERRO", "pos": Vector3(-28.0, 0.0, -6.5), "enabled": true},
-		{"id": &"trapo_mayor", "label": "AGARRAR ESCRITURA DEL CLUB", "pos": Vector3(10.5, 0.0, -20.5), "enabled": true},
-		{"id": &"side_wicket", "label": "CRUZAR POSTIGO (SIGILO)", "pos": Vector3(56.0, 0.0, 5.5), "enabled": true},
-		{"id": &"main_gate", "label": "VOLAR PORTÓN DEL CLUB", "pos": Vector3(37.5, 0.0, 5.5), "enabled": true},
-		{"id": &"pickup_palo", "label": "AGARRAR BATE DEL CLUB", "pos": Vector3(33.5, 0.0, 18.0), "enabled": true},
-		{"id": &"witness_mili", "label": "PEDIR GRABACIÓN A LA FLACA VERA", "pos": Vector3(14.0, 0.0, 9.4), "enabled": true},
-		{"id": &"witness_turco", "label": "EXPONER A DANTE ANTE EL BARRIO", "pos": Vector3(35.0, 0.0, 12.0), "enabled": true},
+		{"id": &"trapo_mayor", "label": "REVISAR BOLSO DE LA ESQUINA", "pos": Vector3(10.5, 0.0, -20.5), "enabled": true},
+		{"id": &"side_wicket", "label": "CRUZAR PASO LATERAL", "pos": Vector3(56.0, 0.0, 5.5), "enabled": true},
+		{"id": &"main_gate", "label": "ABRIR PORTÓN COMUNITARIO", "pos": Vector3(37.5, 0.0, 5.5), "enabled": true},
+		{"id": &"pickup_palo", "label": "AGARRAR PALO DE ENTRENAMIENTO", "pos": Vector3(33.5, 0.0, 18.0), "enabled": true},
+		{"id": &"witness_mili", "label": "HABLAR CON MARA DEL TALLER", "pos": Vector3(14.0, 0.0, 9.4), "enabled": true},
+		{"id": &"witness_turco", "label": "CONTAR LO QUE PASÓ EN LA CANCHA", "pos": Vector3(35.0, 0.0, 12.0), "enabled": true},
+		{"id": &"story_radio_estacion", "label": "ESCUCHAR RADIO DEL ANDÉN", "pos": Vector3(-38.0, 0.0, -8.5), "enabled": true},
+		{"id": &"story_mural_plaza", "label": "LEER MURAL DEL POTRERO", "pos": Vector3(18.0, 0.0, -9.0), "enabled": true},
+		{"id": &"story_signal_muelles", "label": "SEGUIR SEÑAL DE LOS MUELLES", "pos": Vector3(49.0, 0.0, -7.0), "enabled": true},
+		{"id": &"story_tribuna_club", "label": "MIRAR LA TRIBUNA VACÍA", "pos": Vector3(53.0, 0.0, 21.0), "enabled": true},
+		{"id": &"story_memorial", "label": "REVISAR PLACA SIN NOMBRE", "pos": Vector3(28.0, 0.0, -10.5), "enabled": true},
 		{"id": &"escape_exit", "label": "SALIR DEL BAJO", "pos": Vector3(62.2, 0.0, 16.0), "enabled": true},
 	]
+
+func _build_exploration_landmarks() -> void:
+	# Four readable detours give every district a reason to be explored beyond the main waypoint.
+	_spawn_static_box("LocutorioVidriera", Vector3(-31.5, 1.0, -8.5), Vector3(2.4, 2.0, 0.55), _mat_lib.get_mat("sign_board"), null)
+	_spawn_visual_box("LocutorioVidrio", Vector3(-31.5, 1.35, -8.18), Vector3(1.9, 1.15, 0.04), _mat_lib.get_mat("car_glass"))
+	_spawn_sign_3d("LOCUTORIO // FAX", Vector3(-31.5, 2.35, -8.5), Color("#f2d19b"), 0.92)
+	_spawn_static_box("BancoRadioAnden", Vector3(-38.0, 0.35, -8.5), Vector3(2.8, 0.6, 0.7), _mat_lib.get_mat("wood_bench"), null)
+	_spawn_visual_box("RadioAnden", Vector3(-38.0, 0.92, -8.5), Vector3(0.72, 0.42, 0.42), _mat_lib.get_mat("neon_blue"))
+	_spawn_sign_3d("RADIO DEL ANDÉN", Vector3(-38.0, 1.55, -8.5), Color("#60a5fa"), 1.1)
+
+	_spawn_visual_box("MuralHistoriaPlaza", Vector3(18.2, 1.8, -9.25), Vector3(3.8, 3.2, 0.12), _mat_lib.get_mat("mural_club"))
+	_spawn_sign_3d("MURAL DEL POTRERO", Vector3(18.2, 3.7, -9.1), Color("#fbbf24"), 1.1)
+
+	_spawn_static_box("BalizaMuelle", Vector3(49.0, 0.65, -7.0), Vector3(0.8, 1.3, 0.8), _mat_lib.get_mat("dark_metal"), null)
+	_spawn_visual_box("BalizaMuelleLuz", Vector3(49.0, 1.5, -7.0), Vector3(0.22, 0.22, 0.22), _mat_lib.get_mat("neon_red"))
+	_spawn_sign_3d("SEÑAL DEL MUELLE", Vector3(49.0, 2.25, -7.0), Color("#f87171"), 1.1)
+
+	_spawn_static_box("TribunaMemoria", Vector3(53.0, 0.42, 21.0), Vector3(3.6, 0.8, 1.0), _mat_lib.get_mat("concrete_curb"), null)
+	_spawn_sign_3d("TRIBUNA VACÍA", Vector3(53.0, 1.7, 20.4), Color("#facc15"), 1.25)
+
+	_spawn_static_box("MemorialSinNombre", Vector3(28.0, 0.5, -10.5), Vector3(1.5, 1.0, 0.42), _mat_lib.get_mat("dark_metal"), null)
+	_spawn_visual_box("FotoPolaroid", Vector3(28.0, 1.15, -10.23), Vector3(0.42, 0.58, 0.04), _mat_lib.get_mat("paper_warm"))
+	_spawn_sign_3d("PLACA SIN NOMBRE", Vector3(28.0, 2.0, -10.5), Color("#d6c7ad"), 0.92)
 
 func _build_waypoint_beacon() -> void:
 	waypoint_beacon = MeshInstance3D.new()

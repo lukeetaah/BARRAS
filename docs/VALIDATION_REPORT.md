@@ -27,3 +27,31 @@ Se inspeccionó el directorio activo (`BARRAS`), el estado Git y las instruccion
 ## Conclusión
 
 La base de BARRAS compila limpia en **Godot 4.7.2 estable** y cuenta con builds nativos reproducibles de **Windows (`.exe`)** y **Android (`.apk` offline)**. El vertical slice completo de 10–15 minutos y los claims de FPS/batería/temperatura quedan supeditados a las pruebas reales en PC y teléfonos Android documentadas en `docs/QA_CHECKLIST.md` y `docs/BENCHMARK_PROTOCOL.md`.
+
+## Actualización de trabajo — 2026-12-03
+
+- Se incorporaron cuatro `HISTORIAS DE ESQUINA` optativas, una por distrito, con persistencia local en `CITY_MEMORY`, registro en el expediente y recompensas explícitas de Mística/perfil.
+- `python work/verify_barras_static.py` volvió a pasar: 24 GDScript, 13 documentos, 0 errores.
+- Se descargaron y verificaron con SHA-512 los binarios y templates oficiales de Godot `4.7.2.stable.official.ed1daf0bf`.
+- Export Windows nuevo: `outputs/BARRAS-win64-v10/BARRAS.exe` + `BARRAS.pck`, generado el 2026-12-03 con `--export-release "Windows Desktop"`.
+- Smoke test del nuevo `BARRAS.exe --headless --quit`: código de salida `0`. `python work/verify_barras_static.py`: 24 GDScript, 13 documentos, 0 errores.
+- El arranque emite únicamente la advertencia esperable de que screen-space AA no está disponible en `gl_compatibility`; no se alteran colisiones, balance ni entrada.
+
+## Actualización de trabajo — 2026-12-03 — Recorrido de la canchita y build v11
+
+- Se reemplazó la premisa anterior por el recorrido original **La Vuelta de la Canchita**: calle de entrada, talleres y pasillos, canchita protegida con cuatro chicos civiles, cruce fuera del alambrado con el hermano mayor y resolución comunitaria posterior.
+- Se añadieron pelota, alambrado, superficie de cancha con textura procedural PBR, waypoint por etapa, memoria persistente de cancha/hermano mayor/resolución y finales coherentes con esas decisiones.
+- Se limpiaron las referencias visibles heredadas de otras franquicias; la ambientación, HUD, nombres y materiales quedan propios y offline.
+- `python work/verify_barras_static.py`: **PASSED**, 24 GDScript, 13 documentos, 0 errores. `git diff --check`: **PASSED**.
+- Godot `4.7.2.stable.official.ed1daf0bf`: importación `0`, arranque headless `0`.
+- Export Windows nuevo: `outputs/BARRAS-win64-v11/BARRAS.exe` (`109,147,648` bytes) + `BARRAS.pck` (`311,452` bytes), generado con `--export-release "Windows Desktop"`.
+- Smoke test de `BARRAS.exe --headless --quit`: código `0`. La única salida relevante es la advertencia conocida de screen-space AA en `gl_compatibility`; no se declara validación de GPU o hardware físico.
+
+## Actualización de trabajo — 2026-12-03 — Combate limpio y tono 2005
+
+- Se corrigió el bug de entrada que hacía que Click Izq golpeara y disparara proyectiles simultáneamente. El jugador ya no emite proyectiles desde el mouse ni desde `_step_ranged_fire`; Click Der quedó reservado al golpe pesado.
+- El gancho `G` dejó de tener fallback aéreo: sólo puede activarse ante un rival aturdido cercano y si la colisión encuentra ese objetivo.
+- Se retiraron las cápsulas de armas a distancia del mapa y se acercó/bajó la cámara para una lectura de calle más física. La iluminación se ajustó a un contraste nocturno sobrio, con menos bloom y niebla.
+- Se reencuadró la ficción como **La Última Llamada**, Buenos Aires 2005: barras inventadas, locutorio, teléfono público, radio de kiosco, Polaroid de un rival asesinado y una decisión persistente sobre exponer o guardar la evidencia.
+- `python work/verify_barras_static.py`: **PASSED**, 24 GDScript, 13 documentos, 0 errores. `git diff --check`: **PASSED**.
+- No se generó un `.exe` nuevo en esta pasada: el ejecutable Godot 4.7.2 no está instalado/disponible en el host actual. El último build verificable sigue siendo `outputs/BARRAS-win64-v11/BARRAS.exe`; no se presenta como si incluyera estos cambios de fuente.

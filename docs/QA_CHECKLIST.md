@@ -17,6 +17,7 @@
 - [ ] Comprobar joystick y botones con multitouch físico en Android dentro de safe areas; mouse no cuenta como validación multitouch.
 - [ ] Pausar/perder foco en Android y verificar que no queden entradas táctiles pegadas.
 - [ ] Verificar oclusión de cámara en muros frontales y lectura en `16:9` y `20:9`.
+- [ ] Recorrer los cuatro distritos y descubrir las cuatro `HISTORIAS DE ESQUINA`; confirmar que cada una entrega una recompensa visible, se registra en el expediente y no reaparece tras guardar/cargar.
 
 ## Benchmark
 

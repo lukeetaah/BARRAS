@@ -1,7 +1,7 @@
 class_name GameState
 extends RefCounted
 
-## Static data catalog for BARRAS: 8 referential Argentine barra factions (35-pt budget) and Contra x SF combat frame specs.
+## Catálogo estático de BARRAS: 8 grupos ficticios del barrio y frame data de combate.
 
 class FactionSpec extends RefCounted:
 	var id: StringName
@@ -39,14 +39,14 @@ class AttackSpec extends RefCounted:
 
 static func build_factions() -> Dictionary:
 	var specs: Array[FactionSpec] = [
-		_make_faction(&"la_guardia", "Club Barracas del Sur", "Barrio El Bajo del Puente", Color("#0f766e"), Color("#f59e0b"), 8, 6, 8, 6, 7, "Frente jugable: boxeadores de club de barrio, aguante y código de esquina."),
-		_make_faction(&"los_del_anden", "Los Cuervos del Riachuelo", "Muelles y bajo vías del sur", Color("#1e293b"), Color("#dc2626"), 6, 9, 6, 8, 6, "Contrabandistas nocturnos ágiles: pibes rápidos, bengalas y flanqueo."),
-		_make_faction(&"los_de_la_usina", "La Banda del Hierro", "Galpón metalúrgico y patio sur", Color("#3b1d2a"), Color("#f59e0b"), 9, 4, 9, 6, 7, "Patota pesada de Dante Kranevitter: choque frontal, guardia dura y presión."),
-		_make_faction(&"talleres_del_sur", "Talleristas de Pompeya", "Galpones mecánicos del sur", Color("#c93b2b"), Color("#1a1d1f"), 10, 4, 9, 7, 5, "Golpe pesado con herramientas y presencia de choque."),
-		_make_faction(&"barra_del_puente", "Los del Puente Viejo", "Bajada del viaducto y corralón", Color("#7c2d12"), Color("#94a3b8"), 9, 5, 7, 5, 9, "Empuje compacto en bloque y control de accesos estrechos."),
-		_make_faction(&"nocturnos_feria", "Los de la Feria Franca", "Playón del mercado nocturno", Color("#e09f3e"), Color("#223843"), 5, 10, 5, 7, 8, "Rotación rápida, bengalas y cobertura mutua."),
-		_make_faction(&"consorcio_ribera", "Sindicato de la Usina", "Subestación y depósitos portuarios", Color("#0e2430"), Color("#7d9b76"), 7, 6, 7, 9, 6, "Saboteadores eléctricos y control calculado de distancias."),
-		_make_faction(&"los_sin_camiseta", "Guardia del Monoblock", "Monoblocks y canchita", Color("#64748b"), Color("#d1493b"), 6, 7, 8, 4, 10, "Cohesión barrial cerrada y aguante colectivo."),
+		_make_faction(&"la_guardia", "La Guardia del Tablón", "Club de barrio y pasillo norte", Color("#0f766e"), Color("#f59e0b"), 8, 6, 8, 6, 7, "Barra ficticia de club de barrio: código interno, aguante y presión de esquina."),
+		_make_faction(&"los_del_anden", "Los Pibes del Andén", "Bajo vías y estación de carga", Color("#1e293b"), Color("#dc2626"), 6, 9, 6, 8, 6, "Grupo veloz de la noche: campanas, flanqueo y teléfonos públicos."),
+		_make_faction(&"los_de_la_usina", "La Banda del Fierro", "Galpón metalúrgico y patio sur", Color("#3b1d2a"), Color("#f59e0b"), 9, 4, 9, 6, 7, "Patota pesada de códigos propios: choque frontal y guardia dura."),
+		_make_faction(&"talleres_del_sur", "Los del Taller Siete", "Galpones mecánicos del sur", Color("#c93b2b"), Color("#1a1d1f"), 10, 4, 9, 7, 5, "Mecánicos de madrugada: herramientas, deuda y presencia de choque."),
+		_make_faction(&"barra_del_puente", "El Puente Viejo", "Bajada del viaducto y corralón", Color("#7c2d12"), Color("#94a3b8"), 9, 5, 7, 5, 9, "Bloque compacto que controla accesos y cobra favores."),
+		_make_faction(&"nocturnos_feria", "La Feria de Cierre", "Playón del mercado nocturno", Color("#e09f3e"), Color("#223843"), 5, 10, 5, 7, 8, "Red de changas y avisos: rotación rápida y cobertura mutua."),
+		_make_faction(&"consorcio_ribera", "La Mesa del Puerto", "Subestación y depósitos portuarios", Color("#0e2430"), Color("#7d9b76"), 7, 6, 7, 9, 6, "Intermediarios del apagón: distancia, presión y favores anotados."),
+		_make_faction(&"los_sin_camiseta", "Los del Potrero", "Monoblocks y canchita", Color("#64748b"), Color("#d1493b"), 6, 7, 8, 4, 10, "Cohesión barrial cerrada: protegen su cancha y recuerdan cada deuda."),
 	]
 	var catalog: Dictionary = {}
 	for spec: FactionSpec in specs:

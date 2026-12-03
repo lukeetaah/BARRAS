@@ -1,22 +1,29 @@
-# Primer vertical slice — alcance controlado
+# BARRAS — Vertical slice: La Última Llamada
 
-## Lo que debe sentirse
+## Promesa jugable
 
-Una noche pesada en el **Pasaje del Andén** y el **Patio Lateral del Club Social El Relámpago** tras un partido suspendido al minuto 74: Nico "Tano" Verón entra con el apagón recién ocurrido, lee el espacio sin tutoriales largos, decide si infiltrarse cortando la térmica o abrirse paso a las piñas junto a Rama, recupera el **Tubo de la Planilla 74**, confronta testimonios contradictorios y alcanza una salida válida.
+Una noche de Buenos Aires en 2005: Nico empieza en un locutorio, cruza la calle y los talleres, llega a una canchita con pibitos jugando, enfrenta afuera del alambrado al hermano mayor de uno de ellos y continúa por una cadena de decisiones sobre barras ficticias, una muerte encubierta y un apagón. La ruta es armada, pero el mapa tiene desvíos físicos explorables y consecuencias persistentes.
 
-## Hito actual (Fundación de Vertical Slice)
+## Hitos del recorrido
 
-La base incluye los sistemas modulares completos en GDScript tipado para:
-- Menú principal, pausa, ajustes gráficos/controles/remapeo y HUD responsivo con áreas seguras.
-- Entrada unificada escritorio/gamepad/multitouch (`InputRouter` + `MobileControls`).
-- Cámara 3D top-down oblicua con zoom y atenuación de oclusión.
-- Combate completo (combos de 3 golpes, golpe pesado, bloqueo, parry/contraataque, esquiva direccional, proyección contra paredes/rivales, hit-stop y aguante/sprint).
-- Director de Combate con tokens, 2 arquetipos rivales diferenciados + aliado **Rama**, estados de rendición e interrogatorio.
-- Dos zonas conectadas (**Pasaje del Andén** y **Patio del Club**), testigos, pista central, corte de térmica, señuelo de persiana, `PLAYER_SIGNATURE`, `CITY_MEMORY`, `SaveSystem` atómico y audio procedural en memoria.
+- **Locutorio y calle de entrada:** llamada de un fijo, teléfonos públicos, radio de kiosco, tutorial orgánico de cámara, radar y amenazas.
+- **Talleres y pasajes:** atajo opcional, persiana sonora, térmica, campana y primer encuentro adulto.
+- **Canchita protegida:** cuatro chicos civiles con pelota y animación procedural; no participan del combate.
+- **Cruce del alambrado:** hermano mayor adulto como jefe de tramo, fuera del área de juego.
+- **Placa sin nombre:** Polaroid de un rival asesinado en una emboscada; prueba pública o silencio preventivo.
+- **Salida:** luz, pasillo, teléfono público y resultados según combate, cuidado de la cancha y decisiones sobre la evidencia.
 
-## Alcance honesto (Pendiente para declarar 10–15 min completos y validados)
+## Sistemas cubiertos
 
-- Ejecución real, depuración y smoke test en **Godot 4.7.2 estable** (no instalado en este host).
-- Expansión de encuentros, diálogos y pulido de ritmo hasta cubrir una corrida completa cronometrada de 10–15 minutos.
-- Pruebas multitouch físicas en Android, benchmark Mobile vs Compatibility y prueba térmica sostenida de 20 minutos.
-- Generación y verificación en dispositivo/PC de exports nativos Android (APK) y Windows (EXE).
+- Movimiento, sprint, esquive, bloqueo, parry, combos, proyección y combate contextual cuerpo a cuerpo.
+- Click izquierdo y derecho con roles inequívocos; gancho contextual sin anclaje arbitrario.
+- Director de combate con cupos, rendición, barra del rival principal y señales de ataque.
+- Radar de distrito, waypoint de historia y subtítulos de ruta.
+- Interacciones con pelota, alambrado, persiana, taller, teléfono, conexión eléctrica y vecinos.
+- Memoria local (`CITY_MEMORY`) para etapa, cancha, hermano mayor, evidencia de muerte y resolución comunitaria.
+- Texturas PBR procedurales cacheadas y audio sintetizado offline.
+- Entrada compartida para Windows y Android, con interfaz táctil separada.
+
+## Límites honestos
+
+El ejecutable de Windows se valida mediante importación, arranque headless y exportación con Godot 4.7.2 cuando el toolchain está disponible. La estabilidad térmica, el tacto físico en Android y el rendimiento en hardware específico requieren pruebas reales en esos dispositivos; no se infieren desde el código.

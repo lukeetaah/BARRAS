@@ -1,7 +1,7 @@
 class_name PlayerController
 extends CharacterBody3D
 
-## Nico "El Tano" Veron: snappy Contra x SF movement, smart mouse aim, hit-confirm cancels, Mistica Super, and La Guardia kit.
+## Nico "El Tano" Verón: responsive neighborhood combat, smart mouse aim, hit-confirm cancels and Mística.
 
 const GAME_STATE_SCRIPT: Script = preload("res://scripts/core/game_state.gd")
 const RIG_SCRIPT: Script = preload("res://scripts/actors/humanoid_rig.gd")
@@ -41,6 +41,7 @@ const SPRINT_SPEED: float = 8.8
 const BLOCK_SPEED: float = 3.2
 const DODGE_SPEED: float = 14.0
 const Z_DASH_SPEED: float = 19.5
+const JUMP_VELOCITY: float = 9.8
 const GRAVITY: float = 24.0
 const MAX_HEALTH: int = 100
 const MAX_STAMINA: float = 100.0
@@ -58,8 +59,14 @@ var in_shadow_alcove: bool = false
 var is_crouching: bool = false
 var _is_z_dashing: bool = false
 var state: CombatState = CombatState.IDLE
+var active_car: Node3D = null
 var improvised_charges: int = 0
 var improvised_label: String = ""
+
+var _jump_count: int = 0
+var _grapple_active: bool = false
+var _grapple_anchor: Vector3 = Vector3.ZERO
+var _rope_mesh: MeshInstance3D
 
 var _attack_specs: Dictionary = {}
 var _current_attack: GameState.AttackSpec
@@ -130,6 +137,33 @@ func is_hidden_in_shadow() -> bool:
 func has_improvised_weapon() -> bool:
 	return improvised_charges > 0
 
+func enter_car(car_node: Node3D) -> void:
+	if car_node == null:
+		return
+	active_car = car_node
+	_grapple_active = false
+	if _rope_mesh != null:
+		_rope_mesh.visible = false
+	visible = false
+	collision_layer = 0
+	if car_node.has_method("set"):
+		car_node.set("is_occupied", true)
+		technique_callout.emit("¡AL VOLANTE! (E: bajar · WASD: manejar)")
+
+func exit_car() -> void:
+	if active_car == null:
+		return
+	var car_pos: Vector3 = active_car.global_position
+	var side_offset: Vector3 = active_car.global_transform.basis.z * 1.9
+	if active_car.has_method("set"):
+		active_car.set("is_occupied", false)
+	active_car = null
+	global_position = Vector3(car_pos.x + side_offset.x, car_pos.y + 0.35, car_pos.z + side_offset.z)
+	velocity = Vector3(0.0, 4.5, 0.0)
+	visible = true
+	collision_layer = 1
+	technique_callout.emit("¡A PIE!")
+
 func equip_improvised_weapon(label_text: String, charges: int = 3) -> void:
 	improvised_label = label_text
 	improvised_charges = maxi(1, charges)
@@ -161,6 +195,12 @@ func reset_after_defeat() -> void:
 	mistica_changed.emit(mistica, MAX_MISTICA)
 
 func _physics_process(delta: float) -> void:
+	if active_car != null and is_instance_valid(active_car):
+		global_position = active_car.global_position
+		if _rope_mesh != null:
+			_rope_mesh.visible = false
+		return
+
 	if state == CombatState.DEFEATED:
 		if _rig != null:
 			_rig.update_pose(HumanoidRig.Pose.DEFEATED, 0.0, delta)
@@ -188,22 +228,28 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	else:
 		velocity.y = minf(0.0, velocity.y)
+		_jump_count = 0
 
-	match state:
-		CombatState.DODGE:
-			_process_dodge(delta)
-		CombatState.ATTACK_STARTUP:
-			_process_attack_startup(delta)
-		CombatState.ATTACK_ACTIVE:
-			_process_attack_active(delta)
-		CombatState.ATTACK_RECOVERY:
-			_process_attack_recovery(delta)
-		CombatState.THROW:
-			_process_throw(delta)
-		CombatState.HITSTUN:
-			_process_hitstun(delta)
-		_:
-			_process_locomotion(delta)
+	if _grapple_active:
+		_step_grapple(delta)
+	else:
+		if _rope_mesh != null:
+			_rope_mesh.visible = false
+		match state:
+			CombatState.DODGE:
+				_process_dodge(delta)
+			CombatState.ATTACK_STARTUP:
+				_process_attack_startup(delta)
+			CombatState.ATTACK_ACTIVE:
+				_process_attack_active(delta)
+			CombatState.ATTACK_RECOVERY:
+				_process_attack_recovery(delta)
+			CombatState.THROW:
+				_process_throw(delta)
+			CombatState.HITSTUN:
+				_process_hitstun(delta)
+			_:
+				_process_locomotion(delta)
 
 	move_and_slide()
 	_update_stamina(delta)
@@ -445,16 +491,23 @@ func _on_action_pressed(action_name: StringName) -> void:
 	if action_name == &"interact":
 		interact_requested.emit()
 		return
+	if active_car != null:
+		return
+	if action_name == &"jump":
+		_try_jump()
+		return
+	if action_name == &"grapple":
+		_start_grapple()
+		return
 	if action_name == &"crouch":
 		is_crouching = not is_crouching
 		_apply_state_visual()
-		technique_callout.emit("MODO SIGILO (TENCHU)" if is_crouching else "DE PIE")
+		technique_callout.emit("MODO SIGILO" if is_crouching else "DE PIE")
 		return
 	if action_name == &"target_lock":
 		target_lock_requested.emit()
 		return
 	if action_name == &"dodge" and state in [CombatState.ATTACK_STARTUP, CombatState.ATTACK_ACTIVE, CombatState.ATTACK_RECOVERY]:
-		# Instant SF-style dodge cancel out of attack frames!
 		_buffered_action = StringName()
 		_start_dodge()
 		return
@@ -468,6 +521,63 @@ func _on_action_pressed(action_name: StringName) -> void:
 func _on_action_released(action_name: StringName) -> void:
 	if action_name == &"block" and state == CombatState.BLOCK:
 		_set_state(CombatState.IDLE)
+	elif action_name == &"grapple":
+		_grapple_active = false
+		if _rope_mesh != null:
+			_rope_mesh.visible = false
+
+func _try_jump() -> void:
+	if _jump_count >= 2:
+		return
+	is_crouching = false
+	_jump_count += 1
+	velocity.y = JUMP_VELOCITY if _jump_count == 1 else (JUMP_VELOCITY * 0.94)
+	sfx_requested.emit(&"dodge")
+	if _jump_count == 2:
+		technique_callout.emit("¡DOBLE SALTO!")
+
+func _start_grapple() -> void:
+	if combat_director == null or not combat_director.has_stunned_near(global_position, 1.75):
+		technique_callout.emit("GANCHO: SOLO CON RIVAL ATURDIDO")
+		return
+	var aim: Vector3 = _get_mouse_aim_dir()
+	if aim.length_squared() < 0.01:
+		aim = get_facing_dir()
+	var origin: Vector3 = global_position + Vector3(0.0, 1.35, 0.0)
+	var ray_dir: Vector3 = (aim + Vector3(0.0, 0.34, 0.0)).normalized()
+	var space_state: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, origin + ray_dir * 8.0, 2)
+	query.exclude = [self]
+	var hit: Dictionary = space_state.intersect_ray(query)
+	if not hit.is_empty():
+		_grapple_anchor = (hit["position"] as Vector3) + Vector3(0.0, 0.65, 0.0)
+	else:
+		technique_callout.emit("GANCHO: APUNTÁ AL RIVAL ATURDIDO")
+		return
+	_grapple_active = true
+	is_crouching = false
+	velocity.y = maxf(velocity.y, 4.8)
+	sfx_requested.emit(&"dodge")
+	technique_callout.emit("¡GANCHO DE CALLE!")
+
+func _step_grapple(delta: float) -> void:
+	var hand_pos: Vector3 = global_position + Vector3(0.0, 1.25, 0.0)
+	var to_anchor: Vector3 = _grapple_anchor - hand_pos
+	var dist: float = to_anchor.length()
+	if dist < 1.35 or dist > 26.0:
+		_grapple_active = false
+		if _rope_mesh != null:
+			_rope_mesh.visible = false
+		return
+	var dir: Vector3 = to_anchor / dist
+	velocity += dir * 32.0 * delta
+	velocity.y = clampf(velocity.y + 12.0 * delta, -12.0, 13.5)
+	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), 18.0 * delta)
+	if _rope_mesh != null:
+		_rope_mesh.visible = true
+		_rope_mesh.global_position = (hand_pos + _grapple_anchor) * 0.5
+		_rope_mesh.look_at(_grapple_anchor, Vector3.UP)
+		_rope_mesh.scale = Vector3(1.0, 1.0, dist)
 
 func _trigger_combat_action(action_name: StringName) -> void:
 	if action_name == &"dodge":
@@ -745,3 +855,19 @@ func _ensure_visual_rig() -> void:
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_aim_marker.material_override = mat
 		add_child(_aim_marker)
+	if get_node_or_null("GrappleRope") == null:
+		_rope_mesh = MeshInstance3D.new()
+		_rope_mesh.name = "GrappleRope"
+		var r_box: BoxMesh = BoxMesh.new()
+		r_box.size = Vector3(0.045, 0.045, 1.0)
+		_rope_mesh.mesh = r_box
+		var r_mat: StandardMaterial3D = StandardMaterial3D.new()
+		r_mat.albedo_color = Color("#38bdf8")
+		r_mat.emission_enabled = true
+		r_mat.emission = Color("#38bdf8")
+		r_mat.emission_energy_multiplier = 3.2
+		r_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_rope_mesh.material_override = r_mat
+		_rope_mesh.top_level = true
+		_rope_mesh.visible = false
+		add_child(_rope_mesh)

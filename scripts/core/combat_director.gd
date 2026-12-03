@@ -1,7 +1,7 @@
 class_name CombatDirector
 extends Node
 
-## Coordinates attack tokens, ring slots, noise alerts, Street Fighter combo meter, boss HP signal, and soft target assist.
+## Coordina cupos de ataque, anillos, alertas de ruido, combo, barra del rival principal y asistencia suave.
 
 const MAX_ATTACK_TOKENS: int = 2
 const COMBO_TIMEOUT_S: float = 2.8
