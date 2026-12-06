@@ -12,6 +12,14 @@ const SHADER_WATER: Shader = preload("res://shaders/water_riachuelo.gdshader")
 var materials: Dictionary = {}
 static var _character_texture_cache: Dictionary = {}
 static var _character_normal_cache: Dictionary = {}
+static var _football_pitch_material: StandardMaterial3D
+
+static func make_football_pitch_material() -> StandardMaterial3D:
+	if _football_pitch_material != null:
+		return _football_pitch_material
+	var library: PortenoMaterials = PortenoMaterials.new()
+	_football_pitch_material = library._build_pitch_surface()
+	return _football_pitch_material
 
 func build_all() -> void:
 	if not materials.is_empty():

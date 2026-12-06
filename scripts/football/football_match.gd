@@ -8,6 +8,7 @@ const MATCH_DURATION: float = 180.0
 const KICKOFF_COUNTDOWN: float = 3.0
 
 static var _shared_materials: Dictionary = {}
+static var _web_character_materials: Dictionary = {}
 
 var input_router: FootballInputRouter
 var ball: FootballBall
@@ -36,6 +37,14 @@ static func make_shared_material(color: Color, roughness: float = 0.82) -> Stand
 	material.albedo_color = color
 	material.roughness = roughness
 	_shared_materials[key] = material
+	return material
+
+static func make_web_character_material(color: Color, roughness: float, surface_family: String) -> StandardMaterial3D:
+	var key: String = "%s|%.2f|%s" % [color.to_html(false), roughness, surface_family]
+	if _web_character_materials.has(key):
+		return _web_character_materials[key] as StandardMaterial3D
+	var material: StandardMaterial3D = PortenoMaterials.make_character_mat(color, roughness, 0.0, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, surface_family)
+	_web_character_materials[key] = material
 	return material
 
 func _ready() -> void:
@@ -196,7 +205,10 @@ func _on_action_pressed(action_name: StringName) -> void:
 		_status_text = "PAUSA" if not match_running else ""
 		return
 	if action_name == &"football_restart":
-		restart_match()
+		if _kickoff_countdown > 0.0:
+			_on_kickoff_requested()
+		else:
+			restart_match()
 		return
 	if selected_player == null or not match_running or _kickoff_countdown > 0.0:
 		return
@@ -356,7 +368,7 @@ func _build_environment() -> void:
 	add_child(fill)
 
 func _build_pitch() -> void:
-	var field: MeshInstance3D = _box("Cancha", Vector3(FIELD_LENGTH, 0.18, FIELD_WIDTH), Vector3(0.0, -0.09, 0.0), make_shared_material(Color("#22533e")))
+	var field: MeshInstance3D = _box("Cancha", Vector3(FIELD_LENGTH, 0.18, FIELD_WIDTH), Vector3(0.0, -0.09, 0.0), PortenoMaterials.make_football_pitch_material())
 	add_child(field)
 	_add_pitch_ground()
 	_add_pitch_wear()
@@ -406,7 +418,9 @@ func _add_goal(direction: float) -> void:
 	for z: float in [-GOAL_WIDTH * 0.5, GOAL_WIDTH * 0.5]:
 		add_child(_box("Palo", Vector3(0.16, 2.1, 0.16), Vector3(x, 1.05, z), mat))
 	add_child(_box("Travesaño", Vector3(0.16, 0.16, GOAL_WIDTH + 0.15), Vector3(x, 2.1, 0.0), mat))
-	add_child(_box("Red", Vector3(1.3, 2.0, GOAL_WIDTH), Vector3(x + direction * 0.62, 1.0, 0.0), make_shared_material(Color(0.75, 0.82, 0.78, 0.28), 0.94)))
+	var net_material: StandardMaterial3D = make_shared_material(Color("#718078"), 0.92)
+	add_child(_box("MallaTrasera", Vector3(0.07, 2.0, GOAL_WIDTH), Vector3(x + direction * 1.26, 1.0, 0.0), net_material))
+	add_child(_box("MallaTecho", Vector3(1.3, 0.07, GOAL_WIDTH), Vector3(x + direction * 0.62, 2.0, 0.0), net_material))
 
 func _add_side_wall(pos: Vector3, size: Vector3) -> void:
 	var body: StaticBody3D = StaticBody3D.new()
