@@ -23,6 +23,7 @@ var selected_player: FootballPlayer
 var elapsed: float = 0.0
 var style_points: int = 0
 var match_running: bool = false
+var _paused: bool = false
 var _ai_tick: float = 0.0
 var _goal_pause: float = 0.0
 var _kickoff_countdown: float = KICKOFF_COUNTDOWN
@@ -34,6 +35,8 @@ var _dead_ball_timer: float = 0.0
 var _restart_team_id: int = 0
 var _ai_decision_timer: float = 0.0
 var _kickoff_grace_timer: float = 0.0
+var _tactic_index: int = 0
+const TACTIC_NAMES: Array[String] = ["EQUILIBRIO", "PRESION ALTA", "CONTRAATAQUE"]
 var _user_profile: Dictionary = {
 	"name": "Los del Puente",
 	"short": "PUENTE",
@@ -93,6 +96,9 @@ func _on_exit_to_menu() -> void:
 	exit_to_menu.emit()
 
 func _physics_process(delta: float) -> void:
+	if _paused:
+		_update_hud()
+		return
 	if _status_timer > 0.0:
 		_status_timer -= delta
 		if _status_timer <= 0.0 and _kickoff_countdown <= 0.0 and _goal_pause <= 0.0:
@@ -137,9 +143,18 @@ func _physics_process(delta: float) -> void:
 func _update_hud() -> void:
 	if hud != null and selected_player != null and not teams.is_empty():
 		hud.update_match(teams[0].score, teams[1].score, elapsed, selected_player, style_points, _status_text)
+		hud.set_tactic(TACTIC_NAMES[_tactic_index])
+		hud.set_discipline(teams[0].fouls, teams[1].fouls)
+
+func is_simulation_active() -> bool:
+	return match_running and not _paused and _goal_pause <= 0.0 and _dead_ball_timer <= 0.0 and _kickoff_countdown <= 0.0
+
+func is_ball_simulation_active() -> bool:
+	return not _paused and _goal_pause <= 0.0 and _dead_ball_timer <= 0.0
 
 func _begin_kickoff(team_id: int) -> void:
 	_kickoff_team_id = clampi(team_id, 0, 1)
+	_paused = false
 	match_running = false
 	_goal_pause = 0.0
 	_kickoff_countdown = KICKOFF_COUNTDOWN
@@ -187,7 +202,8 @@ func pass_ball(player: FootballPlayer, through: bool, lift: float) -> void:
 	var direction: Vector3 = player.facing
 	if target != null:
 		direction = (target.global_position + target.facing * (2.0 if through else 0.5) - player.global_position).normalized()
-	ball.release_kick(direction, 10.5 if through else 8.4, lift, 0.0)
+	var pass_quality: float = lerpf(0.86, 1.04, player.control_skill)
+	ball.release_kick(direction, (10.5 if through else 8.4) * pass_quality, lift * pass_quality, 0.0)
 	if player.team_id == 0:
 		style_points += 4 if through else 2
 
@@ -196,7 +212,7 @@ func shoot_ball(player: FootballPlayer) -> void:
 		return
 	var direction: Vector3 = Vector3(12.6 if player.team_id == 0 else -12.6, 0.75, 0.0) - player.global_position
 	direction.y = 0.0
-	ball.release_kick(direction.normalized(), 15.0, 2.1, 0.25)
+	ball.release_kick(direction.normalized(), lerpf(13.8, 16.0, player.control_skill), 2.1, 0.25)
 	if player.team_id == 0:
 		style_points += 8
 
@@ -205,7 +221,7 @@ func perform_skill(player: FootballPlayer) -> void:
 		return
 	var defender: FootballPlayer = _nearest_opponent(player, 2.0)
 	if defender != null:
-		defender.velocity += player.facing * 3.0
+		defender.velocity += player.facing * lerpf(2.0, 3.4, player.control_skill)
 		style_points += 18
 		_status_text = "¡GAMBETA!"
 		_trigger_special_event("¡GAMBETA DE BARRIO!", 1.0)
@@ -245,7 +261,8 @@ func tackle(player: FootballPlayer) -> void:
 		var approach: Vector3 = (opponent.global_position - player.global_position).normalized()
 		var dirty: bool = player.velocity.length() > 5.8 or player.facing.dot(approach) < -0.15
 		if dirty:
-			_register_foul(player, opponent, 1.0)
+			var direct_red: bool = player.velocity.length() > 6.8 and player.facing.dot(approach) < -0.45
+			_register_foul(player, opponent, 1.65 if direct_red else 1.0)
 			return
 		ball.set_carrier(player)
 		player.velocity += player.facing * 1.4
@@ -262,7 +279,8 @@ func contact(player: FootballPlayer) -> void:
 	var approach: Vector3 = (opponent.global_position - player.global_position).normalized()
 	var foul: bool = opponent.has_ball() and (player.velocity.length() > 4.6 or player.facing.dot(approach) < 0.0)
 	if foul:
-		_register_foul(player, opponent, 1.25)
+		var direct_red: bool = player.velocity.length() > 7.2 and player.facing.dot(approach) < -0.35
+		_register_foul(player, opponent, 1.65 if direct_red else 1.25)
 		return
 	opponent.velocity += player.facing * 3.4
 	if player.team_id == 0:
@@ -275,6 +293,10 @@ func restart_match() -> void:
 	elapsed = 0.0
 	style_points = 0
 	_dead_ball_timer = 0.0
+	_paused = false
+	_tactic_index = 0
+	for team: FootballTeam in teams:
+		team.fouls = 0
 	for player: FootballPlayer in players:
 		player.yellow_cards = 0
 		player.sent_off = false
@@ -291,6 +313,7 @@ func _register_foul(offender: FootballPlayer, victim: FootballPlayer, severity: 
 	if _dead_ball_timer > 0.0 or _kickoff_grace_timer > 0.0 or not match_running:
 		return
 	var dismissed: bool = false
+	teams[offender.team_id].fouls += 1
 	if severity >= 1.55:
 		offender.receive_red()
 		dismissed = true
@@ -303,10 +326,12 @@ func _register_foul(offender: FootballPlayer, victim: FootballPlayer, severity: 
 	ball.reset_at(restart_position)
 	_dead_ball_timer = 1.35
 	match_running = false
-	_status_text = "ROJA DIRECTA · %s" % offender.name if severity >= 1.55 else "FALTA · AMARILLA"
+	_status_text = "ROJA DIRECTA · %s" % offender.display_name if severity >= 1.55 else "FALTA · AMARILLA"
 	if dismissed:
-		_status_text = "ROJA · %s QUEDA AFUERA" % offender.name
-	_trigger_special_event("FALTA Y TARJETA", 0.45)
+		_status_text = "ROJA · %s QUEDA AFUERA" % offender.display_name
+	_trigger_special_event(_status_text, 0.45)
+	if offender == selected_player and offender.sent_off:
+		_cycle_selected_player()
 
 func _resume_after_foul() -> void:
 	var restart_player: FootballPlayer = null
@@ -327,14 +352,17 @@ func _trigger_special_event(text_value: String, strength: float) -> void:
 
 func _on_action_pressed(action_name: StringName) -> void:
 	if action_name == &"football_pause":
-		match_running = not match_running
-		_status_text = "PAUSA" if not match_running else ""
+		_paused = not _paused
+		_status_text = "PAUSA" if _paused else ""
 		return
 	if action_name == &"football_restart":
 		if _kickoff_countdown > 0.0:
 			_on_kickoff_requested()
 		else:
 			restart_match()
+		return
+	if action_name == &"football_tactics":
+		_cycle_tactic()
 		return
 	if selected_player == null or not match_running or _kickoff_countdown > 0.0:
 		return
@@ -350,6 +378,13 @@ func _on_action_pressed(action_name: StringName) -> void:
 		&"football_power": selected_player.request_power_strike()
 		&"football_switch": _cycle_selected_player()
 
+func _cycle_tactic() -> void:
+	_tactic_index = (_tactic_index + 1) % TACTIC_NAMES.size()
+	_status_text = "PLAN: %s" % TACTIC_NAMES[_tactic_index]
+	_status_timer = 0.9
+	if hud != null:
+		hud.set_tactic(TACTIC_NAMES[_tactic_index])
+
 func _build_teams() -> void:
 	var blue: FootballTeam = FootballTeam.new()
 	blue.configure(0, String(_user_profile.get("name", "Los del Puente")), _user_profile.get("primary", Color("#0f6770")) as Color, _user_profile.get("accent", Color("#f2b84b")) as Color, 1.0)
@@ -361,11 +396,58 @@ func _build_teams() -> void:
 	teams.append(red)
 	var blue_positions: Array[Vector3] = [Vector3(-10.0, 0.0, 0.0), Vector3(-7.0, 0.0, -4.0), Vector3(-5.0, 0.0, 4.0), Vector3(-0.9, 0.0, 0.0), Vector3(-2.0, 0.0, 2.2)]
 	var red_positions: Array[Vector3] = [Vector3(10.0, 0.0, 0.0), Vector3(7.0, 0.0, 4.0), Vector3(5.0, 0.0, -4.0), Vector3(0.9, 0.0, 0.0), Vector3(2.0, 0.0, -2.2)]
+	var blue_roster: Array[Dictionary] = _roster_from_profile(_user_profile)
+	var red_roster: Array[Dictionary] = _roster_from_profile(_opponent_profile)
 	for index: int in range(5):
-		_spawn_player(blue, index, blue_positions[index], index == 0, _role_for_index(index))
-		_spawn_player(red, index, red_positions[index], index == 0, _role_for_index(index))
+		_spawn_player(blue, index, blue_positions[index], index == 0, _role_from_profile(blue_roster[index], index), blue_roster[index])
+		_spawn_player(red, index, red_positions[index], index == 0, _role_from_profile(red_roster[index], index), red_roster[index])
 	selected_player = blue.players[3]
 	selected_player.set_controlled(true)
+
+func _roster_from_profile(profile: Dictionary) -> Array[Dictionary]:
+	var roster: Array[Dictionary] = []
+	var raw_roster: Variant = profile.get("roster", [])
+	if raw_roster is Array:
+		for item: Variant in raw_roster:
+			if item is Dictionary:
+				roster.append((item as Dictionary).duplicate(true))
+	while roster.size() < 5:
+		var index: int = roster.size()
+		roster.append({
+			"name": "Jugador %d" % (index + 1),
+			"role": String(_role_for_index(index)).to_upper(),
+			"speed": 1.0,
+			"control": 0.78,
+			"grit": 0.72,
+			"decision": 0.75,
+		})
+	var normalized: Array[Dictionary] = []
+	for index: int in range(mini(roster.size(), 5)):
+		normalized.append(roster[index])
+	var goalkeeper_index: int = -1
+	for index: int in range(normalized.size()):
+		if String(normalized[index].get("role", "")).to_lower().contains("arqu"):
+			goalkeeper_index = index
+			break
+	if goalkeeper_index > 0:
+		var goalkeeper_profile: Dictionary = normalized[goalkeeper_index]
+		normalized[goalkeeper_index] = normalized[0]
+		normalized[0] = goalkeeper_profile
+	return normalized
+
+func _role_from_profile(profile: Dictionary, index: int) -> StringName:
+	var role_text: String = String(profile.get("role", "" )).to_lower()
+	if role_text.contains("arqu"):
+		return &"goalkeeper"
+	if role_text.contains("def"):
+		return &"defender"
+	if role_text.contains("extrem"):
+		return &"winger"
+	if role_text.contains("cread") or role_text.contains("engan"):
+		return &"playmaker"
+	if role_text.contains("delant") or role_text.contains("nueve"):
+		return &"striker"
+	return _role_for_index(index)
 
 func _role_for_index(index: int) -> StringName:
 	match index:
@@ -375,11 +457,11 @@ func _role_for_index(index: int) -> StringName:
 		3: return &"playmaker"
 		_: return &"striker"
 
-func _spawn_player(team: FootballTeam, index: int, spawn: Vector3, goalkeeper: bool, player_role: StringName) -> void:
+func _spawn_player(team: FootballTeam, index: int, spawn: Vector3, goalkeeper: bool, player_role: StringName, player_profile: Dictionary) -> void:
 	var player: FootballPlayer = FootballPlayer.new()
 	player.name = "%sJugador%d" % ["Azul" if team.team_id == 0 else "Rojo", index + 1]
 	add_child(player)
-	player.configure(self, input_router, team.team_id, index + 1, goalkeeper, spawn, team.primary_color, team.accent_color, player_role)
+	player.configure(self, input_router, team.team_id, index + 1, goalkeeper, spawn, team.primary_color, team.accent_color, player_role, player_profile)
 	player.global_position = spawn
 	team.add_player(player)
 	players.append(player)
@@ -389,6 +471,7 @@ func _build_ball() -> void:
 	ball = FootballBall.new()
 	ball.name = "Pelota"
 	add_child(ball)
+	ball.match_controller = self
 	ball.reset_at(Vector3.ZERO)
 
 func _build_camera() -> void:
@@ -397,12 +480,16 @@ func _build_camera() -> void:
 	camera_rig.set_match_targets(ball, selected_player)
 
 func _cycle_selected_player() -> void:
-	var candidates: Array[FootballPlayer] = teams[0].players
+	var candidates: Array[FootballPlayer] = []
+	for candidate: FootballPlayer in teams[0].players:
+		if not candidate.sent_off:
+			candidates.append(candidate)
+	if candidates.is_empty():
+		return
 	var current_index: int = candidates.find(selected_player)
-	if current_index < 0:
-		current_index = 0
-	selected_player.set_controlled(false)
-	current_index = (current_index + 1) % candidates.size()
+	if selected_player != null:
+		selected_player.set_controlled(false)
+	current_index = 0 if current_index < 0 else (current_index + 1) % candidates.size()
 	selected_player = candidates[current_index]
 	selected_player.set_controlled(true)
 	camera_rig.set_selected_player(selected_player)
@@ -415,7 +502,9 @@ func _best_pass_target(player: FootballPlayer, through: bool) -> FootballPlayer:
 			continue
 		var forward_gain: float = (candidate.global_position.x - player.global_position.x) * teams[player.team_id].attack_direction
 		var distance_penalty: float = candidate.global_position.distance_to(player.global_position) * (0.25 if through else 0.12)
-		var score: float = forward_gain - distance_penalty
+		var score: float = forward_gain - distance_penalty + candidate.decision_skill * 0.35
+		if through and candidate.role == &"striker":
+			score += 0.9
 		if score > best_score:
 			best_score = score
 			best = candidate
@@ -439,6 +528,22 @@ func _update_ai() -> void:
 	if decision_ready:
 		_ai_decision_timer = 0.22
 	for team: FootballTeam in teams:
+		var tactical_forward: float = 1.0
+		var tactical_width: float = 1.0
+		if _tactic_index == 1 and team.team_id == 0:
+			tactical_forward = 1.35
+			tactical_width = 0.82
+		elif _tactic_index == 2 and team.team_id == 0:
+			tactical_forward = 0.72
+			tactical_width = 1.22
+		elif team.team_id == 1 and teams[1].score < teams[0].score:
+			tactical_forward = 1.24
+			tactical_width = 0.90
+		elif team.team_id == 1 and teams[1].score > teams[0].score:
+			tactical_forward = 0.82
+			tactical_width = 1.12
+		if elapsed > MATCH_DURATION * 0.72 and team.team_id == 0 and teams[0].score < teams[1].score:
+			tactical_forward = maxf(tactical_forward, 1.18)
 		var press_target: FootballPlayer = null
 		if carrier != null and carrier.team_id != team.team_id:
 			var nearest_distance: float = INF
@@ -462,8 +567,8 @@ func _update_ai() -> void:
 			elif carrier != null and carrier.team_id != team.team_id and player == press_target:
 				target = carrier.global_position
 			elif carrier != null and carrier.team_id == team.team_id:
-				var support_x: float = team.attack_direction * (2.2 if player.role == &"striker" else 0.9)
-				var support_z: float = -2.8 if player.role == &"winger" else (2.8 if player.role == &"defender" else 0.0)
+				var support_x: float = team.attack_direction * (2.2 if player.role == &"striker" else 0.9) * tactical_forward
+				var support_z: float = (-2.8 if player.role == &"winger" else (2.8 if player.role == &"defender" else 0.0)) * tactical_width
 				target = player.formation_position + Vector3(support_x, 0.0, support_z)
 				target += (carrier.global_position - player.formation_position) * 0.18
 			else:
@@ -476,11 +581,12 @@ func _update_ai() -> void:
 				player.ai_decision_cooldown = 0.55
 				var goal_distance: float = player.global_position.distance_to(Vector3(team.attack_direction * 12.0, 0.0, 0.0))
 				var pressure: FootballPlayer = _nearest_opponent(player, 2.35)
-				if goal_distance < 6.6 and player.role == &"striker":
+				var decision_roll: float = fposmod(float(player.player_number) * 0.19 + elapsed * 0.07, 1.0)
+				if goal_distance < 6.6 and player.role == &"striker" and player.decision_skill > 0.68:
 					shoot_ball(player)
-				elif pressure != null and player.role != &"defender":
+				elif pressure != null and player.role != &"defender" and (player.decision_skill > 0.62 or decision_roll > 0.42):
 					pass_ball(player, player.role == &"playmaker", 0.25 if player.role == &"playmaker" else 0.0)
-				elif player.role == &"striker" and goal_distance < 10.0:
+				elif player.role == &"striker" and goal_distance < 10.0 and decision_roll > 0.25:
 					perform_skill(player)
 			if decision_ready and _kickoff_grace_timer <= 0.0 and carrier != null and carrier.team_id != team.team_id and player == press_target and player.global_position.distance_to(carrier.global_position) < 1.45 and player.can_make_ai_decision():
 				player.ai_decision_cooldown = 0.7
@@ -552,6 +658,7 @@ func _build_pitch() -> void:
 	_add_side_wall(Vector3(0.0, 1.3, -7.65), Vector3(FIELD_LENGTH + 3.0, 2.6, 0.16))
 	_add_side_wall(Vector3(0.0, 1.3, 7.65), Vector3(FIELD_LENGTH + 3.0, 2.6, 0.16))
 	_add_stands()
+	_add_neighborhood_bench()
 
 func _add_pitch_ground() -> void:
 	var ground: StaticBody3D = StaticBody3D.new()
@@ -623,6 +730,89 @@ func _add_stands() -> void:
 		sign.position = Vector3(0.0, 1.65, side * 8.35)
 		sign.rotation_degrees = Vector3(0.0, 180.0 if side < 0.0 else 0.0, 0.0)
 		add_child(sign)
+
+func _add_neighborhood_bench() -> void:
+	var raw_neighborhood: Variant = _user_profile.get("neighborhood", [])
+	if not raw_neighborhood is Array:
+		return
+	var selected_names: Dictionary = {}
+	var raw_roster: Variant = _user_profile.get("roster", [])
+	if raw_roster is Array:
+		for item: Variant in raw_roster:
+			if item is Dictionary:
+				selected_names[String((item as Dictionary).get("name", ""))] = true
+	var reserve_index: int = 0
+	var neighborhood: Array = raw_neighborhood as Array
+	for item: Variant in neighborhood:
+		if not item is Dictionary:
+			continue
+		var player_data: Dictionary = item as Dictionary
+		if selected_names.has(String(player_data.get("name", ""))):
+			continue
+		_add_bench_player(player_data, reserve_index)
+		reserve_index += 1
+		if reserve_index >= 4:
+			break
+	if reserve_index > 0:
+		var sign: Label3D = Label3D.new()
+		sign.text = "LOS QUE ESPERAN SU CHANCE"
+		sign.modulate = Color("#d6d0a5")
+		sign.font_size = 28
+		sign.outline_size = 7
+		sign.position = Vector3(0.0, 2.35, 8.45)
+		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		add_child(sign)
+
+func _add_bench_player(player_data: Dictionary, index: int) -> void:
+	var anchor: Node3D = Node3D.new()
+	anchor.name = "JugadorDeLaBanca%d" % index
+	anchor.position = Vector3(-4.8 + float(index) * 3.2, 0.0, 8.55)
+	add_child(anchor)
+	var wood: StandardMaterial3D = make_shared_material(Color("#65452f"), 0.94)
+	anchor.add_child(_box("AsientoBanca", Vector3(2.45, 0.18, 0.58), Vector3(0.0, 0.42, 0.0), wood))
+	anchor.add_child(_box("RespaldoBanca", Vector3(2.45, 0.55, 0.12), Vector3(0.0, 0.82, 0.25), wood))
+	var jersey: StandardMaterial3D = make_web_character_material(Color("#7c6252"), 0.82, "cloth")
+	var skin: StandardMaterial3D = make_web_character_material(Color("#b8795c"), 0.58, "skin")
+	var hair: StandardMaterial3D = make_web_character_material(Color("#171312"), 0.80, "hair")
+	anchor.add_child(_capsule_mesh("BuzoBanca", jersey, 0.27, 0.72, Vector3(0.0, 1.08, 0.0)))
+	anchor.add_child(_sphere_mesh("CabezaBanca", skin, 0.21, Vector3(0.0, 1.62, 0.0)))
+	anchor.add_child(_sphere_mesh("PeloBanca", hair, 0.22, Vector3(0.0, 1.72, -0.01)))
+	anchor.add_child(_box("PiernaBancaIzq", Vector3(0.17, 0.17, 0.64), Vector3(-0.13, 0.48, 0.40), jersey))
+	anchor.add_child(_box("PiernaBancaDer", Vector3(0.17, 0.17, 0.64), Vector3(0.13, 0.48, 0.40), jersey))
+	var nameplate: Label3D = Label3D.new()
+	nameplate.text = "%s · %s" % [String(player_data.get("name", "Jugador")), String(player_data.get("role", "BARRIO"))]
+	nameplate.modulate = Color("#f2e8cf")
+	nameplate.font_size = 22
+	nameplate.outline_size = 6
+	nameplate.position = Vector3(0.0, 2.03, 0.0)
+	nameplate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	anchor.add_child(nameplate)
+
+func _capsule_mesh(node_name: String, material: Material, radius: float, height: float, pos: Vector3) -> MeshInstance3D:
+	var instance: MeshInstance3D = MeshInstance3D.new()
+	instance.name = node_name
+	var mesh: CapsuleMesh = CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	mesh.radial_segments = 8
+	mesh.rings = 3
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = pos
+	return instance
+
+func _sphere_mesh(node_name: String, material: Material, radius: float, pos: Vector3) -> MeshInstance3D:
+	var instance: MeshInstance3D = MeshInstance3D.new()
+	instance.name = node_name
+	var mesh: SphereMesh = SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 8
+	mesh.rings = 4
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = pos
+	return instance
 
 func _box(node_name: String, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
 	var mesh_instance: MeshInstance3D = MeshInstance3D.new()

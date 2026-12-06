@@ -6,12 +6,15 @@ const RADIUS: float = 0.24
 const FRICTION: float = 0.992
 
 var carrier: FootballPlayer
+var match_controller: FootballMatch
 var spin: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
 	_build_body()
 
 func _physics_process(delta: float) -> void:
+	if match_controller != null and not match_controller.is_ball_simulation_active():
+		return
 	if carrier != null and is_instance_valid(carrier):
 		global_position = carrier.global_position + carrier.facing * 0.78 + Vector3.UP * 0.28
 		velocity = Vector3.ZERO
@@ -19,6 +22,11 @@ func _physics_process(delta: float) -> void:
 	if carrier != null:
 		carrier = null
 	velocity.y -= GRAVITY * delta
+	var curve_amount: float = spin.y
+	if absf(curve_amount) > 0.01 and velocity.length_squared() > 0.25:
+		var lateral: Vector3 = Vector3(-velocity.z, 0.0, velocity.x).normalized()
+		velocity += lateral * curve_amount * delta * 1.35
+		spin.y = move_toward(spin.y, 0.0, delta * 0.9)
 	velocity.x *= pow(FRICTION, delta * 60.0)
 	velocity.z *= pow(FRICTION, delta * 60.0)
 	move_and_slide()

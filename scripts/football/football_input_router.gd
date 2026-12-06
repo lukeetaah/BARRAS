@@ -110,6 +110,11 @@ func _add_joypad_actions() -> void:
 	_add_button(&"football_switch", JOY_BUTTON_LEFT_SHOULDER)
 	_add_button(&"football_skill", JOY_BUTTON_RIGHT_STICK)
 	_add_button(&"football_tackle", JOY_BUTTON_LEFT_STICK)
+	_add_button(&"football_contact", JOY_BUTTON_DPAD_LEFT)
+	_add_button(&"football_trap", JOY_BUTTON_DPAD_RIGHT)
+	_add_button(&"football_tactics", JOY_BUTTON_DPAD_UP)
+	_add_button(&"football_restart", JOY_BUTTON_DPAD_DOWN)
+	_add_button(&"football_power", JOY_BUTTON_BACK)
 	_add_button(&"football_pause", JOY_BUTTON_START)
 
 func _add_axis(action_name: StringName, axis: JoyAxis, value: float) -> void:

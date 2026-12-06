@@ -3,6 +3,18 @@ extends Control
 
 const MATCH_SCRIPT: Script = preload("res://scripts/football/football_match.gd")
 
+const NEIGHBORHOOD_PLAYERS: Array[Dictionary] = [
+	{"name": "Nico · El Rayo", "role": "EXTREMO", "speed": 1.14, "control": 0.86, "grit": 0.62, "decision": 0.68},
+	{"name": "Lucho · El Muro", "role": "DEFENSOR", "speed": 0.91, "control": 0.70, "grit": 0.94, "decision": 0.72},
+	{"name": "Mili · La Zurda", "role": "CREADORA", "speed": 1.00, "control": 0.96, "grit": 0.58, "decision": 0.95},
+	{"name": "Tano · Pulmón", "role": "VOLANTE", "speed": 1.06, "control": 0.78, "grit": 0.81, "decision": 0.82},
+	{"name": "Ciro · Nueve", "role": "DELANTERO", "speed": 1.08, "control": 0.84, "grit": 0.76, "decision": 0.88},
+	{"name": "Vane · La Jefa", "role": "ARQUERA", "speed": 0.96, "control": 0.80, "grit": 0.88, "decision": 0.86},
+	{"name": "Pato · Rebote", "role": "DEFENSOR", "speed": 0.98, "control": 0.73, "grit": 0.90, "decision": 0.66},
+	{"name": "Santi · Enganche", "role": "CREADOR", "speed": 1.02, "control": 0.91, "grit": 0.61, "decision": 0.93},
+	{"name": "Romi · La Fiera", "role": "EXTREMA", "speed": 1.10, "control": 0.82, "grit": 0.86, "decision": 0.75},
+]
+
 var _profiles: Array[Dictionary] = [
 	{"name": "Los del Puente", "short": "PUENTE", "primary": Color("#0f6770"), "accent": Color("#f2b84b"), "tagline": "Orden, calle y pelota al piso."},
 	{"name": "La Vuelta", "short": "VUELTA", "primary": Color("#8e3030"), "accent": Color("#f1c453"), "tagline": "Presión alta y pierna fuerte."},
@@ -16,6 +28,13 @@ var _team_buttons: Array[Button] = []
 var _selected_team: int = 0
 var _match: FootballMatch
 var _selection_label: Label
+var _team_name_edit: LineEdit
+var _team_name_dirty: bool = false
+var _last_preset_name: String = ""
+var _roster_label: Label
+var _roster_buttons: Array[Button] = []
+var _selected_roster: Array[int] = [0, 1, 2, 4, 5]
+var _start_button: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -45,7 +64,7 @@ func _build_menu() -> void:
 	_menu_root.add_child(subtitle)
 	var panel: Panel = Panel.new()
 	panel.position = Vector2(70.0, 260.0)
-	panel.size = Vector2(1140.0, 245.0)
+	panel.size = Vector2(1140.0, 355.0)
 	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.02, 0.04, 0.05, 0.88), Color("#315b46")))
 	_menu_root.add_child(panel)
 	var choose: Label = _label("ELEGÍ TU EQUIPO", Vector2(98.0, 282.0), Vector2(320.0, 30.0), 18, Color("#f2b84b"))
@@ -54,39 +73,107 @@ func _build_menu() -> void:
 		var profile: Dictionary = _profiles[index]
 		var button: Button = Button.new()
 		button.position = Vector2(98.0 + float(index) * 270.0, 325.0)
-		button.size = Vector2(238.0, 112.0)
+		button.size = Vector2(238.0, 86.0)
 		button.text = "%s\n\n%s" % [String(profile["name"]), String(profile["tagline"])]
 		button.add_theme_font_size_override("font_size", 16)
 		button.add_theme_color_override("font_color", Color("#f5efe2"))
 		button.pressed.connect(_on_team_selected.bind(index))
 		_menu_root.add_child(button)
 		_team_buttons.append(button)
-	_selection_label = _label("", Vector2(98.0, 468.0), Vector2(640.0, 28.0), 15, Color("#a9c5bf"))
+	_selection_label = _label("", Vector2(98.0, 425.0), Vector2(780.0, 28.0), 15, Color("#a9c5bf"))
 	_menu_root.add_child(_selection_label)
-	var start: Button = Button.new()
-	start.position = Vector2(930.0, 530.0)
-	start.size = Vector2(280.0, 64.0)
-	start.text = "ENTRAR A LA CANCHITA"
-	start.add_theme_font_size_override("font_size", 18)
-	start.pressed.connect(_start_match)
-	_menu_root.add_child(start)
-	var footer: Label = _label("OFFLINE · 5 CONTRA 5 · DECISIONES, CONTACTO Y PELOTA PARADA", Vector2(76.0, 662.0), Vector2(820.0, 28.0), 13, Color("#718078"))
+	var name_label: Label = _label("NOMBRE DE TU BARRA", Vector2(98.0, 458.0), Vector2(240.0, 24.0), 13, Color("#f2b84b"))
+	_menu_root.add_child(name_label)
+	_team_name_edit = LineEdit.new()
+	_team_name_edit.position = Vector2(295.0, 450.0)
+	_team_name_edit.size = Vector2(360.0, 38.0)
+	_team_name_edit.placeholder_text = "Ej.: Los del Pasaje"
+	_team_name_edit.text = String(_profiles[0]["name"])
+	_team_name_edit.max_length = 22
+	_team_name_edit.text_changed.connect(_on_team_name_changed)
+	_menu_root.add_child(_team_name_edit)
+	_roster_label = _label("ARMÁ TU EQUIPO · ELEGÍ 5 · INCLUÍ ARQUERA", Vector2(98.0, 505.0), Vector2(560.0, 26.0), 13, Color("#f2b84b"))
+	_menu_root.add_child(_roster_label)
+	for index: int in range(NEIGHBORHOOD_PLAYERS.size()):
+		var player_data: Dictionary = NEIGHBORHOOD_PLAYERS[index]
+		var roster_button: Button = Button.new()
+		var column: int = index % 5
+		var row: int = index / 5
+		roster_button.position = Vector2(98.0 + float(column) * 142.0, 535.0 + float(row) * 52.0)
+		roster_button.size = Vector2(132.0, 44.0)
+		roster_button.text = "%s\n%s" % [String(player_data["name"]), String(player_data["role"])]
+		roster_button.add_theme_font_size_override("font_size", 11)
+		roster_button.pressed.connect(_on_roster_selected.bind(index))
+		_menu_root.add_child(roster_button)
+		_roster_buttons.append(roster_button)
+	_start_button = Button.new()
+	_start_button.position = Vector2(930.0, 550.0)
+	_start_button.size = Vector2(280.0, 64.0)
+	_start_button.text = "ENTRAR A LA CANCHITA"
+	_start_button.add_theme_font_size_override("font_size", 18)
+	_start_button.pressed.connect(_start_match)
+	_menu_root.add_child(_start_button)
+	var footer: Label = _label("OFFLINE · 5 CONTRA 5 · DECISIONES, CONTACTO Y PELOTA PARADA", Vector2(76.0, 670.0), Vector2(820.0, 28.0), 13, Color("#718078"))
 	_menu_root.add_child(footer)
 	_on_team_selected(0)
+	_update_roster_buttons()
 
 func _on_team_selected(index: int) -> void:
 	_selected_team = clampi(index, 0, _profiles.size() - 1)
 	var profile: Dictionary = _profiles[_selected_team]
 	_selection_label.text = "VAS A JUGAR CON %s · %s" % [String(profile["short"]), String(profile["tagline"])]
+	var preset_name: String = String(profile["name"])
+	if _team_name_edit != null and (not _team_name_dirty or _team_name_edit.text.strip_edges() == _last_preset_name):
+		_team_name_dirty = false
+		_team_name_edit.text = preset_name
+		_team_name_dirty = false
+	_last_preset_name = preset_name
 	for button_index: int in range(_team_buttons.size()):
 		_team_buttons[button_index].modulate = Color("#ffffff") if button_index == _selected_team else Color("#83918d")
 
+func _on_roster_selected(index: int) -> void:
+	var selected_position: int = _selected_roster.find(index)
+	if selected_position >= 0:
+		_selected_roster.remove_at(selected_position)
+	elif _selected_roster.size() < 5:
+		_selected_roster.append(index)
+	_update_roster_buttons()
+
+func _on_team_name_changed(_new_text: String) -> void:
+	_team_name_dirty = true
+
+func _update_roster_buttons() -> void:
+	if _roster_label != null:
+		var keeper_ok: bool = _roster_has_goalkeeper()
+		_roster_label.text = "ARMÁ TU EQUIPO · %d/5 · %s" % [_selected_roster.size(), "ARQUERA LISTA" if keeper_ok else "FALTA ELEGIR ARQUERA"]
+	for index: int in range(_roster_buttons.size()):
+		_roster_buttons[index].modulate = Color("#f2b84b") if _selected_roster.has(index) else Color("#83918d")
+	if _start_button != null:
+		_start_button.disabled = not _roster_is_valid()
+
+func _roster_has_goalkeeper() -> bool:
+	for index: int in _selected_roster:
+		if String(NEIGHBORHOOD_PLAYERS[index].get("role", "")).to_lower().contains("arqu"):
+			return true
+	return false
+
+func _roster_is_valid() -> bool:
+	return _selected_roster.size() == 5 and _roster_has_goalkeeper()
+
 func _start_match() -> void:
-	if _match != null:
+	if _match != null or not _roster_is_valid():
 		return
 	var opponent_index: int = (_selected_team + 1) % _profiles.size()
 	_match = MATCH_SCRIPT.new() as FootballMatch
-	_match.configure_match(_profiles[_selected_team], _profiles[opponent_index])
+	var user_profile: Dictionary = _profiles[_selected_team].duplicate(true)
+	var opponent_profile: Dictionary = _profiles[opponent_index].duplicate(true)
+	var custom_name: String = _team_name_edit.text.strip_edges() if _team_name_edit != null else ""
+	user_profile["name"] = custom_name if not custom_name.is_empty() else String(user_profile["name"])
+	user_profile["roster"] = _selected_roster.map(func(index: int) -> Dictionary: return NEIGHBORHOOD_PLAYERS[index].duplicate(true))
+	user_profile["neighborhood"] = NEIGHBORHOOD_PLAYERS.duplicate(true)
+	var opponent_indices: Array[int] = [4, 5, 6, 7, 8]
+	opponent_profile["roster"] = opponent_indices.map(func(index: int) -> Dictionary: return NEIGHBORHOOD_PLAYERS[index].duplicate(true))
+	_match.configure_match(user_profile, opponent_profile)
 	_match.exit_to_menu.connect(_return_to_menu)
 	add_child(_match)
 	_menu_backdrop.visible = false

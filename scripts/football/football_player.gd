@@ -19,6 +19,10 @@ var role: StringName = &"midfielder"
 var yellow_cards: int = 0
 var sent_off: bool = false
 var ai_decision_cooldown: float = 0.0
+var display_name: String = "Jugador"
+var control_skill: float = 0.78
+var grit: float = 0.72
+var decision_skill: float = 0.75
 var match_controller: FootballMatch
 var input_router: FootballInputRouter
 
@@ -43,7 +47,8 @@ func configure(
 	formation: Vector3,
 	jersey: Color,
 	accent: Color,
-	player_role: StringName = &"midfielder"
+	player_role: StringName = &"midfielder",
+	player_profile: Dictionary = {}
 ) -> void:
 	match_controller = controller
 	input_router = router
@@ -53,8 +58,13 @@ func configure(
 	formation_position = formation
 	ai_target = formation
 	role = player_role
-	move_speed = 4.15 if goalkeeper else 4.7
-	sprint_speed = 5.9 if goalkeeper else 7.0
+	display_name = String(player_profile.get("name", "Jugador %d" % number))
+	control_skill = clampf(float(player_profile.get("control", 0.78)), 0.55, 1.0)
+	grit = clampf(float(player_profile.get("grit", 0.72)), 0.45, 1.0)
+	decision_skill = clampf(float(player_profile.get("decision", 0.75)), 0.45, 1.0)
+	var speed_factor: float = clampf(float(player_profile.get("speed", 1.0)), 0.82, 1.18)
+	move_speed = (4.15 if goalkeeper else 4.7) * speed_factor
+	sprint_speed = (5.9 if goalkeeper else 7.0) * speed_factor
 	_build_body()
 	_build_visual(jersey, accent)
 
@@ -87,7 +97,7 @@ func has_ball() -> bool:
 func _physics_process(delta: float) -> void:
 	if match_controller == null:
 		return
-	if not match_controller.match_running:
+	if not match_controller.is_simulation_active():
 		velocity.x = move_toward(velocity.x, 0.0, delta * 24.0)
 		velocity.z = move_toward(velocity.z, 0.0, delta * 24.0)
 		_update_visual(delta, 0.0, false)
@@ -119,11 +129,12 @@ func _physics_process(delta: float) -> void:
 	if move_vector.length_squared() > 0.025:
 		move_vector = move_vector.normalized()
 		_last_move = move_vector
-		facing = facing.slerp(move_vector, 1.0 - exp(-delta * 12.0)).normalized()
+		facing = facing.slerp(move_vector, 1.0 - exp(-delta * 7.5)).normalized()
 	else:
 		move_vector = Vector3.ZERO
-	velocity.x = move_toward(velocity.x, move_vector.x * desired_speed, delta * 22.0)
-	velocity.z = move_toward(velocity.z, move_vector.z * desired_speed, delta * 22.0)
+	var acceleration: float = 13.0 if move_vector.length_squared() > 0.025 else 8.0
+	velocity.x = move_toward(velocity.x, move_vector.x * desired_speed, delta * acceleration)
+	velocity.z = move_toward(velocity.z, move_vector.z * desired_speed, delta * acceleration)
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	else:
