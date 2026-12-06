@@ -303,11 +303,13 @@ func restart_match() -> void:
 	_begin_kickoff(0)
 
 func _active_player_near_center(team_id: int) -> FootballPlayer:
-	var fallback: FootballPlayer = teams[team_id].players[3]
+	var fallback: FootballPlayer = null
 	for player: FootballPlayer in teams[team_id].players:
-		if not player.sent_off and player.global_position.distance_to(Vector3.ZERO) < fallback.global_position.distance_to(Vector3.ZERO):
+		if player.sent_off:
+			continue
+		if fallback == null or player.global_position.distance_to(Vector3.ZERO) < fallback.global_position.distance_to(Vector3.ZERO):
 			fallback = player
-	return fallback
+	return fallback if fallback != null else teams[team_id].players[0]
 
 func _register_foul(offender: FootballPlayer, victim: FootballPlayer, severity: float) -> void:
 	if _dead_ball_timer > 0.0 or _kickoff_grace_timer > 0.0 or not match_running:
