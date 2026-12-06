@@ -102,7 +102,7 @@ func _build_ui() -> void:
 	pass_button.position = Vector2(910.0, 535.0)
 	pass_button.size = Vector2(126.0, 82.0)
 	pass_button.add_theme_font_size_override("font_size", 20)
-	pass_button.visible = OS.has_touchscreen_ui_hint()
+	pass_button.visible = true
 	pass_button.pressed.connect(func() -> void: pass_requested.emit())
 	root.add_child(pass_button)
 	shoot_button = Button.new()
@@ -110,7 +110,7 @@ func _build_ui() -> void:
 	shoot_button.position = Vector2(1050.0, 535.0)
 	shoot_button.size = Vector2(160.0, 82.0)
 	shoot_button.add_theme_font_size_override("font_size", 20)
-	shoot_button.visible = OS.has_touchscreen_ui_hint()
+	shoot_button.visible = true
 	shoot_button.pressed.connect(func() -> void: shoot_requested.emit())
 	root.add_child(shoot_button)
 
