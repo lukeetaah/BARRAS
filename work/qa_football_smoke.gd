@@ -38,6 +38,16 @@ func _run() -> void:
 	for card: Button in frontend._roster_buttons:
 		_assert(menu_viewport.encloses(card.get_global_rect()), "La pared del barrio debe quedar visible en ventana reducida")
 	_assert(menu_viewport.encloses(frontend._start_button.get_global_rect()), "ENTRAR A LA CANCHITA debe quedar visible en ventana reducida")
+	root.size = Vector2i(390, 844)
+	await process_frame
+	var portrait_viewport: Rect2 = Rect2(Vector2.ZERO, Vector2(root.size))
+	for card: Button in frontend._team_buttons:
+		_assert(portrait_viewport.encloses(card.get_global_rect()), "Los equipos deben quedar visibles en pantalla vertical")
+	for card: Button in frontend._roster_buttons:
+		_assert(portrait_viewport.encloses(card.get_global_rect()), "Las tarjetas del barrio deben quedar visibles en pantalla vertical")
+		_assert(card.get_global_rect().size.y >= 40.0, "Las tarjetas del barrio deben conservar tamaño tocable en vertical")
+	_assert(portrait_viewport.encloses(frontend._team_name_edit.get_global_rect()), "El nombre del equipo debe quedar visible en pantalla vertical")
+	_assert(portrait_viewport.encloses(frontend._start_button.get_global_rect()), "ENTRAR A LA CANCHITA debe quedar visible en pantalla vertical")
 	root.size = Vector2i(1280, 720)
 	await process_frame
 	await _press_touch_button(frontend._roster_buttons[1])
@@ -121,8 +131,8 @@ func _run() -> void:
 	_assert(not game_match._paused, "La pausa debe poder quitarse")
 	game_match._on_action_pressed(&"football_tactics")
 	_assert(game_match._tactic_index == 1, "El control táctico debe cambiar el plan")
-	game_match._on_action_pressed(&"football_restart")
-	_assert(game_match._kickoff_countdown <= 0.0 and game_match.match_running, "ENTER debe ejecutar el saque pendiente")
+	await _press_touch_button(game_match.hud.kickoff_button)
+	_assert(game_match._kickoff_countdown <= 0.0 and game_match.match_running, "EMPEZAR PARTIDO debe ejecutar el saque pendiente")
 	var loose_ball_chaser: FootballPlayer = game_match.selected_player
 	game_match.ball.reset_at(loose_ball_chaser.global_position + Vector3(4.0, 0.0, 0.0))
 	game_match._sync_smart_player_selection()
@@ -202,6 +212,8 @@ func _run() -> void:
 	game_match.ball.velocity = Vector3(3.0, 0.0, 0.0)
 	game_match._check_goal()
 	_assert(game_match.teams[0].score == 1 and game_match._goal_pause > 0.0, "El gol debe actualizar marcador y pausa de festejo")
+	game_match._update_hud()
+	_assert(game_match.hud.pass_button.disabled and game_match.hud.pass_button.text == "PELOTA PARADA", "Los botones deben explicar y bloquear el festejo")
 	_assert(not game_match.is_simulation_active() and not game_match.is_ball_simulation_active(), "El festejo debe congelar pelota y jugadores")
 	game_match.restart_match()
 	_assert(game_match.teams[0].score == 0 and game_match._kickoff_countdown > 0.0, "Reiniciar debe limpiar marcador y comenzar saque")

@@ -24,6 +24,13 @@ var _profiles: Array[Dictionary] = [
 
 var _menu_root: Control
 var _menu_backdrop: Control
+var _eyebrow: Label
+var _title: Label
+var _subtitle: Label
+var _panel: Panel
+var _choose_label: Label
+var _name_label: Label
+var _footer: Label
 var _team_buttons: Array[Button] = []
 var _selected_team: int = 0
 var _match: FootballMatch
@@ -59,19 +66,20 @@ func _build_menu() -> void:
 	_menu_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_menu_root.size = Vector2(1280.0, 720.0)
 	add_child(_menu_root)
-	var eyebrow: Label = _label("BARRAS · FÚTBOL DE POTRERO", Vector2(74.0, 58.0), Vector2(700.0, 34.0), 16, Color("#f2b84b"))
-	_menu_root.add_child(eyebrow)
-	var title: Label = _label("LA CANCHITA", Vector2(68.0, 90.0), Vector2(780.0, 100.0), 72, Color("#f5efe2"))
-	_menu_root.add_child(title)
-	var subtitle: Label = _label("Elegí tu barrio. Bancá a los tuyos. Jugá cada pelota como si fuera la última.", Vector2(76.0, 184.0), Vector2(800.0, 44.0), 18, Color("#a9c5bf"))
-	_menu_root.add_child(subtitle)
-	var panel: Panel = Panel.new()
-	panel.position = Vector2(70.0, 260.0)
-	panel.size = Vector2(1140.0, 355.0)
-	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.02, 0.04, 0.05, 0.88), Color("#315b46")))
-	_menu_root.add_child(panel)
-	var choose: Label = _label("ELEGÍ TU EQUIPO", Vector2(98.0, 282.0), Vector2(320.0, 30.0), 18, Color("#f2b84b"))
-	_menu_root.add_child(choose)
+	_eyebrow = _label("BARRAS · FÚTBOL DE POTRERO", Vector2(74.0, 58.0), Vector2(700.0, 34.0), 16, Color("#f2b84b"))
+	_menu_root.add_child(_eyebrow)
+	_title = _label("LA CANCHITA", Vector2(68.0, 90.0), Vector2(780.0, 100.0), 72, Color("#f5efe2"))
+	_menu_root.add_child(_title)
+	_subtitle = _label("Elegí tu barrio. Bancá a los tuyos. Jugá cada pelota como si fuera la última.", Vector2(76.0, 184.0), Vector2(800.0, 44.0), 18, Color("#a9c5bf"))
+	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_menu_root.add_child(_subtitle)
+	_panel = Panel.new()
+	_panel.position = Vector2(70.0, 260.0)
+	_panel.size = Vector2(1140.0, 355.0)
+	_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.02, 0.04, 0.05, 0.88), Color("#315b46")))
+	_menu_root.add_child(_panel)
+	_choose_label = _label("ELEGÍ TU EQUIPO", Vector2(98.0, 282.0), Vector2(320.0, 30.0), 18, Color("#f2b84b"))
+	_menu_root.add_child(_choose_label)
 	for index: int in range(_profiles.size()):
 		var profile: Dictionary = _profiles[index]
 		var button: Button = Button.new()
@@ -85,8 +93,8 @@ func _build_menu() -> void:
 		_team_buttons.append(button)
 	_selection_label = _label("", Vector2(98.0, 425.0), Vector2(780.0, 28.0), 15, Color("#a9c5bf"))
 	_menu_root.add_child(_selection_label)
-	var name_label: Label = _label("NOMBRE DE TU BARRA", Vector2(98.0, 458.0), Vector2(240.0, 24.0), 13, Color("#f2b84b"))
-	_menu_root.add_child(name_label)
+	_name_label = _label("NOMBRE DE TU BARRA", Vector2(98.0, 458.0), Vector2(240.0, 24.0), 13, Color("#f2b84b"))
+	_menu_root.add_child(_name_label)
 	_team_name_edit = LineEdit.new()
 	_team_name_edit.position = Vector2(295.0, 450.0)
 	_team_name_edit.size = Vector2(360.0, 38.0)
@@ -130,8 +138,8 @@ func _build_menu() -> void:
 	_start_button.add_theme_font_size_override("font_size", 18)
 	_start_button.pressed.connect(_start_match)
 	_menu_root.add_child(_start_button)
-	var footer: Label = _label("OFFLINE · 5 CONTRA 5 · DECISIONES, CONTACTO Y PELOTA PARADA", Vector2(76.0, 670.0), Vector2(820.0, 28.0), 13, Color("#718078"))
-	_menu_root.add_child(footer)
+	_footer = _label("OFFLINE · 5 CONTRA 5 · DECISIONES, CONTACTO Y PELOTA PARADA", Vector2(76.0, 670.0), Vector2(820.0, 28.0), 13, Color("#718078"))
+	_menu_root.add_child(_footer)
 	_on_team_selected(0)
 	_update_roster_buttons()
 
@@ -141,9 +149,120 @@ func _layout_menu() -> void:
 	var viewport_size: Vector2 = get_rect().size
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return
+	if viewport_size.y > viewport_size.x:
+		_layout_menu_portrait(viewport_size)
+		return
 	var factor: float = minf(viewport_size.x / 1280.0, viewport_size.y / 720.0)
+	_menu_root.size = Vector2(1280.0, 720.0)
 	_menu_root.scale = Vector2.ONE * factor
 	_menu_root.position = (viewport_size - Vector2(1280.0, 720.0) * factor) * 0.5
+	_layout_menu_landscape()
+
+func _layout_menu_portrait(viewport_size: Vector2) -> void:
+	var scale: float = maxf(0.62, minf(0.8, viewport_size.y / 874.0))
+	var logical_size: Vector2 = viewport_size / scale
+	_menu_root.size = logical_size
+	_menu_root.scale = Vector2.ONE * scale
+	_menu_root.position = Vector2.ZERO
+	_eyebrow.position = Vector2(16.0, 18.0)
+	_eyebrow.size = Vector2(logical_size.x - 32.0, 24.0)
+	_eyebrow.add_theme_font_size_override("font_size", 13)
+	_title.position = Vector2(14.0, 42.0)
+	_title.size = Vector2(logical_size.x - 28.0, 58.0)
+	_title.add_theme_font_size_override("font_size", 42)
+	_subtitle.position = Vector2(16.0, 100.0)
+	_subtitle.size = Vector2(logical_size.x - 32.0, 42.0)
+	_subtitle.add_theme_font_size_override("font_size", 13)
+	_panel.position = Vector2(8.0, 148.0)
+	_panel.size = Vector2(logical_size.x - 16.0, 746.0)
+	_choose_label.position = Vector2(18.0, 158.0)
+	_choose_label.size = Vector2(logical_size.x - 36.0, 26.0)
+	_choose_label.add_theme_font_size_override("font_size", 15)
+	for index: int in range(_team_buttons.size()):
+		var button: Button = _team_buttons[index]
+		button.position = Vector2(18.0 + float(index % 2) * (logical_size.x * 0.5 - 8.0), 190.0 + float(index / 2) * 68.0)
+		button.size = Vector2(logical_size.x * 0.5 - 28.0, 60.0)
+		button.add_theme_font_size_override("font_size", 13)
+	_selection_label.position = Vector2(18.0, 333.0)
+	_selection_label.size = Vector2(logical_size.x - 36.0, 26.0)
+	_selection_label.add_theme_font_size_override("font_size", 11)
+	_name_label.position = Vector2(18.0, 364.0)
+	_name_label.size = Vector2(logical_size.x - 36.0, 22.0)
+	_name_label.add_theme_font_size_override("font_size", 11)
+	_team_name_edit.position = Vector2(18.0, 387.0)
+	_team_name_edit.size = Vector2(logical_size.x - 36.0, 44.0)
+	_team_name_edit.add_theme_font_size_override("font_size", 15)
+	_roster_label.position = Vector2(18.0, 438.0)
+	_roster_label.size = Vector2(logical_size.x - 36.0, 24.0)
+	_roster_label.add_theme_font_size_override("font_size", 11)
+	for index: int in range(_roster_buttons.size()):
+		var button: Button = _roster_buttons[index]
+		var column: int = index % 2
+		var row: int = index / 2
+		button.position = Vector2(18.0 + float(column) * (logical_size.x * 0.5 - 8.0), 466.0 + float(row) * 58.0)
+		button.size = Vector2(logical_size.x * 0.5 - 28.0, 52.0)
+		var portrait: NeighborhoodPortrait = button.get_child(0) as NeighborhoodPortrait
+		portrait.position = Vector2(4.0, 4.0)
+		portrait.size = Vector2(42.0, 44.0)
+		var player_label: Label = button.get_child(1) as Label
+		player_label.position = Vector2(52.0, 4.0)
+		player_label.size = Vector2(button.size.x - 58.0, 44.0)
+		player_label.add_theme_font_size_override("font_size", 12)
+	_start_button.position = Vector2(18.0, 770.0)
+	_start_button.size = Vector2(logical_size.x - 36.0, 64.0)
+	_start_button.add_theme_font_size_override("font_size", 16)
+	_footer.position = Vector2(18.0, 846.0)
+	_footer.size = Vector2(logical_size.x - 36.0, 28.0)
+	_footer.add_theme_font_size_override("font_size", 10)
+
+func _layout_menu_landscape() -> void:
+	_eyebrow.position = Vector2(74.0, 58.0)
+	_eyebrow.size = Vector2(700.0, 34.0)
+	_eyebrow.add_theme_font_size_override("font_size", 16)
+	_title.position = Vector2(68.0, 90.0)
+	_title.size = Vector2(780.0, 100.0)
+	_title.add_theme_font_size_override("font_size", 72)
+	_subtitle.position = Vector2(76.0, 184.0)
+	_subtitle.size = Vector2(800.0, 44.0)
+	_subtitle.add_theme_font_size_override("font_size", 18)
+	_panel.position = Vector2(70.0, 260.0)
+	_panel.size = Vector2(1140.0, 355.0)
+	_choose_label.position = Vector2(98.0, 282.0)
+	_choose_label.size = Vector2(320.0, 30.0)
+	_choose_label.add_theme_font_size_override("font_size", 18)
+	for index: int in range(_team_buttons.size()):
+		_team_buttons[index].position = Vector2(98.0 + float(index) * 270.0, 325.0)
+		_team_buttons[index].size = Vector2(238.0, 86.0)
+		_team_buttons[index].add_theme_font_size_override("font_size", 16)
+	_selection_label.position = Vector2(98.0, 425.0)
+	_selection_label.size = Vector2(780.0, 28.0)
+	_selection_label.add_theme_font_size_override("font_size", 15)
+	_name_label.position = Vector2(98.0, 458.0)
+	_name_label.size = Vector2(240.0, 24.0)
+	_name_label.add_theme_font_size_override("font_size", 13)
+	_team_name_edit.position = Vector2(295.0, 450.0)
+	_team_name_edit.size = Vector2(360.0, 38.0)
+	_team_name_edit.add_theme_font_size_override("font_size", 16)
+	_roster_label.position = Vector2(98.0, 500.0)
+	_roster_label.size = Vector2(650.0, 26.0)
+	_roster_label.add_theme_font_size_override("font_size", 13)
+	for index: int in range(_roster_buttons.size()):
+		var button: Button = _roster_buttons[index]
+		button.position = Vector2(98.0 + float(index % 3) * 190.0, 522.0 + float(index / 3) * 48.0)
+		button.size = Vector2(178.0, 44.0)
+		var portrait: NeighborhoodPortrait = button.get_child(0) as NeighborhoodPortrait
+		portrait.position = Vector2(4.0, 2.0)
+		portrait.size = Vector2(38.0, 40.0)
+		var player_label: Label = button.get_child(1) as Label
+		player_label.position = Vector2(45.0, 4.0)
+		player_label.size = Vector2(128.0, 36.0)
+		player_label.add_theme_font_size_override("font_size", 11)
+	_start_button.position = Vector2(880.0, 570.0)
+	_start_button.size = Vector2(280.0, 64.0)
+	_start_button.add_theme_font_size_override("font_size", 18)
+	_footer.position = Vector2(76.0, 670.0)
+	_footer.size = Vector2(820.0, 28.0)
+	_footer.add_theme_font_size_override("font_size", 13)
 
 func _on_team_selected(index: int) -> void:
 	_selected_team = clampi(index, 0, _profiles.size() - 1)
