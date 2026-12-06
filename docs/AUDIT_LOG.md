@@ -33,7 +33,7 @@ Registro de auditoría técnica, de diseño y QA hostil sobre `BARRAS`.
 | ID | Sev | Área | Hallazgo | Estado | Referencia |
 |---|---|---|---|---|---|
 | AUD-022 | **P0** | Producto | La escena principal todavía arrancaba el beat 'em up y no existía una pelota jugable | **Corregido en fuente**: `FootballMatch` arranca desde `main.tscn`, con pelota, campo y dos equipos | `scenes/main.tscn`, `scripts/football/football_match.gd` |
-| AUD-023 | **P0** | Gameplay | No había partido 5 contra 5, goles, control, pases ni remates | **Implementado; pendiente runtime Godot** | `scripts/football/football_ball.gd`, `football_player.gd`, `football_team.gd` |
+| AUD-023 | **P0** | Gameplay | No había partido 5 contra 5, goles, control, pases ni remates | **Implementado; importación/arranque headless validados en CI Godot 4.7.2; playtest gráfico pendiente** | `scripts/football/football_ball.gd`, `football_player.gd`, `football_team.gd` |
 | AUD-024 | **P1** | IA | No existían roles de compañero, rival y arquero para fútbol | **Implementado en versión inicial; pendiente playtest y balance** | `scripts/football/football_match.gd` |
-| AUD-025 | **P1** | Web | No había preset de exportación Web ni renderer Compatibility primario | **Corregido en fuente; exportación real pendiente por falta de Godot** | `project.godot`, `export_presets.cfg` |
+| AUD-025 | **P1** | Web | No había preset de exportación Web ni renderer Compatibility primario | **Corregido y exportación Web validada en CI Godot 4.7.2; prueba interactiva de navegador pendiente** | `project.godot`, `export_presets.cfg`, `docs/VALIDATION_REPORT.md` |
 | AUD-026 | **P0** | Online | El pedido requiere red, pero las instrucciones locales prohíben servicios de red y permisos online | **Bloqueado por gobernanza, documentado como pendiente; no se simula** | `docs/DECISIONS.md`, `docs/TECHNICAL_ARCHITECTURE.md` |

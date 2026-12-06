@@ -10,7 +10,7 @@
 
 ## Smoke test con Godot 4.7.2
 
-- [ ] Abrir `scenes/main.tscn` sin errores de parser o tipado.
+- [x] Abrir/importar `scenes/main.tscn` sin errores de parser o tipado en GitHub Actions run `47654974689`.
 - [ ] Ver cancha, arcos, alambrado, tribunas y dos equipos 5 contra 5.
 - [ ] Mover con WASD, flechas y gamepad; cambiar jugador con E.
 - [ ] Recuperar la pelota, pasar con J, rematar con K, filtrar con L y jugar largo con I.
@@ -21,7 +21,7 @@
 
 ## Web
 
-- [ ] Exportar `Web` a `outputs/web/index.html` con Godot 4.7.2 y templates instalados.
+- [x] Exportar `Web` a `outputs/web/index.html` con Godot 4.7.2 y templates instalados en GitHub Actions run `47654974689`.
 - [ ] Abrir la exportación en Chrome y Edge de escritorio.
 - [ ] Probar Firefox y Chrome Android.
 - [ ] Confirmar fullscreen, controles de teclado/gamepad y ausencia de errores de consola.
@@ -35,4 +35,4 @@
 
 ## Estado de entorno
 
-Godot 4.7.2 y templates no están instalados en este host; las casillas de runtime/export quedan pendientes.
+Godot 4.7.2 y templates no están instalados en este host; runtime y exportación se validaron en CI. La ejecución interactiva en navegador y hardware real sigue pendiente.

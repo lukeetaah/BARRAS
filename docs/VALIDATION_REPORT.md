@@ -84,3 +84,11 @@ La base de BARRAS compila limpia en **Godot 4.7.2 estable** y cuenta con builds 
 - `git diff --check`: **PASSED**.
 - Godot 4.7.2 no está instalado en este host: no se declara parser/runtime, exportación Web, navegador, FPS, estabilidad térmica ni funcionamiento online verificados.
 - La red P2P queda pendiente y explícitamente bloqueada por la regla offline del repositorio; no se agregaron WebRTC, WebSocket, señalización, cuentas ni permisos de Internet.
+
+## Actualización de trabajo — 2026-12-06 — CI Web final
+
+- GitHub Actions run `47654974689` sobre `eab621e` terminó en **success** con Godot `4.7.2.stable.official`.
+- La importación y validación de scripts/escenas completó correctamente.
+- La exportación `Web` completó correctamente y el artefacto remoto `BARRAS-web` quedó disponible, con digest SHA-256 `393de642ba3ebd8193def4287fabeb9619f74e00242ab8b0edf86c1654ecd722`.
+- El preset Web usa `outputs/web/index.html`, renderer Compatibility/WebGL 2 y soporte de hilos desactivado para el objetivo browser.
+- No se declara aún prueba interactiva en Chrome/Edge/Firefox ni GPU/hardware real: el CI verificó el pipeline de exportación, no el playtest gráfico de un navegador.
