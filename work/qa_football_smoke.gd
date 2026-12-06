@@ -8,6 +8,7 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	root.size = Vector2i(1280, 720)
 	var game_match: FootballMatch = MATCH_SCRIPT.new() as FootballMatch
 	game_match.configure_match({
 		"name": "Los del QA",
@@ -32,11 +33,12 @@ func _run() -> void:
 	var touch_down: InputEventScreenTouch = InputEventScreenTouch.new()
 	touch_down.index = 7
 	touch_down.pressed = true
-	touch_down.position = Vector2(100.0, 500.0)
+	var touch_start: Vector2 = Vector2(root.size) * Vector2(0.1, 0.8)
+	touch_down.position = touch_start
 	game_match.input_router._unhandled_input(touch_down)
 	var touch_drag: InputEventScreenDrag = InputEventScreenDrag.new()
 	touch_drag.index = 7
-	touch_drag.position = Vector2(140.0, 500.0)
+	touch_drag.position = touch_start + Vector2(40.0, 0.0)
 	game_match.input_router._unhandled_input(touch_drag)
 	_assert(game_match.input_router.get_move_vector().x > 0.0, "Arrastrar hacia la derecha debe mover hacia la derecha")
 	var touch_up: InputEventScreenTouch = InputEventScreenTouch.new()
