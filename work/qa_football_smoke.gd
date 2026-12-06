@@ -2,6 +2,7 @@ extends SceneTree
 
 const MATCH_SCRIPT: Script = preload("res://scripts/football/football_match.gd")
 const FRONTEND_SCRIPT: Script = preload("res://scripts/football/football_frontend.gd")
+var _failed: bool = false
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -77,7 +78,10 @@ func _run() -> void:
 	_assert(not game_match.is_simulation_active() and not game_match.is_ball_simulation_active(), "El festejo debe congelar pelota y jugadores")
 	game_match.restart_match()
 	_assert(game_match.teams[0].score == 0 and game_match._kickoff_countdown > 0.0, "Reiniciar debe limpiar marcador y comenzar saque")
-	print("FOOTBALL SMOKE QA PASSED: 5v5, roster wall, mouse wheel, touch buttons, kickoff, pause, tactics, goal, restart")
+	if _failed:
+		quit(1)
+		return
+	print("FOOTBALL SMOKE QA PASSED: 5v5, roster wall, mouse wheel, mouse clicks, touch buttons, kickoff, pause, tactics, goal, restart")
 	frontend.queue_free()
 	game_match.queue_free()
 	quit(0)
@@ -85,5 +89,6 @@ func _run() -> void:
 func _assert(condition: bool, message: String) -> void:
 	if condition:
 		return
+	_failed = true
 	push_error("FOOTBALL SMOKE QA FAILED: " + message)
 	quit(1)

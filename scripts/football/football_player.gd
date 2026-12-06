@@ -34,6 +34,8 @@ var _web_left_arm: Node3D
 var _web_right_arm: Node3D
 var _web_stride_phase: float = 0.0
 var _action_cooldown: float = 0.0
+var _pass_cooldown: float = 0.0
+var _shot_cooldown: float = 0.0
 var _contact_cooldown: float = 0.0
 var _skill_cooldown: float = 0.0
 var _last_move: Vector3 = Vector3.RIGHT
@@ -107,6 +109,8 @@ func _physics_process(delta: float) -> void:
 		_update_visual(delta, 0.0, false)
 		return
 	_action_cooldown = maxf(0.0, _action_cooldown - delta)
+	_pass_cooldown = maxf(0.0, _pass_cooldown - delta)
+	_shot_cooldown = maxf(0.0, _shot_cooldown - delta)
 	_contact_cooldown = maxf(0.0, _contact_cooldown - delta)
 	_skill_cooldown = maxf(0.0, _skill_cooldown - delta)
 	ai_decision_cooldown = maxf(0.0, ai_decision_cooldown - delta)
@@ -148,23 +152,23 @@ func _physics_process(delta: float) -> void:
 	_update_visual(delta, move_vector.length(), sprinting)
 
 func request_pass() -> void:
-	if _action_cooldown <= 0.0:
-		_action_cooldown = 0.18
+	if _pass_cooldown <= 0.0:
+		_pass_cooldown = 0.12
 		match_controller.pass_ball(self, false, 0.0)
 
 func request_through_pass() -> void:
-	if _action_cooldown <= 0.0:
-		_action_cooldown = 0.3
+	if _pass_cooldown <= 0.0:
+		_pass_cooldown = 0.2
 		match_controller.pass_ball(self, true, 0.25)
 
 func request_cross() -> void:
-	if _action_cooldown <= 0.0:
-		_action_cooldown = 0.35
+	if _pass_cooldown <= 0.0:
+		_pass_cooldown = 0.24
 		match_controller.pass_ball(self, false, 0.7)
 
 func request_shot() -> void:
-	if _action_cooldown <= 0.0:
-		_action_cooldown = 0.42
+	if _shot_cooldown <= 0.0:
+		_shot_cooldown = 0.24
 		match_controller.shoot_ball(self)
 
 func request_skill() -> void:
