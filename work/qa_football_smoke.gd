@@ -30,6 +30,15 @@ func _run() -> void:
 	_assert(game_match.teams[0].display_name == "Los del QA", "El nombre propio debe llegar al partido")
 	_assert(game_match.teams[0].players[0].display_name == "Arquera QA", "El roster debe conservar nombres y arquera")
 	_assert(frontend._roster_buttons.size() == 9 and frontend._roster_is_valid(), "La pared debe mostrar nueve jugadores y un quinteto válido")
+	root.size = Vector2i(960, 540)
+	await process_frame
+	var narrow_viewport: Rect2 = Rect2(Vector2.ZERO, Vector2(root.size))
+	_assert(narrow_viewport.encloses(game_match.hud.pass_button.get_global_rect()), "PASE debe permanecer visible al achicar la ventana")
+	_assert(narrow_viewport.encloses(game_match.hud.shoot_button.get_global_rect()), "PATEAR debe permanecer visible al achicar la ventana")
+	_assert(narrow_viewport.encloses(game_match.hud.restart_button.get_global_rect()), "REINICIAR debe permanecer visible al achicar la ventana")
+	_assert(narrow_viewport.encloses(game_match.hud.exit_button.get_global_rect()), "VOLVER AL MENU debe permanecer visible al achicar la ventana")
+	root.size = Vector2i(1280, 720)
+	await process_frame
 	var touch_down: InputEventScreenTouch = InputEventScreenTouch.new()
 	touch_down.index = 7
 	touch_down.pressed = true

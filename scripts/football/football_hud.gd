@@ -75,10 +75,15 @@ func _build_ui() -> void:
 	status_label.size = Vector2(370.0, 46.0)
 	controls_label = _label(root, Vector2(32.0, 666.0), 14, Color("#d6d0c5"))
 	controls_label.text = "MOUSE: click izq pase al punto · click der remate · rueda cambia jugador · ESC pausa  |  MOBILE: arrastrá izq para moverte · PASE / PATEAR"
+	controls_label.anchor_top = 1.0
+	controls_label.anchor_bottom = 1.0
+	controls_label.offset_top = -54.0
+	controls_label.offset_bottom = -22.0
 	restart_button = Button.new()
 	restart_button.text = "REINICIAR"
 	restart_button.position = Vector2(1110.0, 650.0)
 	restart_button.size = Vector2(138.0, 42.0)
+	_anchor_bottom_right(restart_button, -170.0, -32.0, -70.0, -28.0)
 	restart_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	restart_button.pressed.connect(_on_restart_pressed)
 	root.add_child(restart_button)
@@ -94,6 +99,7 @@ func _build_ui() -> void:
 	exit_button.text = "VOLVER AL MENÚ"
 	exit_button.position = Vector2(950.0, 650.0)
 	exit_button.size = Vector2(150.0, 42.0)
+	_anchor_bottom_right(exit_button, -330.0, -180.0, -70.0, -28.0)
 	exit_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	exit_button.pressed.connect(_on_exit_pressed)
 	root.add_child(exit_button)
@@ -101,6 +107,7 @@ func _build_ui() -> void:
 	pass_button.text = "PASE"
 	pass_button.position = Vector2(910.0, 535.0)
 	pass_button.size = Vector2(126.0, 82.0)
+	_anchor_bottom_right(pass_button, -370.0, -244.0, -185.0, -103.0)
 	pass_button.add_theme_font_size_override("font_size", 20)
 	pass_button.visible = true
 	pass_button.pressed.connect(func() -> void: pass_requested.emit())
@@ -109,6 +116,7 @@ func _build_ui() -> void:
 	shoot_button.text = "PATEAR"
 	shoot_button.position = Vector2(1050.0, 535.0)
 	shoot_button.size = Vector2(160.0, 82.0)
+	_anchor_bottom_right(shoot_button, -230.0, -70.0, -185.0, -103.0)
 	shoot_button.add_theme_font_size_override("font_size", 20)
 	shoot_button.visible = true
 	shoot_button.pressed.connect(func() -> void: shoot_requested.emit())
@@ -141,3 +149,13 @@ func _on_kickoff_pressed() -> void:
 
 func _on_exit_pressed() -> void:
 	exit_requested.emit()
+
+func _anchor_bottom_right(control: Control, left: float, right: float, top: float, bottom: float) -> void:
+	control.anchor_left = 1.0
+	control.anchor_right = 1.0
+	control.anchor_top = 1.0
+	control.anchor_bottom = 1.0
+	control.offset_left = left
+	control.offset_right = right
+	control.offset_top = top
+	control.offset_bottom = bottom
