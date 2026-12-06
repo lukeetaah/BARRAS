@@ -413,7 +413,7 @@ func _window_mat(warm: Color, tv: Color, tv_mix: float) -> ShaderMaterial:
 	m.set_shader_parameter("tv_mix", tv_mix)
 	return m
 
-func _hash2(x: int, y: int, seed_val: int) -> float:
+static func _hash2(x: int, y: int, seed_val: int) -> float:
 	var n: int = (x * 374761393 + y * 668265263 + seed_val * 1442695041) & 0x7fffffff
 	n = (n ^ (n >> 13)) * 1274126177
 	return float((n ^ (n >> 16)) & 0xffff) / 65535.0
