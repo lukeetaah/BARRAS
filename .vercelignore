@@ -1,0 +1,6 @@
+# Keep the static Web export; exclude only local build history and caches.
+outputs/
+.git/
+.godot/
+.vercel/
+.env.local
