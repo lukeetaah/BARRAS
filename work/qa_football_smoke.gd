@@ -29,6 +29,22 @@ func _run() -> void:
 	_assert(game_match.teams[0].display_name == "Los del QA", "El nombre propio debe llegar al partido")
 	_assert(game_match.teams[0].players[0].display_name == "Arquera QA", "El roster debe conservar nombres y arquera")
 	_assert(frontend._roster_buttons.size() == 9 and frontend._roster_is_valid(), "La pared debe mostrar nueve jugadores y un quinteto válido")
+	var touch_down: InputEventScreenTouch = InputEventScreenTouch.new()
+	touch_down.index = 7
+	touch_down.pressed = true
+	touch_down.position = Vector2(100.0, 500.0)
+	game_match.input_router._unhandled_input(touch_down)
+	var touch_drag: InputEventScreenDrag = InputEventScreenDrag.new()
+	touch_drag.index = 7
+	touch_drag.position = Vector2(140.0, 500.0)
+	game_match.input_router._unhandled_input(touch_drag)
+	_assert(game_match.input_router.get_move_vector().x > 0.0, "Arrastrar hacia la derecha debe mover hacia la derecha")
+	var touch_up: InputEventScreenTouch = InputEventScreenTouch.new()
+	touch_up.index = 7
+	touch_up.pressed = false
+	touch_up.position = touch_drag.position
+	game_match.input_router._unhandled_input(touch_up)
+	_assert(game_match.input_router.get_move_vector() == Vector2.ZERO, "Soltar el dedo debe detener el movimiento táctil")
 	_assert(game_match._kickoff_countdown > 0.0 and game_match.ball.carrier != null, "El partido debe iniciar en saque con pelota asignada")
 	var elapsed_before_pause: float = game_match.elapsed
 	game_match._on_action_pressed(&"football_pause")

@@ -83,7 +83,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
 		var drag: InputEventScreenDrag = event as InputEventScreenDrag
 		if drag.index == _touch_move_index:
-			_touch_move = ((_touch_origin - drag.position) / 72.0).limit_length(1.0)
+			_touch_move = ((drag.position - _touch_origin) / 72.0).limit_length(1.0)
 			get_viewport().set_input_as_handled()
 			return
 	for action_name: StringName in ACTIONS:
