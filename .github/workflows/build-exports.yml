@@ -85,7 +85,6 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
-          ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --quit || true
           cat > ~/.config/godot/editor_settings-4.tres << EOF
           [gd_resource type="EditorSettings" format=3]
 
@@ -100,6 +99,7 @@ jobs:
 
       - name: Import project & validate scripts/scenes in Godot 4.7.2
         run: |
+          set -o pipefail
           timeout 180s ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import 2>&1 | tee godot_import.log
           timeout 90s ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --quit 2>&1 | tee godot_boot.log
           timeout 90s ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . scenes/benchmark.tscn --quit 2>&1 | tee godot_bench.log

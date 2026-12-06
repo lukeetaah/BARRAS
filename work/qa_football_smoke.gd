@@ -69,8 +69,9 @@ func _run() -> void:
 	await _press_touch_button(frontend._start_button)
 	await process_frame
 	print("FOOTBALL SMOKE STAGE: roster starts match")
-	var started_teams: Array[FootballTeam] = frontend._match.get("teams") as Array[FootballTeam] if frontend._match != null else []
-	_assert(frontend._match != null and not started_teams.is_empty() and started_teams[0].display_name == "Las del Pasaje", "La pared debe iniciar el equipo con el nombre elegido")
+	var started_match: FootballMatch = frontend._match as FootballMatch if frontend._match != null else null
+	var started_teams: Array = started_match.teams if started_match != null else []
+	_assert(started_match != null and not started_teams.is_empty() and started_teams[0].display_name == "Las del Pasaje", "La pared debe iniciar el equipo con el nombre elegido")
 	if frontend._match != null:
 		_assert(started_teams[0].players[4].display_name == "Pato · Rebote", "La pared debe enviar al partido la selección del barrio")
 		frontend._match.queue_free()
