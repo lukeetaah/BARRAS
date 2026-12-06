@@ -161,8 +161,9 @@ func build_rig(config: Dictionary) -> void:
 	# Ears and a low-poly nose give the face a readable human plane at 3/4 distance.
 	_add_capsule(head_pivot, 0.022, 0.060, Vector3(-0.082, 0.132, 0.002), Vector3.ZERO, mat_skin)
 	_add_capsule(head_pivot, 0.022, 0.060, Vector3(0.082, 0.132, 0.002), Vector3.ZERO, mat_skin)
-	_add_tapered(head_pivot, 0.014, 0.026, 0.070, Vector3(0.0, 0.132, 0.106), Vector3(PI * 0.5, 0.0, 0.0), mat_skin)
-	_add_tapered(spine, 0.115, 0.128, 0.055, Vector3(0.0, 0.485, 0.0), Vector3.ZERO, mat_collar)
+	var nose_mesh: MeshInstance3D = _add_tapered(head_pivot, 0.014, 0.026, 0.070, Vector3(0.0, 0.132, 0.106), mat_skin)
+	nose_mesh.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	_add_tapered(spine, 0.115, 0.128, 0.055, Vector3(0.0, 0.485, 0.0), mat_collar)
 
 	if beard_style == "thick_beard":
 		_add_mesh_inst(head_pivot, _cached_meshes["beard_full"] as ArrayMesh, Vector3.ZERO, mat_hair)
