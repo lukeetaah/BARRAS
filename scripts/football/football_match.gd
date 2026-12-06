@@ -33,6 +33,7 @@ var _spawn_positions: Dictionary = {}
 var _dead_ball_timer: float = 0.0
 var _restart_team_id: int = 0
 var _ai_decision_timer: float = 0.0
+var _kickoff_grace_timer: float = 0.0
 var _user_profile: Dictionary = {
 	"name": "Los del Puente",
 	"short": "PUENTE",
@@ -110,6 +111,8 @@ func _physics_process(delta: float) -> void:
 			_resume_after_foul()
 		_update_hud()
 		return
+	if _kickoff_grace_timer > 0.0:
+		_kickoff_grace_timer = maxf(0.0, _kickoff_grace_timer - delta)
 	if not match_running:
 		_update_hud()
 		return
@@ -154,6 +157,7 @@ func _start_play() -> void:
 	match_running = true
 	_status_text = "¡PITAZO!"
 	_status_timer = 0.75
+	_kickoff_grace_timer = 1.45
 	if hud != null:
 		hud.set_kickoff_prompt(false)
 	if audio != null:
@@ -232,7 +236,7 @@ func power_strike(player: FootballPlayer) -> void:
 	_trigger_special_event("REMATE TENKAI", 1.3)
 
 func tackle(player: FootballPlayer) -> void:
-	if player.sent_off or _dead_ball_timer > 0.0:
+	if player.sent_off or _dead_ball_timer > 0.0 or _kickoff_grace_timer > 0.0:
 		return
 	var opponent: FootballPlayer = _nearest_opponent(player, 1.25)
 	if opponent == null:
@@ -250,7 +254,7 @@ func tackle(player: FootballPlayer) -> void:
 			_status_text = "QUITE LIMPIO"
 
 func contact(player: FootballPlayer) -> void:
-	if player.sent_off or _dead_ball_timer > 0.0:
+	if player.sent_off or _dead_ball_timer > 0.0 or _kickoff_grace_timer > 0.0:
 		return
 	var opponent: FootballPlayer = _nearest_opponent(player, 1.45)
 	if opponent == null:
@@ -284,7 +288,7 @@ func _active_player_near_center(team_id: int) -> FootballPlayer:
 	return fallback
 
 func _register_foul(offender: FootballPlayer, victim: FootballPlayer, severity: float) -> void:
-	if _dead_ball_timer > 0.0 or not match_running:
+	if _dead_ball_timer > 0.0 or _kickoff_grace_timer > 0.0 or not match_running:
 		return
 	var dismissed: bool = false
 	if severity >= 1.55:
@@ -468,7 +472,7 @@ func _update_ai() -> void:
 				target.x = clampf(target.x, -10.5, 10.5)
 				target.z = clampf(target.z, -5.8, 5.8)
 			player.set_ai_target(target)
-			if decision_ready and player.has_ball() and player.can_make_ai_decision():
+			if decision_ready and _kickoff_grace_timer <= 0.0 and player.has_ball() and player.can_make_ai_decision():
 				player.ai_decision_cooldown = 0.55
 				var goal_distance: float = player.global_position.distance_to(Vector3(team.attack_direction * 12.0, 0.0, 0.0))
 				var pressure: FootballPlayer = _nearest_opponent(player, 2.35)
@@ -478,7 +482,7 @@ func _update_ai() -> void:
 					pass_ball(player, player.role == &"playmaker", 0.25 if player.role == &"playmaker" else 0.0)
 				elif player.role == &"striker" and goal_distance < 10.0:
 					perform_skill(player)
-			if decision_ready and carrier != null and carrier.team_id != team.team_id and player == press_target and player.global_position.distance_to(carrier.global_position) < 1.45 and player.can_make_ai_decision():
+			if decision_ready and _kickoff_grace_timer <= 0.0 and carrier != null and carrier.team_id != team.team_id and player == press_target and player.global_position.distance_to(carrier.global_position) < 1.45 and player.can_make_ai_decision():
 				player.ai_decision_cooldown = 0.7
 				player.request_tackle()
 
