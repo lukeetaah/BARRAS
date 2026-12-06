@@ -15,6 +15,10 @@ var sprint_speed: float = 7.0
 var facing: Vector3 = Vector3.RIGHT
 var formation_position: Vector3 = Vector3.ZERO
 var ai_target: Vector3 = Vector3.ZERO
+var role: StringName = &"midfielder"
+var yellow_cards: int = 0
+var sent_off: bool = false
+var ai_decision_cooldown: float = 0.0
 var match_controller: FootballMatch
 var input_router: FootballInputRouter
 
@@ -39,6 +43,7 @@ func configure(
 	formation: Vector3,
 	jersey: Color,
 	accent: Color
+	player_role: StringName = &"midfielder"
 ) -> void:
 	match_controller = controller
 	input_router = router
@@ -47,6 +52,7 @@ func configure(
 	is_goalkeeper = goalkeeper
 	formation_position = formation
 	ai_target = formation
+	role = player_role
 	move_speed = 4.15 if goalkeeper else 4.7
 	sprint_speed = 5.9 if goalkeeper else 7.0
 	_build_body()
@@ -60,6 +66,21 @@ func set_controlled(value: bool) -> void:
 func set_ai_target(target: Vector3) -> void:
 	ai_target = target
 
+func receive_yellow() -> bool:
+	if sent_off:
+		return false
+	yellow_cards += 1
+	if yellow_cards >= 2:
+		sent_off = true
+		return true
+	return false
+
+func receive_red() -> void:
+	sent_off = true
+
+func can_make_ai_decision() -> bool:
+	return ai_decision_cooldown <= 0.0 and not sent_off
+
 func has_ball() -> bool:
 	return match_controller != null and match_controller.ball != null and match_controller.ball.carrier == self
 
@@ -71,9 +92,14 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, delta * 24.0)
 		_update_visual(delta, 0.0, false)
 		return
+	if sent_off:
+		velocity = Vector3.ZERO
+		_update_visual(delta, 0.0, false)
+		return
 	_action_cooldown = maxf(0.0, _action_cooldown - delta)
 	_contact_cooldown = maxf(0.0, _contact_cooldown - delta)
 	_skill_cooldown = maxf(0.0, _skill_cooldown - delta)
+	ai_decision_cooldown = maxf(0.0, ai_decision_cooldown - delta)
 	var move_vector: Vector3 = Vector3.ZERO
 	var sprinting: bool = false
 	if is_controlled:
@@ -147,6 +173,16 @@ func request_contact() -> void:
 	if _contact_cooldown <= 0.0:
 		_contact_cooldown = 0.8
 		match_controller.contact(self)
+
+func request_trap() -> void:
+	if _action_cooldown <= 0.0:
+		_action_cooldown = 0.28
+		match_controller.trap_ball(self)
+
+func request_power_strike() -> void:
+	if _action_cooldown <= 0.0:
+		_action_cooldown = 0.65
+		match_controller.power_strike(self)
 
 func _build_body() -> void:
 	collision_layer = 1

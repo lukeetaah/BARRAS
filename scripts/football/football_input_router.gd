@@ -16,6 +16,9 @@ const ACTIONS: Array[StringName] = [
 	&"football_skill",
 	&"football_tackle",
 	&"football_contact",
+	&"football_trap",
+	&"football_power",
+	&"football_tactics",
 	&"football_pause",
 	&"football_restart",
 ]
@@ -30,6 +33,9 @@ var _bindings: Dictionary = {
 	&"football_skill": KEY_F,
 	&"football_tackle": KEY_SPACE,
 	&"football_contact": KEY_R,
+	&"football_trap": KEY_Q,
+	&"football_power": KEY_T,
+	&"football_tactics": KEY_TAB,
 	&"football_pause": KEY_ESCAPE,
 	&"football_restart": KEY_ENTER,
 }

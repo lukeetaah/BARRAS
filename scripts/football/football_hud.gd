@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal restart_requested
 signal kickoff_requested
+signal exit_requested
 
 var score_label: Label
 var clock_label: Label
@@ -10,8 +11,12 @@ var team_label: Label
 var style_label: Label
 var status_label: Label
 var controls_label: Label
+var discipline_label: Label
 var restart_button: Button
 var kickoff_button: Button
+var exit_button: Button
+var blue_team_name: String = "LOS DEL PUENTE"
+var red_team_name: String = "LA VUELTA"
 
 func _ready() -> void:
 	_build_ui()
@@ -19,11 +24,12 @@ func _ready() -> void:
 func update_match(blue_score: int, red_score: int, elapsed: float, player: FootballPlayer, style_points: int, state_text: String) -> void:
 	if score_label == null:
 		return
-	score_label.text = "LOS DEL PUENTE  %d   —   %d  LA VUELTA" % [blue_score, red_score]
+	score_label.text = "%s  %d   —   %d  %s" % [blue_team_name, blue_score, red_score, red_team_name]
 	clock_label.text = "%02d:%02d" % [int(elapsed) / 60, int(elapsed) % 60]
 	team_label.text = "JUGADOR %d   ·   AGUANTE %d%%   ·   PELOTA %s" % [player.player_number, int(player.stamina / player.max_stamina * 100.0), "CONTROLADA" if player.has_ball() else "LIBRE"]
 	style_label.text = "ESTILO  %04d" % style_points
 	status_label.text = state_text
+	discipline_label.text = "DISCIPLINA  AMARILLAS %d%s" % [player.yellow_cards, " · EXPULSADO" if player.sent_off else ""]
 
 func show_goal(text: String) -> void:
 	status_label.text = text
@@ -47,11 +53,12 @@ func _build_ui() -> void:
 	clock_label = _label(root, Vector2(565.0, 19.0), 28, Color("#f2b84b"))
 	team_label = _label(root, Vector2(36.0, 58.0), 14, Color("#a9c5bf"))
 	style_label = _label(root, Vector2(1040.0, 22.0), 20, Color("#f2b84b"))
+	discipline_label = _label(root, Vector2(890.0, 58.0), 13, Color("#d6d0c5"))
 	status_label = _label(root, Vector2(455.0, 118.0), 30, Color("#f2b84b"))
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.size = Vector2(370.0, 46.0)
 	controls_label = _label(root, Vector2(32.0, 666.0), 14, Color("#d6d0c5"))
-	controls_label.text = "WASD mover · SHIFT correr · J pase · K remate · L filtrado · I largo · F gambeta · ESPACIO quite · R carga · E cambiar"
+	controls_label.text = "WASD mover · SHIFT correr · J pase · K remate · L filtrado · I largo · F gambeta · ESPACIO quite · R carga · Q trabar · T remate especial · E cambiar"
 	restart_button = Button.new()
 	restart_button.text = "REINICIAR"
 	restart_button.position = Vector2(1110.0, 650.0)
@@ -67,6 +74,17 @@ func _build_ui() -> void:
 	kickoff_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	kickoff_button.pressed.connect(_on_kickoff_pressed)
 	root.add_child(kickoff_button)
+	exit_button = Button.new()
+	exit_button.text = "VOLVER AL MENÚ"
+	exit_button.position = Vector2(950.0, 650.0)
+	exit_button.size = Vector2(150.0, 42.0)
+	exit_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	exit_button.pressed.connect(_on_exit_pressed)
+	root.add_child(exit_button)
+
+func configure_team_names(blue_name: String, red_name: String) -> void:
+	blue_team_name = blue_name.to_upper()
+	red_team_name = red_name.to_upper()
 
 func set_kickoff_prompt(visible: bool, text: String = "EMPEZAR PARTIDO") -> void:
 	if kickoff_button == null:
@@ -88,3 +106,6 @@ func _on_restart_pressed() -> void:
 
 func _on_kickoff_pressed() -> void:
 	kickoff_requested.emit()
+
+func _on_exit_pressed() -> void:
+	exit_requested.emit()

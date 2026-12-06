@@ -4,20 +4,21 @@ BARRAS es un juego de fútbol arcade 3D de potrero: dos barras ficticias disputa
 
 ## Estado actual
 
-La rama `feat/barras-football-web` contiene el primer vertical slice offline jugable, construido sobre Godot 4.7.2 y GDScript tipado:
+La rama `feat/barras-football-web` contiene un vertical slice offline jugable, construido sobre Godot 4.7.2 y GDScript tipado:
 
+- pantalla inicial con selección de equipo, rival automático y regreso al menú;
 - cancha nocturna procedural con líneas, arcos, alambrado, tribunas y materiales porteños reutilizados;
-- dos equipos de cinco, arquero, formaciones iniciales y compañeros/rivales con IA básica;
+- dos equipos de cinco, arquero, roles de campo, apoyos de compañeros, presión rival y decisiones de pase/remate;
 - pelota con velocidad, gravedad, fricción, rebote, posesión contextual, pases y remates;
-- cambio de jugador, sprint, pase filtrado, pase largo, gambeta, quite y carga de hombro;
-- marcador, reloj, resistencia, estilo, pausa y reinicio;
+- cambio de jugador, sprint, pase filtrado, pase largo, gambeta, quite, carga, traba y remate especial;
+- saque con cuenta regresiva y pitazo, marcador, reloj, resistencia, estilo, faltas, amarillas, rojas, tiro libre, pausa y reinicio;
 - preset Web con renderer Compatibility, además de conservar los presets nativos existentes.
 
 El motor Godot 4.7.2 no está instalado en este host. Por eso el parser/runtime, el navegador, el rendimiento y la exportación Web siguen pendientes de validación reproducible con el motor real. El verificador estático sí se ejecuta localmente.
 
 ## Controles
 
-WASD o flechas mueven al jugador seleccionado. SHIFT corre, J pasa, K remata, L filtra, I ejecuta un pase largo, F gambetea, ESPACIO intenta quitar, R carga y E cambia de jugador. ENTER reinicia y ESC pausa. La capa de input mantiene una ruta equivalente para gamepad y deja el remapeo preparado.
+WASD o flechas mueven al jugador seleccionado. SHIFT corre, J pasa, K remata, L filtra, I ejecuta un pase largo, F gambetea, ESPACIO intenta quitar, R carga, Q traba, T ejecuta un remate especial y E cambia de jugador. ENTER reinicia y ESC pausa. La capa de input mantiene una ruta equivalente para gamepad y deja el remapeo preparado.
 
 ## Arquitectura
 
