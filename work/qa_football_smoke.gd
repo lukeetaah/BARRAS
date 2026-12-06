@@ -32,6 +32,36 @@ func _run() -> void:
 	_assert(frontend._roster_buttons.size() == 9 and frontend._roster_is_valid(), "La pared debe mostrar nueve jugadores y un quinteto válido")
 	root.size = Vector2i(960, 540)
 	await process_frame
+	var menu_viewport: Rect2 = Rect2(Vector2.ZERO, Vector2(root.size))
+	for card: Button in frontend._team_buttons:
+		_assert(menu_viewport.encloses(card.get_global_rect()), "Los equipos deben quedar visibles en ventana reducida")
+	for card: Button in frontend._roster_buttons:
+		_assert(menu_viewport.encloses(card.get_global_rect()), "La pared del barrio debe quedar visible en ventana reducida")
+	_assert(menu_viewport.encloses(frontend._start_button.get_global_rect()), "ENTRAR A LA CANCHITA debe quedar visible en ventana reducida")
+	root.size = Vector2i(1280, 720)
+	await process_frame
+	await _press_touch_button(frontend._roster_buttons[1])
+	_assert(not frontend._roster_is_valid() and frontend._start_button.disabled, "Sacar un jugador debe invalidar el quinteto y bloquear el inicio")
+	await _press_touch_button(frontend._roster_buttons[6])
+	_assert(frontend._roster_is_valid() and not frontend._start_button.disabled, "Elegir reemplazo debe habilitar el inicio si conserva arquera")
+	frontend._team_name_edit.text = "Las del Pasaje"
+	frontend._team_name_edit.text_changed.emit(frontend._team_name_edit.text)
+	await _press_touch_button(frontend._team_buttons[1])
+	await _press_touch_button(frontend._start_button)
+	await process_frame
+	_assert(frontend._match != null and frontend._match.teams[0].display_name == "Las del Pasaje", "La pared debe iniciar el equipo con el nombre elegido")
+	if frontend._match != null:
+		_assert(frontend._match.teams[0].players[4].display_name == "Pato · Rebote", "La pared debe enviar al partido la selección del barrio")
+		frontend._match.queue_free()
+		frontend._match = null
+	var kickoff_carrier: FootballPlayer = game_match.ball.carrier
+	game_match._update_hud()
+	_assert(game_match.hud.pass_button.disabled and game_match.hud.pass_button.text == "ESPERAR SAQUE", "Los botones deben explicar y bloquear el saque pendiente")
+	game_match._on_mobile_pass()
+	game_match._on_mobile_shoot()
+	_assert(game_match.ball.carrier == kickoff_carrier, "PASE y PATEAR táctiles deben respetar el saque")
+	root.size = Vector2i(960, 540)
+	await process_frame
 	var narrow_viewport: Rect2 = Rect2(Vector2.ZERO, Vector2(root.size))
 	_assert(narrow_viewport.encloses(game_match.hud.pass_button.get_global_rect()), "PASE debe permanecer visible al achicar la ventana")
 	_assert(narrow_viewport.encloses(game_match.hud.shoot_button.get_global_rect()), "PATEAR debe permanecer visible al achicar la ventana")
@@ -56,10 +86,35 @@ func _run() -> void:
 	touch_up.position = touch_drag.position
 	game_match.input_router._unhandled_input(touch_up)
 	_assert(game_match.input_router.get_move_vector() == Vector2.ZERO, "Soltar el dedo debe detener el movimiento táctil")
+	_assert(game_match.input_router.get_touch_aim_vector().x > 0.0, "Soltar el dedo debe conservar brevemente la dirección del pase/remate")
+	game_match.input_router._unhandled_input(touch_down)
+	game_match.input_router._unhandled_input(touch_drag)
+	var canceled_touch: InputEventScreenTouch = InputEventScreenTouch.new()
+	canceled_touch.index = 7
+	canceled_touch.pressed = false
+	var supports_touch_cancel: bool = "canceled" in canceled_touch
+	if supports_touch_cancel:
+		canceled_touch.set("canceled", true)
+	canceled_touch.position = touch_drag.position
+	if supports_touch_cancel:
+		game_match.input_router._unhandled_input(canceled_touch)
+	else:
+		game_match.input_router.reset_touch_input()
+	_assert(game_match.input_router.get_move_vector() == Vector2.ZERO, "Cancelar el toque debe limpiar el movimiento táctil")
+	_assert(game_match.input_router.get_touch_aim_vector() == Vector2.ZERO, "Cancelar el toque debe borrar también el apuntado retenido")
 	_assert(game_match._kickoff_countdown > 0.0 and game_match.ball.carrier != null, "El partido debe iniciar en saque con pelota asignada")
 	var elapsed_before_pause: float = game_match.elapsed
 	game_match._on_action_pressed(&"football_pause")
 	_assert(game_match._paused and not game_match.is_simulation_active(), "Pausa debe frenar la simulación")
+	game_match._update_hud()
+	_assert(game_match.hud.shoot_button.disabled and game_match.hud.shoot_button.text == "PAUSA", "Los botones deben explicar y bloquear la pausa")
+	var paused_selection: FootballPlayer = game_match.selected_player
+	game_match.ball.set_carrier(game_match.teams[1].players[2])
+	game_match._physics_process(0.016)
+	_assert(game_match.selected_player == paused_selection, "El auto-cambio no debe cambiar de jugador durante la pausa")
+	game_match._on_mobile_pass()
+	game_match._on_mobile_shoot()
+	_assert(game_match.ball.carrier == game_match.teams[1].players[2], "PASE y PATEAR táctiles deben respetar la pausa")
 	await create_timer(0.35).timeout
 	_assert(is_equal_approx(game_match.elapsed, elapsed_before_pause), "El reloj no debe avanzar durante pausa")
 	game_match._on_action_pressed(&"football_pause")
@@ -68,35 +123,80 @@ func _run() -> void:
 	_assert(game_match._tactic_index == 1, "El control táctico debe cambiar el plan")
 	game_match._on_action_pressed(&"football_restart")
 	_assert(game_match._kickoff_countdown <= 0.0 and game_match.match_running, "ENTER debe ejecutar el saque pendiente")
+	var loose_ball_chaser: FootballPlayer = game_match.selected_player
+	game_match.ball.reset_at(loose_ball_chaser.global_position + Vector3(4.0, 0.0, 0.0))
+	game_match._sync_smart_player_selection()
+	game_match._on_mobile_pass()
+	_assert(game_match.selected_player._auto_chase_ball, "RECUPERAR debe ordenar una carrera asistida hacia la pelota suelta")
+	var ball_chaser: FootballPlayer = game_match.selected_player
+	game_match.ball.reset_at(ball_chaser.global_position - ball_chaser.facing * 0.72)
+	game_match.try_collect_ball(ball_chaser)
+	_assert(game_match.ball.carrier == ball_chaser and game_match._user_ball_carrier() == ball_chaser, "La jugadora controlada debe poder levantar la pelota incluso si le queda detrás")
+	game_match.ball.set_carrier(game_match.teams[1].players[2])
+	game_match._sync_smart_player_selection()
+	game_match._update_hud()
+	_assert(game_match.selected_player.team_id == 0 and not game_match.selected_player.is_goalkeeper, "Perder la pelota debe seleccionar automáticamente una defensora de campo")
+	_assert(game_match.hud.pass_button.text == "CARGAR" and game_match.hud.shoot_button.text == "QUITAR", "Los dos botones móviles deben explicar su acción defensiva")
+	game_match.ball.set_carrier(game_match.selected_player)
+	game_match._sync_smart_player_selection()
+	game_match._update_hud()
+	_assert(game_match.hud.pass_button.text == "PASE" and game_match.hud.shoot_button.text == "PATEAR", "Los botones móviles deben volver a pase/remate al recuperar la pelota")
 	var first_selected: FootballPlayer = game_match.selected_player
+	_assert(first_selected._selection_marker != null and first_selected._selection_marker.visible, "El jugador activo debe tener un marcador visible")
 	var wheel_down: InputEventMouseButton = InputEventMouseButton.new()
 	wheel_down.button_index = MOUSE_BUTTON_WHEEL_DOWN
 	wheel_down.pressed = true
-	game_match.input_router._unhandled_input(wheel_down)
+	Input.parse_input_event(wheel_down)
+	await process_frame
 	_assert(game_match.selected_player != first_selected and game_match.selected_player.is_controlled, "La rueda del mouse debe cambiar el jugador controlado")
+	_assert(not first_selected._selection_marker.visible and game_match.selected_player._selection_marker.visible, "El marcador visual debe seguir el cambio de jugador")
 	var selected_after_wheel: FootballPlayer = game_match.selected_player
 	game_match._on_action_pressed(&"football_switch")
 	_assert(game_match.selected_player != selected_after_wheel, "E debe seguir cambiando el jugador")
+	var aim_down: InputEventScreenTouch = InputEventScreenTouch.new()
+	aim_down.index = 9
+	aim_down.pressed = true
+	aim_down.position = Vector2(128.0, 600.0)
+	game_match.input_router._unhandled_input(aim_down)
+	var aim_drag: InputEventScreenDrag = InputEventScreenDrag.new()
+	aim_drag.index = 9
+	aim_drag.position = aim_down.position + Vector2(0.0, 40.0)
+	game_match.input_router._unhandled_input(aim_drag)
 	var left_click: InputEventMouseButton = InputEventMouseButton.new()
 	left_click.button_index = MOUSE_BUTTON_LEFT
 	left_click.pressed = true
 	left_click.position = game_match.get_viewport().get_visible_rect().size * 0.5
 	game_match.ball.set_carrier(game_match.selected_player)
-	game_match.input_router._unhandled_input(left_click)
+	await _click_mouse_button(left_click)
 	_assert(game_match.ball.carrier == null, "Click izquierdo debe ejecutar un pase dirigido")
 	var right_click: InputEventMouseButton = InputEventMouseButton.new()
 	right_click.button_index = MOUSE_BUTTON_RIGHT
 	right_click.pressed = true
 	right_click.position = game_match.get_viewport().get_visible_rect().size * 0.5
 	game_match.ball.set_carrier(game_match.selected_player)
-	game_match.input_router._unhandled_input(right_click)
+	await _click_mouse_button(right_click)
 	_assert(game_match.ball.carrier == null, "Click derecho debe patear hacia el arco apuntado")
 	game_match.ball.set_carrier(game_match.selected_player)
-	game_match.hud.pass_button.pressed.emit()
-	_assert(game_match.ball.carrier == null, "El botón PASE debe soltar la pelota")
+	await _press_touch_button(game_match.hud.pass_button)
+	_assert(game_match.ball.carrier == null and game_match.ball.velocity.z > 0.0, "El botón PASE debe soltar la pelota en la dirección del arrastre")
+	var release_touch: InputEventScreenTouch = InputEventScreenTouch.new()
+	release_touch.index = 9
+	release_touch.pressed = false
+	release_touch.position = aim_drag.position
+	game_match.input_router._unhandled_input(release_touch)
+	var aim_up: InputEventScreenTouch = InputEventScreenTouch.new()
+	aim_up.index = 9
+	aim_up.pressed = true
+	aim_up.position = Vector2(128.0, 600.0)
+	game_match.input_router._unhandled_input(aim_up)
+	var shot_drag: InputEventScreenDrag = InputEventScreenDrag.new()
+	shot_drag.index = 9
+	shot_drag.position = aim_up.position + Vector2(0.0, -40.0)
+	game_match.input_router._unhandled_input(shot_drag)
 	game_match.ball.set_carrier(game_match.selected_player)
-	game_match.hud.shoot_button.pressed.emit()
-	_assert(game_match.ball.carrier == null, "El botón PATEAR debe ejecutar el remate")
+	await _press_touch_button(game_match.hud.shoot_button)
+	_assert(game_match.ball.carrier == null and game_match.ball.velocity.z < 0.0, "El botón PATEAR debe orientar el remate según el arrastre")
+	game_match.input_router._unhandled_input(release_touch)
 	game_match._check_goal()
 	game_match.ball.reset_at(Vector3(12.4, 0.24, 0.0))
 	game_match.ball.velocity = Vector3(3.0, 0.0, 0.0)
@@ -119,3 +219,22 @@ func _assert(condition: bool, message: String) -> void:
 	_failed = true
 	push_error("FOOTBALL SMOKE QA FAILED: " + message)
 	quit(1)
+
+func _press_touch_button(button: Button) -> void:
+	var touch: InputEventScreenTouch = InputEventScreenTouch.new()
+	touch.index = 11
+	touch.pressed = true
+	touch.position = button.get_global_rect().get_center()
+	Input.parse_input_event(touch)
+	await process_frame
+	touch.pressed = false
+	Input.parse_input_event(touch)
+	await process_frame
+
+func _click_mouse_button(mouse: InputEventMouseButton) -> void:
+	Input.parse_input_event(mouse)
+	await process_frame
+	var release: InputEventMouseButton = mouse.duplicate() as InputEventMouseButton
+	release.pressed = false
+	Input.parse_input_event(release)
+	await process_frame

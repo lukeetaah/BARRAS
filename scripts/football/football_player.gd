@@ -3,6 +3,7 @@ extends CharacterBody3D
 
 const GRAVITY: float = 24.0
 const RIG_SCRIPT: Script = preload("res://scripts/actors/humanoid_rig.gd")
+static var _selection_marker_material: StandardMaterial3D
 
 var team_id: int = 0
 var player_number: int = 1
@@ -28,6 +29,7 @@ var input_router: FootballInputRouter
 
 var _rig: HumanoidRig
 var _web_visual_root: Node3D
+var _selection_marker: MeshInstance3D
 var _web_left_leg: Node3D
 var _web_right_leg: Node3D
 var _web_left_arm: Node3D
@@ -39,6 +41,7 @@ var _shot_cooldown: float = 0.0
 var _contact_cooldown: float = 0.0
 var _skill_cooldown: float = 0.0
 var _last_move: Vector3 = Vector3.RIGHT
+var _auto_chase_ball: bool = false
 
 func configure(
 	controller: FootballMatch,
@@ -72,11 +75,18 @@ func configure(
 
 func set_controlled(value: bool) -> void:
 	is_controlled = value
+	if not value:
+		_auto_chase_ball = false
 	if _rig != null:
 		_rig.set_aura_intensity(0.65 if value else 0.0)
+	if _selection_marker != null:
+		_selection_marker.visible = value
 
 func set_ai_target(target: Vector3) -> void:
 	ai_target = target
+
+func set_auto_chase_ball(enabled: bool) -> void:
+	_auto_chase_ball = enabled
 
 func receive_yellow() -> bool:
 	if sent_off:
@@ -118,8 +128,15 @@ func _physics_process(delta: float) -> void:
 	var sprinting: bool = false
 	if is_controlled:
 		var input_vector: Vector2 = input_router.get_move_vector()
-		move_vector = Vector3(input_vector.x, 0.0, input_vector.y)
-		sprinting = input_router.is_sprinting() and move_vector.length_squared() > 0.02
+		if input_vector.length_squared() > 0.02:
+			_auto_chase_ball = false
+			move_vector = Vector3(input_vector.x, 0.0, input_vector.y)
+		elif _auto_chase_ball and match_controller.ball.carrier == null:
+			move_vector = match_controller.ball.global_position - global_position
+			move_vector.y = 0.0
+		elif match_controller.ball.carrier != null:
+			_auto_chase_ball = false
+		sprinting = (input_router.is_sprinting() or _auto_chase_ball) and move_vector.length_squared() > 0.02
 	else:
 		move_vector = ai_target - global_position
 		move_vector.y = 0.0
@@ -151,25 +168,25 @@ func _physics_process(delta: float) -> void:
 	match_controller.try_collect_ball(self)
 	_update_visual(delta, move_vector.length(), sprinting)
 
-func request_pass() -> void:
-	if _pass_cooldown <= 0.0:
+func request_pass(aim_position: Vector3 = Vector3.INF) -> void:
+	if has_ball() and _pass_cooldown <= 0.0:
 		_pass_cooldown = 0.12
-		match_controller.pass_ball(self, false, 0.0)
+		match_controller.pass_ball(self, false, 0.0, aim_position)
 
 func request_through_pass() -> void:
-	if _pass_cooldown <= 0.0:
+	if has_ball() and _pass_cooldown <= 0.0:
 		_pass_cooldown = 0.2
 		match_controller.pass_ball(self, true, 0.25)
 
 func request_cross() -> void:
-	if _pass_cooldown <= 0.0:
+	if has_ball() and _pass_cooldown <= 0.0:
 		_pass_cooldown = 0.24
 		match_controller.pass_ball(self, false, 0.7)
 
-func request_shot() -> void:
-	if _shot_cooldown <= 0.0:
+func request_shot(aim_position: Vector3 = Vector3.INF) -> void:
+	if has_ball() and _shot_cooldown <= 0.0:
 		_shot_cooldown = 0.24
-		match_controller.shoot_ball(self)
+		match_controller.shoot_ball(self, aim_position)
 
 func request_skill() -> void:
 	if _skill_cooldown > 0.0:
@@ -231,6 +248,7 @@ func _build_visual(jersey: Color, accent: Color) -> void:
 		"beard_style": "stubble",
 		"jersey_pattern": "vertical_stripes" if team_id == 1 else "horizontal_band",
 	})
+	_build_selection_marker()
 
 func _build_web_visual(jersey: Color, accent: Color) -> void:
 	_web_visual_root = Node3D.new()
@@ -266,6 +284,27 @@ func _build_web_visual(jersey: Color, accent: Color) -> void:
 	_web_right_arm.position = Vector3(0.36, 1.18, 0.0)
 	_web_visual_root.add_child(_web_right_arm)
 	_web_right_arm.add_child(_web_capsule(accent_material, 0.075, 0.52, Vector3(0.0, -0.22, 0.0)))
+	_build_selection_marker()
+
+func _build_selection_marker() -> void:
+	if _selection_marker_material == null:
+		_selection_marker_material = StandardMaterial3D.new()
+		_selection_marker_material.albedo_color = Color("#ffd166")
+		_selection_marker_material.emission_enabled = true
+		_selection_marker_material.emission = Color("#e5a928")
+		_selection_marker_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_selection_marker = MeshInstance3D.new()
+	_selection_marker.name = "IndicadorJugadorControlado"
+	var ring: TorusMesh = TorusMesh.new()
+	ring.inner_radius = 0.43
+	ring.outer_radius = 0.52
+	ring.rings = 8
+	ring.ring_segments = 20
+	_selection_marker.mesh = ring
+	_selection_marker.material_override = _selection_marker_material
+	_selection_marker.position.y = 0.055
+	_selection_marker.visible = is_controlled
+	add_child(_selection_marker)
 
 func _web_box(material: StandardMaterial3D, size: Vector3, pos: Vector3) -> MeshInstance3D:
 	var instance: MeshInstance3D = MeshInstance3D.new()

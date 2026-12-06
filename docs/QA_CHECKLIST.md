@@ -7,6 +7,7 @@
 - [x] El verificador estático pasa sobre scripts, escenas, referencias, clases y documentos.
 - [x] El smoke gameplay de Godot 4.7.2 valida 5v5, pared de selección, nombre/plantel, saque, pausa/reloj, táctica, marcador/gol y reinicio (run `47671553549`).
 - [x] El smoke gameplay valida rueda del mouse, click izquierdo/derecho y que PASE/PATEAR suelten la pelota al accionarlos consecutivamente (run `47671553549`).
+- [ ] Smoke ampliado en `work/qa_football_smoke.gd`: pared y nombre personalizados, hit testing táctil, límite de acciones durante saque/pausa, aim retenido/cancelado, captura de pelota por detrás, cambio contextual defensivo, recuperación asistida, marcador visible y HUD/pared en 960×540 (pendiente CI con Godot 4.7.2 tras push).
 - [x] No hay permisos Android de Internet ni archivos de servicios externos agregados.
 - [x] `scenes/main.tscn` referencia la escena de fútbol y sus recursos existen.
 
@@ -20,6 +21,7 @@
 - [ ] Confirmar IA de compañeros, rivales y arquero.
 - [ ] Convertir un gol, observar marcador/reloj y reiniciar con ENTER o botón.
 - [ ] Probar 16:9 y 20:9; revisar que el HUD no invada safe areas.
+- [ ] Probar orientación vertical real en Android; el ajuste del menú preserva el lienzo 16:9 y no sustituye una prueba de ergonomía táctil en vertical.
 
 ## Web
 

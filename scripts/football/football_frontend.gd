@@ -39,6 +39,8 @@ var _start_button: Button
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_menu()
+	resized.connect(_layout_menu)
+	_layout_menu()
 
 func _build_menu() -> void:
 	_menu_backdrop = Control.new()
@@ -54,7 +56,8 @@ func _build_menu() -> void:
 	stripe.size = Vector2(1280.0, 160.0)
 	_menu_backdrop.add_child(stripe)
 	_menu_root = Control.new()
-	_menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_menu_root.size = Vector2(1280.0, 720.0)
 	add_child(_menu_root)
 	var eyebrow: Label = _label("BARRAS · FÚTBOL DE POTRERO", Vector2(74.0, 58.0), Vector2(700.0, 34.0), 16, Color("#f2b84b"))
 	_menu_root.add_child(eyebrow)
@@ -101,8 +104,7 @@ func _build_menu() -> void:
 		var row: int = index / 3
 		roster_button.position = Vector2(98.0 + float(column) * 190.0, 522.0 + float(row) * 48.0)
 		roster_button.size = Vector2(178.0, 44.0)
-		roster_button.text = "%s\n%s" % [String(player_data["name"]), String(player_data["role"])]
-		roster_button.add_theme_font_size_override("font_size", 12)
+		roster_button.text = ""
 		var portrait: NeighborhoodPortrait = NeighborhoodPortrait.new()
 		portrait.position = Vector2(4.0, 2.0)
 		portrait.size = Vector2(38.0, 40.0)
@@ -110,6 +112,14 @@ func _build_menu() -> void:
 		portrait.shirt = Color(_profiles[0]["primary"]) if index % 2 == 0 else Color(_profiles[1]["primary"])
 		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		roster_button.add_child(portrait)
+		var player_label: Label = Label.new()
+		player_label.position = Vector2(45.0, 4.0)
+		player_label.size = Vector2(128.0, 36.0)
+		player_label.text = "%s\n%s" % [String(player_data["name"]), String(player_data["role"])]
+		player_label.add_theme_font_size_override("font_size", 11)
+		player_label.add_theme_color_override("font_color", Color("#f5efe2"))
+		player_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		roster_button.add_child(player_label)
 		roster_button.pressed.connect(_on_roster_selected.bind(index))
 		_menu_root.add_child(roster_button)
 		_roster_buttons.append(roster_button)
@@ -124,6 +134,16 @@ func _build_menu() -> void:
 	_menu_root.add_child(footer)
 	_on_team_selected(0)
 	_update_roster_buttons()
+
+func _layout_menu() -> void:
+	if _menu_root == null:
+		return
+	var viewport_size: Vector2 = get_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return
+	var factor: float = minf(viewport_size.x / 1280.0, viewport_size.y / 720.0)
+	_menu_root.scale = Vector2.ONE * factor
+	_menu_root.position = (viewport_size - Vector2(1280.0, 720.0) * factor) * 0.5
 
 func _on_team_selected(index: int) -> void:
 	_selected_team = clampi(index, 0, _profiles.size() - 1)
