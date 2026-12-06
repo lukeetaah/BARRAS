@@ -21,6 +21,7 @@ on:
       - "icon.svg"
       - "scenes/**"
       - "scripts/**"
+      - "work/qa_football_smoke.gd"
       - ".github/workflows/build-exports.yml"
 
 jobs:
