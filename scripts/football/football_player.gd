@@ -42,7 +42,7 @@ func configure(
 	goalkeeper: bool,
 	formation: Vector3,
 	jersey: Color,
-	accent: Color
+	accent: Color,
 	player_role: StringName = &"midfielder"
 ) -> void:
 	match_controller = controller
