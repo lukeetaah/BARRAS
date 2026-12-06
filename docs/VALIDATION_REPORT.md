@@ -92,3 +92,12 @@ La base de BARRAS compila limpia en **Godot 4.7.2 estable** y cuenta con builds 
 - La exportación `Web` completó correctamente y el artefacto remoto `BARRAS-web` quedó disponible, con digest SHA-256 `393de642ba3ebd8193def4287fabeb9619f74e00242ab8b0edf86c1654ecd722`.
 - El preset Web usa `outputs/web/index.html`, renderer Compatibility/WebGL 2 y soporte de hilos desactivado para el objetivo browser.
 - No se declara aún prueba interactiva en Chrome/Edge/Firefox ni GPU/hardware real: el CI verificó el pipeline de exportación, no el playtest gráfico de un navegador.
+
+## Actualización de trabajo — 2026-12-06 — Jugabilidad de barrio y publicación final
+
+- El comité de diseño/QA detectó y se corrigió la selección incompleta de plantel, la pausa ambigua, la selección de expulsados, la roja directa inalcanzable, la falta de disciplina visible y el envío excesivo de archivos a Vercel.
+- El menú permite nombrar la barra, elegir cinco de nueve jugadores del barrio con arquera obligatoria y muestra las reservas sentadas al costado de la cancha. El plan táctico, los roles, la calidad de control/decisión, las faltas y la física de curva quedan en la misma capa offline.
+- GitHub Actions run `47668553972` sobre `2d33534` terminó en **success** con Godot `4.7.2.stable.official`; el artefacto `BARRAS-web` fue `15995188877` y su `index.pck` mide `395516` bytes.
+- Se publicó producción con Vercel deployment `dpl_Es3Pc6QiVg5HW9fo5K3Maq5HAajQ` y alias `https://barras-chi.vercel.app`.
+- Verificación HTTP posterior: `/web/index.html` respondió `200`, `/web/index.pck` respondió `200`, y el tamaño servido/declarado coincidió en `395516` bytes.
+- Esto confirma compilación, exportación y entrega del bundle; no se presenta como sustituto de un playtest gráfico interactivo en cada navegador o hardware físico.
