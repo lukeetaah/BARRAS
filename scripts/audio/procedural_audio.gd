@@ -26,6 +26,7 @@ func _ready() -> void:
 	_streams[&"clue"] = _synth_tone(0.045, 1180.0, 940.0, 0.24)
 	_streams[&"alert"] = _synth_dissonance(0.24, 73.4, 77.8, 0.30)
 	_streams[&"step"] = _synth_impact(0.032, 95.0, 52.0, 0.14)
+	_streams[&"whistle"] = _synth_whistle(0.62, 1760.0, 2140.0, 0.46)
 
 func set_muted(value: bool) -> void:
 	muted = value
@@ -102,6 +103,21 @@ func _synth_dissonance(duration_s: float, f1: float, f2: float, amp: float) -> A
 		p2 += TAU * f2 / float(SAMPLE_RATE)
 		var sample: float = clampf((sin(p1) + sin(p2)) * 0.5 * env * amp, -1.0, 1.0)
 		_write_pcm16(pcm, i, sample)
+	return _wrap_wav(pcm)
+
+func _synth_whistle(duration_s: float, f_start: float, f_end: float, amp: float) -> AudioStreamWAV:
+	var count: int = maxi(1, roundi(duration_s * float(SAMPLE_RATE)))
+	var pcm: PackedByteArray = PackedByteArray()
+	pcm.resize(count * 2)
+	var phase: float = 0.0
+	for i: int in range(count):
+		var t: float = float(i) / float(count)
+		var envelope: float = sin(clampf(t, 0.0, 1.0) * PI) ** 0.42
+		var vibrato: float = sin(t * TAU * 7.0) * 24.0
+		var frequency: float = lerpf(f_start, f_end, t) + vibrato
+		phase += TAU * frequency / float(SAMPLE_RATE)
+		var harmonic: float = sin(phase) * 0.78 + sin(phase * 2.01) * 0.16 + sin(phase * 3.0) * 0.06
+		_write_pcm16(pcm, i, clampf(harmonic * envelope * amp, -1.0, 1.0))
 	return _wrap_wav(pcm)
 
 func _write_pcm16(buffer: PackedByteArray, index: int, value: float) -> void:

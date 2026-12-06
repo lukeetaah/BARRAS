@@ -5,6 +5,7 @@ const FIELD_LENGTH: float = 24.0
 const FIELD_WIDTH: float = 15.0
 const GOAL_WIDTH: float = 3.6
 const MATCH_DURATION: float = 180.0
+const KICKOFF_COUNTDOWN: float = 3.0
 
 static var _shared_materials: Dictionary = {}
 
@@ -12,14 +13,18 @@ var input_router: FootballInputRouter
 var ball: FootballBall
 var camera_rig: FootballCamera
 var hud: FootballHud
+var audio: ProceduralAudio
 var teams: Array[FootballTeam] = []
 var players: Array[FootballPlayer] = []
 var selected_player: FootballPlayer
 var elapsed: float = 0.0
 var style_points: int = 0
-var match_running: bool = true
+var match_running: bool = false
 var _ai_tick: float = 0.0
 var _goal_pause: float = 0.0
+var _kickoff_countdown: float = KICKOFF_COUNTDOWN
+var _kickoff_team_id: int = 0
+var _status_timer: float = 0.0
 var _status_text: String = ""
 var _spawn_positions: Dictionary = {}
 
@@ -38,6 +43,9 @@ func _ready() -> void:
 	input_router = FootballInputRouter.new()
 	add_child(input_router)
 	input_router.action_pressed.connect(_on_action_pressed)
+	audio = ProceduralAudio.new()
+	audio.name = "AudioDelPartido"
+	add_child(audio)
 	_build_pitch()
 	_build_teams()
 	_build_ball()
@@ -45,16 +53,30 @@ func _ready() -> void:
 	hud = FootballHud.new()
 	add_child(hud)
 	hud.restart_requested.connect(restart_match)
-	_status_text = "PARTIDO RÁPIDO · LA PELOTA MANDA"
+	hud.kickoff_requested.connect(_on_kickoff_requested)
+	_begin_kickoff(0)
 
 func _physics_process(delta: float) -> void:
+	if _status_timer > 0.0:
+		_status_timer -= delta
+		if _status_timer <= 0.0 and _kickoff_countdown <= 0.0 and _goal_pause <= 0.0:
+			_status_text = ""
+	if _kickoff_countdown > 0.0:
+		_kickoff_countdown -= delta
+		if _kickoff_countdown > 0.0:
+			_status_text = "SAQUE EN %d" % ceili(_kickoff_countdown)
+		else:
+			_start_play()
+		_update_hud()
+		return
 	if not match_running:
+		_update_hud()
 		return
 	if _goal_pause > 0.0:
 		_goal_pause -= delta
 		if _goal_pause <= 0.0:
-			_status_text = ""
-			_reset_positions()
+			_begin_kickoff(_kickoff_team_id)
+		_update_hud()
 		return
 	elapsed = minf(MATCH_DURATION, elapsed + delta)
 	_ai_tick -= delta
@@ -65,11 +87,43 @@ func _physics_process(delta: float) -> void:
 	if elapsed >= MATCH_DURATION:
 		match_running = false
 		_status_text = "FINAL · ENTER O REINICIAR"
-	if hud != null and selected_player != null:
+	_update_hud()
+
+func _update_hud() -> void:
+	if hud != null and selected_player != null and not teams.is_empty():
 		hud.update_match(teams[0].score, teams[1].score, elapsed, selected_player, style_points, _status_text)
 
+func _begin_kickoff(team_id: int) -> void:
+	_kickoff_team_id = clampi(team_id, 0, 1)
+	match_running = false
+	_goal_pause = 0.0
+	_kickoff_countdown = KICKOFF_COUNTDOWN
+	_status_timer = 0.0
+	_reset_positions()
+	var kickoff_player: FootballPlayer = teams[_kickoff_team_id].players[3]
+	ball.set_carrier(kickoff_player)
+	_status_text = "SAQUE EN %d" % ceili(_kickoff_countdown)
+	if hud != null:
+		hud.set_kickoff_prompt(true)
+
+func _start_play() -> void:
+	if match_running:
+		return
+	match_running = true
+	_status_text = "¡PITAZO!"
+	_status_timer = 0.75
+	if hud != null:
+		hud.set_kickoff_prompt(false)
+	if audio != null:
+		audio.play_sfx(&"whistle", 1.0)
+
+func _on_kickoff_requested() -> void:
+	if _kickoff_countdown > 0.0:
+		_kickoff_countdown = 0.0
+		_start_play()
+
 func try_collect_ball(player: FootballPlayer) -> void:
-	if ball == null or ball.carrier != null or _goal_pause > 0.0:
+	if ball == null or ball.carrier != null or _goal_pause > 0.0 or _kickoff_countdown > 0.0:
 		return
 	if player.global_position.distance_to(ball.global_position) > 1.12:
 		return
@@ -134,10 +188,7 @@ func restart_match() -> void:
 	teams[1].score = 0
 	elapsed = 0.0
 	style_points = 0
-	match_running = true
-	_goal_pause = 0.0
-	_status_text = "PARTIDO RÁPIDO · LA PELOTA MANDA"
-	_reset_positions()
+	_begin_kickoff(0)
 
 func _on_action_pressed(action_name: StringName) -> void:
 	if action_name == &"football_pause":
@@ -147,7 +198,7 @@ func _on_action_pressed(action_name: StringName) -> void:
 	if action_name == &"football_restart":
 		restart_match()
 		return
-	if selected_player == null or not match_running:
+	if selected_player == null or not match_running or _kickoff_countdown > 0.0:
 		return
 	match action_name:
 		&"football_pass": selected_player.request_pass()
@@ -168,8 +219,8 @@ func _build_teams() -> void:
 	red.configure(1, "La Vuelta", Color("#8e3030"), Color("#f2b84b"), -1.0)
 	add_child(red)
 	teams.append(red)
-	var blue_positions: Array[Vector3] = [Vector3(-10.0, 0.0, 0.0), Vector3(-7.0, 0.0, -4.0), Vector3(-5.0, 0.0, 4.0), Vector3(-2.0, 0.0, -2.2), Vector3(-2.0, 0.0, 2.2)]
-	var red_positions: Array[Vector3] = [Vector3(10.0, 0.0, 0.0), Vector3(7.0, 0.0, 4.0), Vector3(5.0, 0.0, -4.0), Vector3(2.0, 0.0, 2.2), Vector3(2.0, 0.0, -2.2)]
+	var blue_positions: Array[Vector3] = [Vector3(-10.0, 0.0, 0.0), Vector3(-7.0, 0.0, -4.0), Vector3(-5.0, 0.0, 4.0), Vector3(-0.9, 0.0, 0.0), Vector3(-2.0, 0.0, 2.2)]
+	var red_positions: Array[Vector3] = [Vector3(10.0, 0.0, 0.0), Vector3(7.0, 0.0, 4.0), Vector3(5.0, 0.0, -4.0), Vector3(0.9, 0.0, 0.0), Vector3(2.0, 0.0, -2.2)]
 	for index: int in range(5):
 		_spawn_player(blue, index, blue_positions[index], index == 0)
 		_spawn_player(red, index, red_positions[index], index == 0)
@@ -267,7 +318,9 @@ func _check_goal() -> void:
 		return
 	teams[scoring_team].score += 1
 	_goal_pause = 2.2
+	_kickoff_team_id = 1 - scoring_team
 	_status_text = "¡GOL DE %s!" % teams[scoring_team].display_name.to_upper()
+	_status_timer = _goal_pause
 	if hud != null:
 		hud.show_goal(_status_text)
 

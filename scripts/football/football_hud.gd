@@ -2,6 +2,7 @@ class_name FootballHud
 extends CanvasLayer
 
 signal restart_requested
+signal kickoff_requested
 
 var score_label: Label
 var clock_label: Label
@@ -10,6 +11,7 @@ var style_label: Label
 var status_label: Label
 var controls_label: Label
 var restart_button: Button
+var kickoff_button: Button
 
 func _ready() -> void:
 	_build_ui()
@@ -57,6 +59,20 @@ func _build_ui() -> void:
 	restart_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	restart_button.pressed.connect(_on_restart_pressed)
 	root.add_child(restart_button)
+	kickoff_button = Button.new()
+	kickoff_button.text = "EMPEZAR PARTIDO"
+	kickoff_button.position = Vector2(500.0, 176.0)
+	kickoff_button.size = Vector2(280.0, 54.0)
+	kickoff_button.add_theme_font_size_override("font_size", 20)
+	kickoff_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	kickoff_button.pressed.connect(_on_kickoff_pressed)
+	root.add_child(kickoff_button)
+
+func set_kickoff_prompt(visible: bool, text: String = "EMPEZAR PARTIDO") -> void:
+	if kickoff_button == null:
+		return
+	kickoff_button.visible = visible
+	kickoff_button.text = text
 
 func _label(parent: Control, at: Vector2, font_size: int, color: Color) -> Label:
 	var label: Label = Label.new()
@@ -69,3 +85,6 @@ func _label(parent: Control, at: Vector2, font_size: int, color: Color) -> Label
 
 func _on_restart_pressed() -> void:
 	restart_requested.emit()
+
+func _on_kickoff_pressed() -> void:
+	kickoff_requested.emit()
