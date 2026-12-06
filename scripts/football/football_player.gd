@@ -19,6 +19,12 @@ var match_controller: FootballMatch
 var input_router: FootballInputRouter
 
 var _rig: HumanoidRig
+var _web_visual_root: Node3D
+var _web_left_leg: Node3D
+var _web_right_leg: Node3D
+var _web_left_arm: Node3D
+var _web_right_arm: Node3D
+var _web_stride_phase: float = 0.0
 var _action_cooldown: float = 0.0
 var _contact_cooldown: float = 0.0
 var _skill_cooldown: float = 0.0
@@ -154,6 +160,9 @@ func _build_body() -> void:
 	add_child(collider)
 
 func _build_visual(jersey: Color, accent: Color) -> void:
+	if OS.has_feature("web"):
+		_build_web_visual(jersey, accent)
+		return
 	_rig = RIG_SCRIPT.new() as HumanoidRig
 	_rig.name = "JugadorProcedural"
 	_rig.position.y = 0.04
@@ -170,12 +179,87 @@ func _build_visual(jersey: Color, accent: Color) -> void:
 		"jersey_pattern": "vertical_stripes" if team_id == 1 else "horizontal_band",
 	})
 
+func _build_web_visual(jersey: Color, accent: Color) -> void:
+	_web_visual_root = Node3D.new()
+	_web_visual_root.name = "JugadorWebLiviano"
+	add_child(_web_visual_root)
+	var body_material: StandardMaterial3D = FootballMatch.make_shared_material(jersey, 0.88)
+	var accent_material: StandardMaterial3D = FootballMatch.make_shared_material(accent, 0.82)
+	var skin_material: StandardMaterial3D = FootballMatch.make_shared_material(Color("#b8795c"), 0.92)
+	var shoe_material: StandardMaterial3D = FootballMatch.make_shared_material(Color("#d7d9d2"), 0.82)
+	var body: MeshInstance3D = _web_capsule(body_material, 0.30, 0.76, Vector3(0.0, 1.03, 0.0))
+	_web_visual_root.add_child(body)
+	var head: MeshInstance3D = _web_sphere(skin_material, 0.23, Vector3(0.0, 1.67, 0.0))
+	_web_visual_root.add_child(head)
+	_web_left_leg = Node3D.new()
+	_web_left_leg.position = Vector3(-0.13, 0.54, 0.0)
+	_web_visual_root.add_child(_web_left_leg)
+	_web_left_leg.add_child(_web_box(shoe_material, Vector3(0.18, 0.68, 0.18), Vector3(0.0, -0.27, 0.0)))
+	_web_right_leg = Node3D.new()
+	_web_right_leg.position = Vector3(0.13, 0.54, 0.0)
+	_web_visual_root.add_child(_web_right_leg)
+	_web_right_leg.add_child(_web_box(shoe_material, Vector3(0.18, 0.68, 0.18), Vector3(0.0, -0.27, 0.0)))
+	_web_left_arm = Node3D.new()
+	_web_left_arm.position = Vector3(-0.36, 1.18, 0.0)
+	_web_visual_root.add_child(_web_left_arm)
+	_web_left_arm.add_child(_web_box(accent_material, Vector3(0.14, 0.52, 0.14), Vector3(0.0, -0.22, 0.0)))
+	_web_right_arm = Node3D.new()
+	_web_right_arm.position = Vector3(0.36, 1.18, 0.0)
+	_web_visual_root.add_child(_web_right_arm)
+	_web_right_arm.add_child(_web_box(accent_material, Vector3(0.14, 0.52, 0.14), Vector3(0.0, -0.22, 0.0)))
+
+func _web_box(material: StandardMaterial3D, size: Vector3, pos: Vector3) -> MeshInstance3D:
+	var instance: MeshInstance3D = MeshInstance3D.new()
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = size
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = pos
+	return instance
+
+func _web_capsule(material: StandardMaterial3D, radius: float, height: float, pos: Vector3) -> MeshInstance3D:
+	var instance: MeshInstance3D = MeshInstance3D.new()
+	var mesh: CapsuleMesh = CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	mesh.radial_segments = 8
+	mesh.rings = 3
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = pos
+	return instance
+
+func _web_sphere(material: StandardMaterial3D, radius: float, pos: Vector3) -> MeshInstance3D:
+	var instance: MeshInstance3D = MeshInstance3D.new()
+	var mesh: SphereMesh = SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 8
+	mesh.rings = 4
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position = pos
+	return instance
+
 func _update_visual(delta: float, speed: float, sprinting: bool) -> void:
-	if _rig == null:
-		return
 	if facing.length_squared() > 0.02:
 		rotation.y = lerp_angle(rotation.y, atan2(facing.x, facing.z), 1.0 - exp(-delta * 10.0))
+	if _rig == null:
+		_update_web_visual(delta, speed, sprinting)
+		return
 	var pose: HumanoidRig.Pose = HumanoidRig.Pose.IDLE
 	if speed > 0.75:
 		pose = HumanoidRig.Pose.SPRINT if sprinting else HumanoidRig.Pose.MOVE
 	_rig.update_pose(pose, clampf(speed / sprint_speed, 0.0, 1.0), delta)
+
+func _update_web_visual(delta: float, speed: float, sprinting: bool) -> void:
+	if _web_visual_root == null:
+		return
+	var motion_ratio: float = clampf(speed / sprint_speed, 0.0, 1.0)
+	_web_stride_phase += delta * (3.5 + motion_ratio * 8.0) if speed > 0.25 else delta * 1.2
+	var stride: float = sin(_web_stride_phase) * 0.42 * motion_ratio
+	_web_left_leg.rotation.x = stride
+	_web_right_leg.rotation.x = -stride
+	_web_left_arm.rotation.x = -stride * 0.7
+	_web_right_arm.rotation.x = stride * 0.7
+	_web_visual_root.position.y = sin(_web_stride_phase * 2.0) * 0.012 * motion_ratio
