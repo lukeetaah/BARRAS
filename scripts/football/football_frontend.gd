@@ -11,6 +11,7 @@ var _profiles: Array[Dictionary] = [
 ]
 
 var _menu_root: Control
+var _menu_backdrop: Control
 var _team_buttons: Array[Button] = []
 var _selected_team: int = 0
 var _match: FootballMatch
@@ -21,15 +22,18 @@ func _ready() -> void:
 	_build_menu()
 
 func _build_menu() -> void:
+	_menu_backdrop = Control.new()
+	_menu_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_menu_backdrop)
 	var background: ColorRect = ColorRect.new()
 	background.color = Color("#07151b")
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
+	_menu_backdrop.add_child(background)
 	var stripe: ColorRect = ColorRect.new()
 	stripe.color = Color("#19372f")
 	stripe.position = Vector2(0.0, 560.0)
 	stripe.size = Vector2(1280.0, 160.0)
-	add_child(stripe)
+	_menu_backdrop.add_child(stripe)
 	_menu_root = Control.new()
 	_menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_menu_root)
@@ -85,12 +89,14 @@ func _start_match() -> void:
 	_match.configure_match(_profiles[_selected_team], _profiles[opponent_index])
 	_match.exit_to_menu.connect(_return_to_menu)
 	add_child(_match)
+	_menu_backdrop.visible = false
 	_menu_root.visible = false
 
 func _return_to_menu() -> void:
 	if _match != null:
 		_match.queue_free()
 		_match = null
+	_menu_backdrop.visible = true
 	_menu_root.visible = true
 
 func _label(text_value: String, at: Vector2, dimensions: Vector2, font_size: int, color: Color) -> Label:
