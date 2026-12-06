@@ -1,0 +1,363 @@
+class_name FootballMatch
+extends Node3D
+
+const FIELD_LENGTH: float = 24.0
+const FIELD_WIDTH: float = 15.0
+const GOAL_WIDTH: float = 4.0
+const MATCH_DURATION: float = 180.0
+
+static var _shared_materials: Dictionary = {}
+
+var input_router: FootballInputRouter
+var ball: FootballBall
+var camera_rig: FootballCamera
+var hud: FootballHud
+var teams: Array[FootballTeam] = []
+var players: Array[FootballPlayer] = []
+var selected_player: FootballPlayer
+var elapsed: float = 0.0
+var style_points: int = 0
+var match_running: bool = true
+var _ai_tick: float = 0.0
+var _goal_pause: float = 0.0
+var _status_text: String = ""
+var _spawn_positions: Dictionary = {}
+
+static func make_shared_material(color: Color, roughness: float = 0.82) -> StandardMaterial3D:
+	var key: String = "%s|%.2f" % [color.to_html(false), roughness]
+	if _shared_materials.has(key):
+		return _shared_materials[key] as StandardMaterial3D
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	_shared_materials[key] = material
+	return material
+
+func _ready() -> void:
+	_build_environment()
+	input_router = FootballInputRouter.new()
+	add_child(input_router)
+	input_router.action_pressed.connect(_on_action_pressed)
+	_build_pitch()
+	_build_teams()
+	_build_ball()
+	_build_camera()
+	hud = FootballHud.new()
+	add_child(hud)
+	hud.restart_requested.connect(restart_match)
+	_status_text = "PARTIDO RÁPIDO · LA PELOTA MANDA"
+
+func _physics_process(delta: float) -> void:
+	if not match_running:
+		return
+	if _goal_pause > 0.0:
+		_goal_pause -= delta
+		if _goal_pause <= 0.0:
+			_status_text = ""
+			_reset_positions()
+		return
+	elapsed = minf(MATCH_DURATION, elapsed + delta)
+	_ai_tick -= delta
+	if _ai_tick <= 0.0:
+		_ai_tick = 0.14
+		_update_ai()
+	_check_goal()
+	if elapsed >= MATCH_DURATION:
+		match_running = false
+		_status_text = "FINAL · ENTER O REINICIAR"
+	if hud != null and selected_player != null:
+		hud.update_match(teams[0].score, teams[1].score, elapsed, selected_player, style_points, _status_text)
+
+func try_collect_ball(player: FootballPlayer) -> void:
+	if ball == null or ball.carrier != null or _goal_pause > 0.0:
+		return
+	if player.global_position.distance_to(ball.global_position) > 1.12:
+		return
+	var toward_ball: Vector3 = (ball.global_position - player.global_position).normalized()
+	if player.facing.dot(toward_ball) < -0.25:
+		return
+	ball.set_carrier(player)
+	if player.team_id == 0:
+		_status_text = ""
+
+func pass_ball(player: FootballPlayer, through: bool, lift: float) -> void:
+	if ball == null or ball.carrier != player:
+		return
+	var target: FootballPlayer = _best_pass_target(player, through)
+	var direction: Vector3 = player.facing
+	if target != null:
+		direction = (target.global_position + target.facing * (2.0 if through else 0.5) - player.global_position).normalized()
+	ball.release_kick(direction, 10.5 if through else 8.4, lift, 0.0)
+	if player.team_id == 0:
+		style_points += 4 if through else 2
+
+func shoot_ball(player: FootballPlayer) -> void:
+	if ball == null or ball.carrier != player:
+		return
+	var direction: Vector3 = Vector3(12.6 if player.team_id == 0 else -12.6, 0.75, 0.0) - player.global_position
+	direction.y = 0.0
+	ball.release_kick(direction.normalized(), 15.0, 2.1, 0.25)
+	if player.team_id == 0:
+		style_points += 8
+
+func perform_skill(player: FootballPlayer) -> void:
+	if ball == null or ball.carrier != player:
+		return
+	var defender: FootballPlayer = _nearest_opponent(player, 2.0)
+	if defender != null:
+		defender.velocity += player.facing * 3.0
+		style_points += 18
+		_status_text = "¡GAMBETA!"
+
+func tackle(player: FootballPlayer) -> void:
+	var opponent: FootballPlayer = _nearest_opponent(player, 1.25)
+	if opponent == null:
+		return
+	if opponent.has_ball():
+		ball.set_carrier(player)
+		player.velocity += player.facing * 1.4
+		if player.team_id == 0:
+			style_points += 6
+			_status_text = "QUITE LIMPIO"
+
+func contact(player: FootballPlayer) -> void:
+	var opponent: FootballPlayer = _nearest_opponent(player, 1.45)
+	if opponent == null:
+		return
+	opponent.velocity += player.facing * 3.4
+	if player.team_id == 0:
+		style_points += 3
+		_status_text = "CARGA DE HOMBRO"
+
+func restart_match() -> void:
+	teams[0].score = 0
+	teams[1].score = 0
+	elapsed = 0.0
+	style_points = 0
+	match_running = true
+	_goal_pause = 0.0
+	_status_text = "PARTIDO RÁPIDO · LA PELOTA MANDA"
+	_reset_positions()
+
+func _on_action_pressed(action_name: StringName) -> void:
+	if action_name == &"football_pause":
+		match_running = not match_running
+		_status_text = "PAUSA" if not match_running else ""
+		return
+	if action_name == &"football_restart":
+		restart_match()
+		return
+	if selected_player == null or not match_running:
+		return
+	match action_name:
+		&"football_pass": selected_player.request_pass()
+		&"football_shoot": selected_player.request_shot()
+		&"football_through": selected_player.request_through_pass()
+		&"football_cross": selected_player.request_cross()
+		&"football_skill": selected_player.request_skill()
+		&"football_tackle": selected_player.request_tackle()
+		&"football_contact": selected_player.request_contact()
+		&"football_switch": _cycle_selected_player()
+
+func _build_teams() -> void:
+	var blue: FootballTeam = FootballTeam.new()
+	blue.configure(0, "Los del Puente", Color("#0f6770"), Color("#f2b84b"), 1.0)
+	add_child(blue)
+	teams.append(blue)
+	var red: FootballTeam = FootballTeam.new()
+	red.configure(1, "La Vuelta", Color("#8e3030"), Color("#f2b84b"), -1.0)
+	add_child(red)
+	teams.append(red)
+	var blue_positions: Array[Vector3] = [Vector3(-10.0, 0.0, 0.0), Vector3(-7.0, 0.0, -4.0), Vector3(-5.0, 0.0, 4.0), Vector3(-2.0, 0.0, -2.2), Vector3(-2.0, 0.0, 2.2)]
+	var red_positions: Array[Vector3] = [Vector3(10.0, 0.0, 0.0), Vector3(7.0, 0.0, 4.0), Vector3(5.0, 0.0, -4.0), Vector3(2.0, 0.0, 2.2), Vector3(2.0, 0.0, -2.2)]
+	for index: int in range(5):
+		_spawn_player(blue, index, blue_positions[index], index == 0)
+		_spawn_player(red, index, red_positions[index], index == 0)
+	selected_player = blue.players[3]
+	selected_player.set_controlled(true)
+
+func _spawn_player(team: FootballTeam, index: int, spawn: Vector3, goalkeeper: bool) -> void:
+	var player: FootballPlayer = FootballPlayer.new()
+	player.name = "%sJugador%d" % ["Azul" if team.team_id == 0 else "Rojo", index + 1]
+	add_child(player)
+	player.configure(self, input_router, team.team_id, index + 1, goalkeeper, spawn, team.primary_color, team.accent_color)
+	player.global_position = spawn
+	team.add_player(player)
+	players.append(player)
+	_spawn_positions[player] = spawn
+
+func _build_ball() -> void:
+	ball = FootballBall.new()
+	ball.name = "Pelota"
+	add_child(ball)
+	ball.reset_at(Vector3.ZERO)
+
+func _build_camera() -> void:
+	camera_rig = FootballCamera.new()
+	add_child(camera_rig)
+	camera_rig.set_match_targets(ball, selected_player)
+
+func _cycle_selected_player() -> void:
+	var candidates: Array[FootballPlayer] = teams[0].players
+	var current_index: int = candidates.find(selected_player)
+	if current_index < 0:
+		current_index = 0
+	selected_player.set_controlled(false)
+	current_index = (current_index + 1) % candidates.size()
+	selected_player = candidates[current_index]
+	selected_player.set_controlled(true)
+	camera_rig.set_selected_player(selected_player)
+
+func _best_pass_target(player: FootballPlayer, through: bool) -> FootballPlayer:
+	var best: FootballPlayer
+	var best_score: float = -INF
+	for candidate: FootballPlayer in teams[player.team_id].players:
+		if candidate == player or candidate.is_goalkeeper:
+			continue
+		var forward_gain: float = (candidate.global_position.x - player.global_position.x) * teams[player.team_id].attack_direction
+		var distance_penalty: float = candidate.global_position.distance_to(player.global_position) * (0.25 if through else 0.12)
+		var score: float = forward_gain - distance_penalty
+		if score > best_score:
+			best_score = score
+			best = candidate
+	return best
+
+func _nearest_opponent(player: FootballPlayer, radius: float) -> FootballPlayer:
+	var nearest: FootballPlayer
+	var nearest_distance: float = radius
+	for opponent: FootballPlayer in teams[1 - player.team_id].players:
+		var distance: float = player.global_position.distance_to(opponent.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = opponent
+	return nearest
+
+func _update_ai() -> void:
+	for team: FootballTeam in teams:
+		for player: FootballPlayer in team.players:
+			if player.is_controlled:
+				continue
+			var target: Vector3 = player.formation_position
+			if player.is_goalkeeper:
+				target = Vector3(-10.1 if team.team_id == 0 else 10.1, 0.0, clampf(ball.global_position.z * 0.55, -3.8, 3.8))
+			elif ball.carrier == player:
+				target = Vector3(team.attack_direction * 10.7, 0.0, clampf(player.global_position.z, -5.5, 5.5))
+			elif ball.carrier == null and player.global_position.distance_to(ball.global_position) < 4.2:
+				target = ball.global_position
+			else:
+				var toward_ball: Vector3 = (ball.global_position - player.formation_position) * 0.22
+				target = player.formation_position + Vector3(toward_ball.x, 0.0, toward_ball.z)
+				target.x = clampf(target.x, -10.5, 10.5)
+				target.z = clampf(target.z, -5.8, 5.8)
+			player.set_ai_target(target)
+			if player.has_ball() and player.global_position.distance_to(Vector3(team.attack_direction * 10.8, 0.0, 0.0)) < 10.0:
+				shoot_ball(player)
+
+func _check_goal() -> void:
+	if ball == null or ball.carrier != null or ball.global_position.y > 2.7:
+		return
+	if absf(ball.global_position.z) > GOAL_WIDTH * 0.5:
+		return
+	var scoring_team: int = -1
+	if ball.global_position.x > FIELD_LENGTH * 0.5 + 0.25:
+		scoring_team = 0
+	elif ball.global_position.x < -FIELD_LENGTH * 0.5 - 0.25:
+		scoring_team = 1
+	if scoring_team < 0:
+		return
+	teams[scoring_team].score += 1
+	_goal_pause = 2.2
+	_status_text = "¡GOL DE %s!" % teams[scoring_team].display_name.to_upper()
+	if hud != null:
+		hud.show_goal(_status_text)
+
+func _reset_positions() -> void:
+	for player: FootballPlayer in players:
+		player.global_position = _spawn_positions[player]
+		player.velocity = Vector3.ZERO
+		player.stamina = player.max_stamina
+	ball.reset_at(Vector3.ZERO)
+
+func _build_environment() -> void:
+	var world: WorldEnvironment = WorldEnvironment.new()
+	var environment: Environment = Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("#07151b")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#91a9a5")
+	environment.ambient_light_energy = 0.72
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	world.environment = environment
+	add_child(world)
+	var sun: DirectionalLight3D = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
+	sun.light_color = Color("#ffdca1")
+	sun.light_energy = 1.15
+	sun.shadow_enabled = true
+	add_child(sun)
+	var fill: OmniLight3D = OmniLight3D.new()
+	fill.position = Vector3(0.0, 8.0, 0.0)
+	fill.light_color = Color("#6db7c4")
+	fill.light_energy = 3.2
+	fill.omni_range = 30.0
+	add_child(fill)
+
+func _build_pitch() -> void:
+	var field: MeshInstance3D = _box("Cancha", Vector3(FIELD_LENGTH, 0.18, FIELD_WIDTH), Vector3(0.0, -0.09, 0.0), make_shared_material(Color("#22533e")))
+	add_child(field)
+	_add_line(Vector3(0.0, 0.01, 0.0), Vector3(0.08, 0.025, FIELD_WIDTH - 0.3))
+	_add_line(Vector3(-FIELD_LENGTH * 0.5 + 0.08, 0.01, 0.0), Vector3(0.08, 0.025, FIELD_WIDTH - 0.3))
+	_add_line(Vector3(FIELD_LENGTH * 0.5 - 0.08, 0.01, 0.0), Vector3(0.08, 0.025, FIELD_WIDTH - 0.3))
+	_add_line(Vector3(0.0, 0.01, -FIELD_WIDTH * 0.5 + 0.08), Vector3(FIELD_LENGTH - 0.3, 0.025, 0.08))
+	_add_line(Vector3(0.0, 0.01, FIELD_WIDTH * 0.5 - 0.08), Vector3(FIELD_LENGTH - 0.3, 0.025, 0.08))
+	_add_goal(-1.0)
+	_add_goal(1.0)
+	_add_side_wall(Vector3(0.0, 1.3, -7.65), Vector3(FIELD_LENGTH + 3.0, 2.6, 0.16))
+	_add_side_wall(Vector3(0.0, 1.3, 7.65), Vector3(FIELD_LENGTH + 3.0, 2.6, 0.16))
+	_add_stands()
+
+func _add_line(pos: Vector3, size: Vector3) -> void:
+	var line: MeshInstance3D = _box("Linea", size, pos, make_shared_material(Color("#d6d2bc"), 0.74))
+	add_child(line)
+
+func _add_goal(direction: float) -> void:
+	var x: float = direction * (FIELD_LENGTH * 0.5 + 0.7)
+	var mat: StandardMaterial3D = make_shared_material(Color("#d8d5c7"), 0.58)
+	for z: float in [-GOAL_WIDTH * 0.5, GOAL_WIDTH * 0.5]:
+		add_child(_box("Palo", Vector3(0.16, 2.1, 0.16), Vector3(x, 1.05, z), mat))
+	add_child(_box("Travesaño", Vector3(0.16, 0.16, GOAL_WIDTH + 0.15), Vector3(x, 2.1, 0.0), mat))
+	add_child(_box("Red", Vector3(1.3, 2.0, GOAL_WIDTH), Vector3(x + direction * 0.62, 1.0, 0.0), make_shared_material(Color(0.75, 0.82, 0.78, 0.28), 0.94)))
+
+func _add_side_wall(pos: Vector3, size: Vector3) -> void:
+	var body: StaticBody3D = StaticBody3D.new()
+	body.position = pos
+	var collision: CollisionShape3D = CollisionShape3D.new()
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	var mesh: MeshInstance3D = _box("Alambrado", size, Vector3.ZERO, make_shared_material(Color("#315b46"), 0.86))
+	body.add_child(mesh)
+	add_child(body)
+
+func _add_stands() -> void:
+	for side: float in [-1.0, 1.0]:
+		add_child(_box("Tribuna", Vector3(FIELD_LENGTH + 3.0, 0.85, 1.25), Vector3(0.0, 0.4, side * 9.0), make_shared_material(Color("#32383b"), 0.92)))
+		var sign: Label3D = Label3D.new()
+		sign.text = "BARRAS · POTRERO"
+		sign.modulate = Color("#f2b84b")
+		sign.font_size = 42
+		sign.outline_size = 8
+		sign.position = Vector3(0.0, 1.65, side * 8.35)
+		sign.rotation_degrees = Vector3(0.0, 180.0 if side < 0.0 else 0.0, 0.0)
+		add_child(sign)
+
+func _box(node_name: String, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
+	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
+	mesh_instance.name = node_name
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = size
+	mesh_instance.mesh = mesh
+	mesh_instance.position = pos
+	mesh_instance.material_override = material
+	return mesh_instance

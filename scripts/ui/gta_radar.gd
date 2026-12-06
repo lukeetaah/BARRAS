@@ -1,7 +1,7 @@
-class_name GtaRadar
+class_name DistrictRadar
 extends Control
 
-## Live GTA-style minimap radar showing districts, streets, water, player heading, enemies, and objective beacon.
+## Radar de distrito en tiempo real: calles, agua, rumbo, rivales y objetivo.
 
 var _blocks: Array[Dictionary] = []
 var _player_pos: Vector3 = Vector3.ZERO
@@ -53,7 +53,7 @@ func _draw() -> void:
 	if sz.x <= 4.0 or sz.y <= 4.0:
 		return
 
-	# Dark GTA radar background & crisp metallic border
+	# Fondo oscuro y borde limpio para lectura nocturna
 	draw_rect(Rect2(Vector2.ZERO, sz), Color(0.05, 0.07, 0.10, 0.86), true)
 
 	for b: Dictionary in _blocks:

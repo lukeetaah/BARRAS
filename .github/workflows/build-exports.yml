@@ -8,8 +8,13 @@ on:
         required: false
         default: false
         type: boolean
+      include_native:
+        description: "Also export the legacy Windows build"
+        required: false
+        default: false
+        type: boolean
   push:
-    branches: [ main ]
+    branches: [ main, "codex/**", "feat/**" ]
     paths:
       - "project.godot"
       - "export_presets.cfg"
@@ -102,6 +107,7 @@ jobs:
           fi
 
       - name: Export Windows Desktop (.exe + .pck)
+        if: github.event_name == 'workflow_dispatch' && inputs.include_native == true
         run: |
           mkdir -p outputs/win64
           ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --export-release "Windows Desktop" outputs/win64/BARRAS.exe 2>&1 | tee export_win64.log
@@ -117,6 +123,14 @@ jobs:
           ls -lh outputs/android/
           test -s outputs/android/BARRAS_debug.apk
 
+      - name: Export Web (primary product)
+        run: |
+          set -o pipefail
+          mkdir -p outputs/web
+          ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --export-release "Web" outputs/web/index.html 2>&1 | tee export_web.log
+          ls -lh outputs/web/
+          test -s outputs/web/index.html
+
       - name: Verify APK offline permissions (no INTERNET)
         if: github.event_name == 'workflow_dispatch' && inputs.include_android == true
         run: |
@@ -130,10 +144,17 @@ jobs:
           fi
 
       - name: Upload Windows (.exe) Artifact
+        if: github.event_name == 'workflow_dispatch' && inputs.include_native == true
         uses: actions/upload-artifact@v4
         with:
           name: BARRAS-windows-x64
           path: outputs/win64/
+
+      - name: Upload Web Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BARRAS-web
+          path: outputs/web/
 
       - name: Upload Android (.apk) Artifact
         if: github.event_name == 'workflow_dispatch' && inputs.include_android == true

@@ -1,7 +1,7 @@
 class_name HumanoidRig
 extends Node3D
 
-## Realistic Rockstar-style adult humanoid rig (1:7.5 proportions, zero BoxMesh blocks, sculpted jersey bands & headgear).
+## Realistic adult humanoid rig (1:7.5 proportions, sculpted clothing bands and headgear).
 
 const SCULPTOR_SCRIPT: Script = preload("res://scripts/world/mesh_sculptor.gd")
 const MAT_LIB_SCRIPT: Script = preload("res://scripts/world/porteno_materials.gd")
@@ -82,20 +82,21 @@ func build_rig(config: Dictionary) -> void:
 	var beard_style: String = String(config.get("beard_style", "stubble"))
 	var jersey_pattern: String = String(config.get("jersey_pattern", "horizontal_band"))
 
-	_mat_jacket = PortenoMaterials.make_character_mat(jacket_col, 0.64, 0.04)
+	_mat_jacket = PortenoMaterials.make_character_mat(jacket_col, 0.72, 0.04, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, "cloth")
 	_mat_flash_hurt = PortenoMaterials.make_character_mat(jacket_col, 0.45, 0.0, Color.WHITE, Color("#ff3b28"), 0.85)
 	_mat_flash_windup = PortenoMaterials.make_character_mat(jacket_col, 0.45, 0.0, Color.WHITE, Color("#ff6624"), 0.72)
 	_mat_flash_block = PortenoMaterials.make_character_mat(jacket_col, 0.50, 0.0, Color.WHITE, Color("#38d67a"), 0.65)
 	_mat_flash_stealth = PortenoMaterials.make_character_mat(jacket_col, 0.85, 0.0, Color.WHITE, Color.BLACK, 0.0, 0.85)
 	_active_jacket_mat = _mat_jacket
 
-	var mat_stripe: StandardMaterial3D = PortenoMaterials.make_character_mat(stripe_col, 0.62, 0.06)
-	var mat_pants: StandardMaterial3D = PortenoMaterials.make_character_mat(pants_col, 0.84, 0.02)
-	var mat_skin: StandardMaterial3D = PortenoMaterials.make_character_mat(skin_col, 0.52, 0.0)
-	var mat_shoe: StandardMaterial3D = PortenoMaterials.make_character_mat(shoe_col, 0.40, 0.10)
-	var mat_hair: StandardMaterial3D = PortenoMaterials.make_character_mat(Color("#171312"), 0.72, 0.04)
-	var mat_eye: StandardMaterial3D = PortenoMaterials.make_character_mat(Color("#121216"), 0.20, 0.0)
-	var mat_gold: StandardMaterial3D = PortenoMaterials.make_character_mat(Color("#facc15"), 0.24, 0.82)
+	var mat_stripe: StandardMaterial3D = PortenoMaterials.make_character_mat(stripe_col, 0.68, 0.06, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, "cloth")
+	var mat_pants: StandardMaterial3D = PortenoMaterials.make_character_mat(pants_col, 0.88, 0.02, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, "denim")
+	var mat_skin: StandardMaterial3D = PortenoMaterials.make_character_mat(skin_col, 0.58, 0.0, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, "skin")
+	var mat_shoe: StandardMaterial3D = PortenoMaterials.make_character_mat(shoe_col, 0.74, 0.10, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, "rubber")
+	var mat_hair: StandardMaterial3D = PortenoMaterials.make_character_mat(Color("#171312"), 0.80, 0.04, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, "hair")
+	var mat_eye: StandardMaterial3D = PortenoMaterials.make_character_mat(Color("#121216"), 0.28, 0.0, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, "rubber")
+	var mat_gold: StandardMaterial3D = PortenoMaterials.make_character_mat(Color("#b7862e"), 0.36, 0.72, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, "metal")
+	var mat_collar: StandardMaterial3D = PortenoMaterials.make_character_mat(jacket_col.darkened(0.26), 0.78, 0.02, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, "cloth")
 
 	# Contact blob shadow
 	_shadow_disc = MeshInstance3D.new()
@@ -113,20 +114,20 @@ func build_rig(config: Dictionary) -> void:
 	_shadow_disc.material_override = sh_mat
 	add_child(_shadow_disc)
 
-	# Tenkaichi-style translucent Mistica aura ring/column (cached once, zero allocations)
+	# Grounded Mística footprint: a subtle combat readability cue, never a magic column.
 	_aura_mesh = MeshInstance3D.new()
 	var aura_cyl: CylinderMesh = CylinderMesh.new()
 	aura_cyl.top_radius = 0.56 * build_scale
-	aura_cyl.bottom_radius = 0.48 * build_scale
-	aura_cyl.height = 1.65
+	aura_cyl.bottom_radius = 0.56 * build_scale
+	aura_cyl.height = 0.018
 	aura_cyl.radial_segments = 16
 	_aura_mesh.mesh = aura_cyl
-	_aura_mesh.position = Vector3(0.0, 0.85, 0.0)
+	_aura_mesh.position = Vector3(0.0, 0.025, 0.0)
 	_mat_aura = StandardMaterial3D.new()
 	_mat_aura.albedo_color = Color(0.25, 0.82, 1.0, 0.0)
 	_mat_aura.emission_enabled = true
 	_mat_aura.emission = Color("#38bdf8")
-	_mat_aura.emission_energy_multiplier = 2.4
+	_mat_aura.emission_energy_multiplier = 0.8
 	_mat_aura.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mat_aura.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_aura.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -157,13 +158,18 @@ func build_rig(config: Dictionary) -> void:
 	# Subtle recessed dark eye sockets & brow shadow (no cartoon white rectangles)
 	for side: float in [-1.0, 1.0]:
 		_add_capsule(head_pivot, 0.010, 0.026, Vector3(side * 0.032, 0.165, 0.092), Vector3(0.0, 0.0, PI * 0.5 - side * 0.12), mat_eye)
+	# Ears and a low-poly nose give the face a readable human plane at 3/4 distance.
+	_add_capsule(head_pivot, 0.022, 0.060, Vector3(-0.082, 0.132, 0.002), Vector3.ZERO, mat_skin)
+	_add_capsule(head_pivot, 0.022, 0.060, Vector3(0.082, 0.132, 0.002), Vector3.ZERO, mat_skin)
+	_add_tapered(head_pivot, 0.014, 0.026, 0.070, Vector3(0.0, 0.132, 0.106), Vector3(PI * 0.5, 0.0, 0.0), mat_skin)
+	_add_tapered(spine, 0.115, 0.128, 0.055, Vector3(0.0, 0.485, 0.0), Vector3.ZERO, mat_collar)
 
 	if beard_style == "thick_beard":
 		_add_mesh_inst(head_pivot, _cached_meshes["beard_full"] as ArrayMesh, Vector3.ZERO, mat_hair)
 	elif beard_style == "goatee":
 		_add_mesh_inst(head_pivot, _cached_meshes["beard_goatee"] as ArrayMesh, Vector3.ZERO, mat_hair)
 	elif beard_style == "stubble":
-		_add_mesh_inst(head_pivot, _cached_meshes["beard_full"] as ArrayMesh, Vector3.ZERO, PortenoMaterials.make_character_mat(Color("#47372d"), 0.88, 0.0))
+		_add_mesh_inst(head_pivot, _cached_meshes["beard_full"] as ArrayMesh, Vector3.ZERO, PortenoMaterials.make_character_mat(Color("#47372d"), 0.88, 0.0, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, "hair"))
 
 	if headgear == "cap":
 		_add_mesh_inst(head_pivot, _cached_meshes["hair"] as ArrayMesh, Vector3(0.0, -0.005, 0.0), mat_stripe)
@@ -202,7 +208,7 @@ func build_rig(config: Dictionary) -> void:
 	shoulder_r.add_child(elbow_r)
 	_add_mesh_inst(elbow_r, _cached_meshes["forearm_fist"] as ArrayMesh, Vector3.ZERO, mat_skin)
 
-	weapon_anchor = _add_tapered(elbow_r, 0.026, 0.034, 0.96, Vector3(0.0, -0.28, 0.46), PortenoMaterials.make_character_mat(Color("#b8c2c9"), 0.25, 0.85))
+	weapon_anchor = _add_tapered(elbow_r, 0.026, 0.034, 0.96, Vector3(0.0, -0.28, 0.46), PortenoMaterials.make_character_mat(Color("#b8c2c9"), 0.25, 0.85, Color.WHITE, Color("#ff4433"), 0.0, 0.0, false, "metal"))
 	weapon_anchor.rotation.x = PI * 0.5
 	weapon_anchor.visible = false
 
@@ -255,9 +261,9 @@ func set_aura_intensity(ratio: float, full_super: bool = false) -> void:
 		return
 	_aura_mesh.visible = true
 	var col: Color = Color("#facc15") if full_super else Color("#38bdf8")
-	_mat_aura.albedo_color = Color(col.r, col.g, col.b, clampf(ratio * 0.22, 0.04, 0.26))
+	_mat_aura.albedo_color = Color(col.r, col.g, col.b, clampf(ratio * 0.12, 0.02, 0.14))
 	_mat_aura.emission = col
-	_mat_aura.emission_energy_multiplier = 2.8 if full_super else 1.8
+	_mat_aura.emission_energy_multiplier = 1.1 if full_super else 0.65
 	_aura_mesh.rotation.y += 0.08
 
 func set_jacket_state(state_name: StringName) -> void:

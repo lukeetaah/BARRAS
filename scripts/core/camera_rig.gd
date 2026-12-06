@@ -1,10 +1,10 @@
 class_name CameraRig
 extends Node3D
 
-## Punchy oblique 3/4 Camera3D with in-street menu framing, AABB-aware occlusion fading, FOV kicks, and zoom/orbit.
+## Cinematic street-level 3/4 Camera3D with in-street menu framing, AABB-aware occlusion fading, FOV kicks, and zoom/orbit.
 
-@export var base_offset: Vector3 = Vector3(0.45, 2.85, 5.15)
-@export var look_offset: Vector3 = Vector3(0.0, 1.30, 0.0)
+@export var base_offset: Vector3 = Vector3(0.72, 2.08, 4.72)
+@export var look_offset: Vector3 = Vector3(0.0, 1.05, 0.0)
 
 const BASE_FOV: float = 56.0
 

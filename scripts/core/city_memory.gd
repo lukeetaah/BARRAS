@@ -21,12 +21,49 @@ var carnicero_exposed: bool = false
 var route_taken: String = ""
 var knockouts_count: int = 0
 var rumors: Array[String] = []
+var discovered_landmarks: Array[String] = []
+var story_stage: int = 0
+var pitch_scene_seen: bool = false
+var older_brother_defeated: bool = false
+var neighborhood_resolved: bool = false
+var rival_death_recorded: bool = false
+var rival_death_exposed: bool = false
 
 var faction_reputation: Dictionary = {
 	&"la_guardia": 55,
 	&"los_del_anden": 35,
 	&"los_de_la_usina": 40,
 }
+
+func reset() -> void:
+	breaker_cut = false
+	shutter_decoy_used = false
+	has_planilla = false
+	lookout_interrogated = false
+	lookout_spared = false
+	gate_forced = false
+	wicket_unlocked = false
+	mili_calmed = false
+	cacho_talked = false
+	turco_confronted = false
+	has_mili_video = false
+	carnicero_defeated = false
+	carnicero_exposed = false
+	route_taken = ""
+	knockouts_count = 0
+	rumors.clear()
+	discovered_landmarks.clear()
+	story_stage = 0
+	pitch_scene_seen = false
+	older_brother_defeated = false
+	neighborhood_resolved = false
+	rival_death_recorded = false
+	rival_death_exposed = false
+	faction_reputation = {
+		&"la_guardia": 55,
+		&"los_del_anden": 35,
+		&"los_de_la_usina": 40,
+	}
 
 func record_breaker_cut() -> void:
 	if not breaker_cut:
@@ -43,7 +80,7 @@ func record_shutter_decoy() -> void:
 func record_planilla_found() -> void:
 	if not has_planilla:
 		has_planilla = true
-		_add_rumor("Recuperaste el bolso con el Trapo Mayor 'EL RELÁMPAGO NO SE MANCHA' antes de que lo quemen.")
+		_add_rumor("Recuperaste el bolso de la esquina antes de que lo usaran para agrandar el conflicto.")
 		memory_changed.emit(&"has_planilla")
 
 func record_lookout_outcome(interrogated: bool, spared: bool) -> void:
@@ -51,7 +88,7 @@ func record_lookout_outcome(interrogated: bool, spared: bool) -> void:
 	lookout_spared = spared
 	if spared:
 		_shift_rep(&"los_del_anden", 8)
-		_add_rumor("El campana soltó que el Turco Maidana destrabó la lateral antes de las 23:20.")
+		_add_rumor("El vigía soltó que el paso lateral se podía destrabar antes de medianoche.")
 	else:
 		_shift_rep(&"los_del_anden", -12)
 		_add_rumor("Hubo piñas fuertes en el pasaje; en el club cerraron el portón y reforzaron la entrada.")
@@ -81,7 +118,7 @@ func record_mili_conversation(calmed: bool) -> void:
 	if calmed:
 		has_mili_video = true
 		_shift_rep(&"la_guardia", 12)
-		_add_rumor("Mili te pasó el video donde el Carnicero Ríos entrega el bolso del Trapo en la salida.")
+		_add_rumor("Mara te pasó el video donde se ve quién cerró el paso en la salida.")
 	else:
 		_add_rumor("Mili se encerró en la boletería y te cortó el rostro sin darte la grabación.")
 	memory_changed.emit(&"mili_talked")
@@ -90,31 +127,104 @@ func record_carnicero_outcome(exposed: bool) -> void:
 	if exposed:
 		carnicero_exposed = true
 		_shift_rep(&"la_guardia", 20)
-		_add_rumor("Mostraste el video frente a la tribuna: la banda desconoció al Carnicero Ríos.")
+		_add_rumor("Mostraste el video en el pasillo: la cuadra entendió quién había cerrado el paso.")
 	else:
 		carnicero_defeated = true
 		_shift_rep(&"la_guardia", 15)
-		_add_rumor("Tumbaste al Carnicero Ríos mano a mano bajo las bengalas del patio.")
+		_add_rumor("Ganaste el cruce mano a mano y el pasillo dejó de apretar a la canchita.")
 	memory_changed.emit(&"carnicero_outcome")
 
 func record_cacho_witness(pressed: bool) -> void:
 	cacho_talked = true
 	if pressed:
 		_shift_rep(&"los_del_anden", -6)
-		_add_rumor("Cacho 'Rengo' Benítez admitió que recibió billete para mirar para otro lado en la esquina.")
+		_add_rumor("El entrenador admitió que le pidieron mirar para otro lado en la esquina.")
 	else:
 		_shift_rep(&"los_del_anden", 5)
-		_add_rumor("Cacho cambió su cuenta ('tres... no, cinco de verde'), pero señaló el poste de la térmica.")
+		_add_rumor("El entrenador señaló el poste de la térmica y explicó por dónde seguir sin ruido.")
 	memory_changed.emit(&"cacho_talked")
 
 func record_turco_confrontation(exposed_with_planilla: bool) -> void:
 	turco_confronted = true
 	if exposed_with_planilla:
 		_shift_rep(&"la_guardia", 12)
-		_add_rumor("El Turco Maidana quedó expuesto con el sello 23:18 de la Planilla 74 frente al bufet.")
+		_add_rumor("El referente quedó expuesto con la hora del cierre frente al taller.")
 	else:
-		_add_rumor("El Turco Maidana insistió con la falla del transformador y cerró la persiana del bufet.")
+		_add_rumor("El referente insistió con la falla del transformador y cerró la persiana del taller.")
 	memory_changed.emit(&"turco_confronted")
+
+func record_landmark_discovered(landmark_id: StringName) -> bool:
+	var key: String = String(landmark_id)
+	if discovered_landmarks.has(key):
+		return false
+	discovered_landmarks.append(key)
+	_add_rumor(_landmark_rumor(landmark_id))
+	memory_changed.emit(&"landmark_discovered")
+	return true
+
+func record_pitch_scene() -> void:
+	if pitch_scene_seen:
+		return
+	pitch_scene_seen = true
+	story_stage = maxi(story_stage, 3)
+	_add_rumor("La canchita seguía llena de chicos jugando; el conflicto quedó afuera del alambrado.")
+	memory_changed.emit(&"pitch_scene_seen")
+
+func record_older_brother_defeated() -> void:
+	if older_brother_defeated:
+		return
+	older_brother_defeated = true
+	story_stage = maxi(story_stage, 4)
+	_add_rumor("El hermano mayor bajó los puños después del cruce; la cancha siguió siendo de los chicos.")
+	memory_changed.emit(&"older_brother_defeated")
+
+func record_neighborhood_resolved() -> void:
+	if neighborhood_resolved:
+		return
+	neighborhood_resolved = true
+	story_stage = maxi(story_stage, 6)
+	_add_rumor("La gente del pasillo resolvió el corte de luz sin dejar sola a la canchita.")
+	memory_changed.emit(&"neighborhood_resolved")
+
+func record_rival_death(exposed: bool) -> void:
+	if rival_death_recorded:
+		return
+	rival_death_recorded = true
+	rival_death_exposed = exposed
+	if exposed:
+		_shift_rep(&"la_guardia", -8)
+		_add_rumor("La Polaroid del Pampa salió del cajón: la cuadra supo que no había sido una pelea pareja.")
+	else:
+		_shift_rep(&"la_guardia", 4)
+		_add_rumor("Guardaste la Polaroid del Pampa; hacerla circular podía encender otra vendetta.")
+	memory_changed.emit(&"rival_death_recorded")
+
+func has_landmark(landmark_id: StringName) -> bool:
+	return discovered_landmarks.has(String(landmark_id))
+
+func landmark_count() -> int:
+	return discovered_landmarks.size()
+
+func landmark_summaries() -> Array[String]:
+	var result: Array[String] = []
+	for landmark_id: String in discovered_landmarks:
+		result.append(_landmark_title(StringName(landmark_id)))
+	return result
+
+func _landmark_title(landmark_id: StringName) -> String:
+	match landmark_id:
+		&"story_radio_estacion":
+			return "Radio del andén — voces del barrio durante el apagón"
+		&"story_mural_plaza":
+			return "Mural del potrero — la historia que no figura en los papeles"
+		&"story_signal_muelles":
+			return "Señal de los muelles — una ruta segura entre contenedores"
+		&"story_tribuna_club":
+			return "Tribuna del club — el código que todavía sostiene la noche"
+	return "Historia de esquina — registro sin nombre"
+
+func _landmark_rumor(landmark_id: StringName) -> String:
+	return "Descubriste: %s." % _landmark_title(landmark_id)
 
 func _shift_rep(faction_id: StringName, delta_val: int) -> void:
 	var current: int = int(faction_reputation.get(faction_id, 50))
@@ -144,11 +254,19 @@ func to_dict() -> Dictionary:
 		"carnicero_exposed": carnicero_exposed,
 		"route_taken": route_taken,
 		"knockouts_count": knockouts_count,
+		"discovered_landmarks": discovered_landmarks.duplicate(),
+		"story_stage": story_stage,
+		"pitch_scene_seen": pitch_scene_seen,
+		"older_brother_defeated": older_brother_defeated,
+		"neighborhood_resolved": neighborhood_resolved,
+		"rival_death_recorded": rival_death_recorded,
+		"rival_death_exposed": rival_death_exposed,
 		"faction_reputation": rep_out,
 		"rumors": rumors.duplicate(),
 	}
 
 func from_dict(data: Dictionary) -> void:
+	reset()
 	if data.is_empty():
 		return
 	breaker_cut = bool(data.get("breaker_cut", false))
@@ -166,6 +284,19 @@ func from_dict(data: Dictionary) -> void:
 	carnicero_exposed = bool(data.get("carnicero_exposed", false))
 	route_taken = String(data.get("route_taken", ""))
 	knockouts_count = int(data.get("knockouts_count", 0))
+	discovered_landmarks.clear()
+	var landmarks_var: Variant = data.get("discovered_landmarks", [])
+	if typeof(landmarks_var) == TYPE_ARRAY:
+		for item: Variant in (landmarks_var as Array):
+			var landmark_id: String = String(item)
+			if not landmark_id.is_empty() and not discovered_landmarks.has(landmark_id):
+				discovered_landmarks.append(landmark_id)
+	story_stage = clampi(int(data.get("story_stage", 0)), 0, 8)
+	pitch_scene_seen = bool(data.get("pitch_scene_seen", false))
+	older_brother_defeated = bool(data.get("older_brother_defeated", false))
+	neighborhood_resolved = bool(data.get("neighborhood_resolved", false))
+	rival_death_recorded = bool(data.get("rival_death_recorded", false))
+	rival_death_exposed = bool(data.get("rival_death_exposed", false))
 	var rep_var: Variant = data.get("faction_reputation", {})
 	if typeof(rep_var) == TYPE_DICTIONARY:
 		var rep_dict: Dictionary = rep_var as Dictionary

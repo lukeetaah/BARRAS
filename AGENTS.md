@@ -25,3 +25,7 @@ Este checkout contiene únicamente BARRAS. No modificar, importar ni mezclar arc
 ## Criterio de integración
 
 Cada hito debe dejar el proyecto en un estado legible y ejecutable cuando Godot 4.7.2 esté disponible. Los sistemas esenciales funcionan sin assets externos mediante geometría procedural y audio sintetizado en memoria para que la validación técnica no dependa de descargas.
+
+## Dirección vigente del producto
+
+La escena principal de esta reconversión es un vertical slice de fútbol 5 contra 5. La pelota, el control, los goles y la lectura del partido tienen prioridad sobre el beat 'em up heredado. La capa `scripts/football/` debe mantenerse modular, tipada y separada de los sistemas antiguos. El preset Web es un destino de exportación adicional; la restricción offline continúa vigente y no autoriza red, cuentas ni telemetría.

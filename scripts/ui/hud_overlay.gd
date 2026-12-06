@@ -1,7 +1,7 @@
 class_name HudOverlay
 extends CanvasLayer
 
-## Street Fighter x Warriors responsive HUD: cached bars, Combo/Boss/Round banners, live subtitles, fixed key rebind, and safe areas.
+## HUD de drama urbano: barras cacheadas, banners de combate, subtítulos vivos, remapeo y safe areas.
 
 signal start_new_game_requested()
 signal continue_game_requested()
@@ -25,7 +25,7 @@ const RADAR_SCRIPT: Script = preload("res://scripts/ui/gta_radar.gd")
 var _root_margin: MarginContainer
 var _hud_layer_root: Control
 var _radar_box: VBoxContainer
-var _radar: GtaRadar
+var _radar: DistrictRadar
 var _radar_district_label: Label
 var _player_card: PanelContainer
 var _player_title: Label
@@ -147,7 +147,7 @@ func show_main_menu(can_continue: bool, unlocked_count: int = 0) -> void:
 	_menu_panel.visible = true
 	_continue_btn.visible = can_continue
 	if _menu_endings_label != null:
-		_menu_endings_label.text = "Finales desbloqueados: %d / 4  (Rey · Taller · Sombra · Madrugada)" % unlocked_count
+		_menu_endings_label.text = "Finales desbloqueados: %d / 4  (Cancha · Cuadra · Cruce · Camino)" % unlocked_count
 
 func show_gameplay_hud() -> void:
 	_hide_all_modals()
@@ -176,6 +176,10 @@ func show_dossier(signature: PlayerSignature, memory: CityMemory, factions: Dict
 	lines.append("MEMORIA DEL BARRIO (%d hechos):" % memory.rumors.size())
 	for rumor: String in memory.rumors:
 		lines.append("  - %s" % rumor)
+	lines.append("")
+	lines.append("HISTORIAS DE ESQUINA (%d / 4):" % memory.landmark_count())
+	for story: String in memory.landmark_summaries():
+		lines.append("  • %s" % story)
 	lines.append("")
 	lines.append("HINCHADAS EN CONFLICTO (35 pts base):")
 	for fid: StringName in [&"la_guardia", &"los_del_anden", &"los_de_la_usina"]:
@@ -284,7 +288,7 @@ func update_hud(
 	prompt_text: String,
 	controls_line: String
 ) -> void:
-	_player_title.text = "MATEO 'EL ZURDO'  //  %s  (Rivales: %d · %s)" % [zone_title, enemies_alive, perf_label]
+	_player_title.text = "NICO 'EL TANO'  //  %s  (Rivales: %d · %s)" % [zone_title, enemies_alive, perf_label]
 	_hp_bar.max_value = float(maxi(1, max_hp))
 	_hp_bar.value = float(hp)
 	_stamina_bar.value = stamina
@@ -385,7 +389,7 @@ func _build_layout() -> void:
 	_hud_layer_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay_root.add_child(_hud_layer_root)
 
-	# Top-Left Street Fighter Player Card
+	# Top-left player card
 	_player_card = PanelContainer.new()
 	_player_card.add_theme_stylebox_override("panel", _panel_style)
 	_player_card.custom_minimum_size = Vector2(360.0, 0.0)
@@ -468,7 +472,7 @@ func _build_layout() -> void:
 	_controls_chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hud_layer_root.add_child(_controls_chip)
 
-	# Bottom-Left Live GTA Radar + District Tag
+	# Bottom-left district radar + neighborhood tag
 	_radar_box = VBoxContainer.new()
 	_radar_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_radar_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -477,7 +481,7 @@ func _build_layout() -> void:
 	_hud_layer_root.add_child(_radar_box)
 	_radar_district_label = _make_label(12, Color("#facc15"))
 	_radar_district_label.text = "ESTACIÓN RIACHUELO"
-	_radar = RADAR_SCRIPT.new() as GtaRadar
+	_radar = RADAR_SCRIPT.new() as DistrictRadar
 	_radar_box.add_child(_radar_district_label)
 	_radar_box.add_child(_radar)
 
@@ -522,11 +526,11 @@ func _build_main_menu(parent: Control) -> void:
 	var title: Label = _make_label(32, Color("#ffd15c"))
 	title.text = "BARRAS"
 	var sub: Label = _make_label(15, Color("#f2e8d5"))
-	sub.text = "La Noche del Clásico — Warriors de Buenos Aires"
+	sub.text = "La Última Llamada — Buenos Aires, 2005"
 	_menu_endings_label = _make_label(13, Color("#9db6ac"))
 	_menu_endings_label.text = "Finales desbloqueados: 0 / 4"
 	var quick_hint: Label = _make_label(12, Color("#cbd5db"))
-	quick_hint.text = "WASD Mover · Click Izq Piña · Click Der Pesado/Launcher · F Parry · Espacio Esquive · R Avalancha"
+	quick_hint.text = "WASD Mover · Click Izq Piña · Click Der Pesado · F Parry · Espacio Esquive · R Avalancha"
 	vb.add_child(title)
 	vb.add_child(sub)
 	vb.add_child(_menu_endings_label)
@@ -544,7 +548,7 @@ func _build_pause_menu(parent: Control) -> void:
 	var vb: VBoxContainer = VBoxContainer.new()
 	_pause_panel.add_child(vb)
 	var title: Label = _make_label(22, Color("#f2e8d5"))
-	title.text = "PAUSA // LA GUARDIA DEL RELÁMPAGO"
+	title.text = "PAUSA // LA VUELTA DE LA CANCHITA"
 	vb.add_child(title)
 	vb.add_child(_make_button("Reanudar", func() -> void: resume_requested.emit()))
 	vb.add_child(_make_button("Guardar checkpoint local", func() -> void: save_checkpoint_requested.emit()))

@@ -1,7 +1,7 @@
 class_name PlayerController
 extends CharacterBody3D
 
-## Nico "El Tano" Veron: snappy Contra x SF movement, smart mouse aim, hit-confirm cancels, Mistica Super, and La Guardia kit.
+## Nico "El Tano" Verón: responsive neighborhood combat, smart mouse aim, hit-confirm cancels and Mística.
 
 const GAME_STATE_SCRIPT: Script = preload("res://scripts/core/game_state.gd")
 const RIG_SCRIPT: Script = preload("res://scripts/actors/humanoid_rig.gd")
@@ -41,6 +41,7 @@ const SPRINT_SPEED: float = 8.8
 const BLOCK_SPEED: float = 3.2
 const DODGE_SPEED: float = 14.0
 const Z_DASH_SPEED: float = 19.5
+const JUMP_VELOCITY: float = 9.8
 const GRAVITY: float = 24.0
 const MAX_HEALTH: int = 100
 const MAX_STAMINA: float = 100.0
@@ -58,8 +59,11 @@ var in_shadow_alcove: bool = false
 var is_crouching: bool = false
 var _is_z_dashing: bool = false
 var state: CombatState = CombatState.IDLE
+var active_car: Node3D = null
 var improvised_charges: int = 0
 var improvised_label: String = ""
+
+var _jump_count: int = 0
 
 var _attack_specs: Dictionary = {}
 var _current_attack: GameState.AttackSpec
@@ -130,6 +134,30 @@ func is_hidden_in_shadow() -> bool:
 func has_improvised_weapon() -> bool:
 	return improvised_charges > 0
 
+func enter_car(car_node: Node3D) -> void:
+	if car_node == null:
+		return
+	active_car = car_node
+	visible = false
+	collision_layer = 0
+	if car_node.has_method("set"):
+		car_node.set("is_occupied", true)
+		technique_callout.emit("¡AL VOLANTE! (E: bajar · WASD: manejar)")
+
+func exit_car() -> void:
+	if active_car == null:
+		return
+	var car_pos: Vector3 = active_car.global_position
+	var side_offset: Vector3 = active_car.global_transform.basis.z * 1.9
+	if active_car.has_method("set"):
+		active_car.set("is_occupied", false)
+	active_car = null
+	global_position = Vector3(car_pos.x + side_offset.x, car_pos.y + 0.35, car_pos.z + side_offset.z)
+	velocity = Vector3(0.0, 4.5, 0.0)
+	visible = true
+	collision_layer = 1
+	technique_callout.emit("¡A PIE!")
+
 func equip_improvised_weapon(label_text: String, charges: int = 3) -> void:
 	improvised_label = label_text
 	improvised_charges = maxi(1, charges)
@@ -161,6 +189,10 @@ func reset_after_defeat() -> void:
 	mistica_changed.emit(mistica, MAX_MISTICA)
 
 func _physics_process(delta: float) -> void:
+	if active_car != null and is_instance_valid(active_car):
+		global_position = active_car.global_position
+		return
+
 	if state == CombatState.DEFEATED:
 		if _rig != null:
 			_rig.update_pose(HumanoidRig.Pose.DEFEATED, 0.0, delta)
@@ -188,6 +220,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	else:
 		velocity.y = minf(0.0, velocity.y)
+		_jump_count = 0
 
 	match state:
 		CombatState.DODGE:
@@ -445,16 +478,20 @@ func _on_action_pressed(action_name: StringName) -> void:
 	if action_name == &"interact":
 		interact_requested.emit()
 		return
+	if active_car != null:
+		return
+	if action_name == &"jump":
+		_try_jump()
+		return
 	if action_name == &"crouch":
 		is_crouching = not is_crouching
 		_apply_state_visual()
-		technique_callout.emit("MODO SIGILO (TENCHU)" if is_crouching else "DE PIE")
+		technique_callout.emit("MODO SIGILO" if is_crouching else "DE PIE")
 		return
 	if action_name == &"target_lock":
 		target_lock_requested.emit()
 		return
 	if action_name == &"dodge" and state in [CombatState.ATTACK_STARTUP, CombatState.ATTACK_ACTIVE, CombatState.ATTACK_RECOVERY]:
-		# Instant SF-style dodge cancel out of attack frames!
 		_buffered_action = StringName()
 		_start_dodge()
 		return
@@ -468,6 +505,15 @@ func _on_action_pressed(action_name: StringName) -> void:
 func _on_action_released(action_name: StringName) -> void:
 	if action_name == &"block" and state == CombatState.BLOCK:
 		_set_state(CombatState.IDLE)
+func _try_jump() -> void:
+	if _jump_count >= 2:
+		return
+	is_crouching = false
+	_jump_count += 1
+	velocity.y = JUMP_VELOCITY if _jump_count == 1 else (JUMP_VELOCITY * 0.94)
+	sfx_requested.emit(&"dodge")
+	if _jump_count == 2:
+		technique_callout.emit("¡DOBLE SALTO!")
 
 func _trigger_combat_action(action_name: StringName) -> void:
 	if action_name == &"dodge":
@@ -721,8 +767,8 @@ func _ensure_visual_rig() -> void:
 		add_child(_rig)
 		_rig.build_rig({
 			"build_scale": 1.04,
-			"jacket_color": Color("#0f766e"),
-			"stripe_color": Color("#f59e0b"),
+			"jacket_color": Color("#315f5b"),
+			"stripe_color": Color("#b17b32"),
 			"pants_color": Color("#1d232a"),
 			"skin_color": Color("#d1a17e"),
 			"shoe_color": Color("#14171a"),

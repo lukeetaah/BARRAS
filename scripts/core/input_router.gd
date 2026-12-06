@@ -13,6 +13,7 @@ signal input_device_changed(device: InputDevice)
 const ACTIONS: Array[StringName] = [
 	&"light_attack",
 	&"heavy_attack",
+	&"jump",
 	&"super_move",
 	&"dodge",
 	&"crouch",
@@ -39,8 +40,9 @@ var _key_bindings: Dictionary = {
 	&"move_down": KEY_S,
 	&"light_attack": KEY_J,
 	&"heavy_attack": KEY_K,
+	&"jump": KEY_SPACE,
 	&"super_move": KEY_R,
-	&"dodge": KEY_SPACE,
+	&"dodge": KEY_SHIFT,
 	&"crouch": KEY_C,
 	&"block": KEY_F,
 	&"sprint": KEY_SHIFT,

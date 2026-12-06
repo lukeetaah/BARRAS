@@ -1,22 +1,22 @@
-# Primer vertical slice — alcance controlado
+# BARRAS — alcance del vertical slice
 
-## Lo que debe sentirse
+## Incluido
 
-Una noche pesada en el **Pasaje del Andén** y el **Patio Lateral del Club Social El Relámpago** tras un partido suspendido al minuto 74: Nico "Tano" Verón entra con el apagón recién ocurrido, lee el espacio sin tutoriales largos, decide si infiltrarse cortando la térmica o abrirse paso a las piñas junto a Rama, recupera el **Tubo de la Planilla 74**, confronta testimonios contradictorios y alcanza una salida válida.
+1. Arranque directo en una cancha 3D procedural.
+2. Dos equipos de cinco con arqueros.
+3. Movimiento, sprint, resistencia y cambio de jugador.
+4. Pelota independiente, control contextual, pase, filtrado, pase largo y remate.
+5. IA de formación, persecución de pelota y acompañamiento de ataque.
+6. Gol, marcador, reloj, pausa, estilo, quite, carga y reinicio.
+7. Cámara deportiva, HUD responsive en su raíz y preset Web Compatibility.
 
-## Hito actual (Fundación de Vertical Slice)
+## Pendiente
 
-La base incluye los sistemas modulares completos en GDScript tipado para:
-- Menú principal, pausa, ajustes gráficos/controles/remapeo y HUD responsivo con áreas seguras.
-- Entrada unificada escritorio/gamepad/multitouch (`InputRouter` + `MobileControls`).
-- Cámara 3D top-down oblicua con zoom y atenuación de oclusión.
-- Combate completo (combos de 3 golpes, golpe pesado, bloqueo, parry/contraataque, esquiva direccional, proyección contra paredes/rivales, hit-stop y aguante/sprint).
-- Director de Combate con tokens, 2 arquetipos rivales diferenciados + aliado **Rama**, estados de rendición e interrogatorio.
-- Dos zonas conectadas (**Pasaje del Andén** y **Patio del Club**), testigos, pista central, corte de térmica, señuelo de persiana, `PLAYER_SIGNATURE`, `CITY_MEMORY`, `SaveSystem` atómico y audio procedural en memoria.
+- validación real en Godot 4.7.2 y navegador;
+- entrenamiento y menú de modos;
+- catálogo completo de habilidades (caño, sombrero, bicicleta, elástico y rabona);
+- estadísticas de postpartido y celebraciones;
+- salas privadas, enlaces de invitación, señalización y sincronización entre navegadores;
+- prueba de rendimiento en hardware de escritorio y Android.
 
-## Alcance honesto (Pendiente para declarar 10–15 min completos y validados)
-
-- Ejecución real, depuración y smoke test en **Godot 4.7.2 estable** (no instalado en este host).
-- Expansión de encuentros, diálogos y pulido de ritmo hasta cubrir una corrida completa cronometrada de 10–15 minutos.
-- Pruebas multitouch físicas en Android, benchmark Mobile vs Compatibility y prueba térmica sostenida de 20 minutos.
-- Generación y verificación en dispositivo/PC de exports nativos Android (APK) y Windows (EXE).
+No se considera implementada una funcionalidad pendiente sólo porque exista un archivo o un preset con su nombre.

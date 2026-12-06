@@ -1,22 +1,49 @@
 # BARRAS
 
-**BARRAS** es un beat 'em up 3D top-down y thriller psicológico urbano argentino, offline-first, diseñado nativamente para Android (controles táctiles de dos pulgares, zonas seguras, perfiles térmicos) y Windows (teclado, mouse, gamepad) sobre una única arquitectura compartida en Godot 4.7.2 y GDScript tipado.
+BARRAS es un juego de fútbol arcade 3D de potrero: dos barras ficticias disputan un partido 5 contra 5 en una canchita barrial procedural. La pelota, el control orientado y la respuesta de los jugadores son el centro del producto.
 
-## Documentación del Comité
+## Estado actual
 
-- [AGENTS.md](AGENTS.md) — Reglas permanentes de alcance, seguridad y calidad.
-- [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) — Premisa (*Noche de Suspensión*), combate, rutas, y las 8 facciones (35 pts).
-- [docs/ART_BIBLE.md](docs/ART_BIBLE.md) — Paleta BARRAS, presupuesto visual mobile-first y audio procedural.
-- [docs/PLAYER_PSYCHOLOGY.md](docs/PLAYER_PSYCHOLOGY.md) — `PLAYER_SIGNATURE`, `CITY_MEMORY` y ética no manipulativa.
-- [docs/MOBILE_PERFORMANCE.md](docs/MOBILE_PERFORMANCE.md) — Perfiles `ECO`/`BALANCEADO`/`ALTO`, multitouch y protocolo térmico.
-- [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md) — Módulos, guardado atómico y arquitectura compartida.
-- [docs/DECISIONS.md](docs/DECISIONS.md) — Registro de decisiones y adjudicaciones ante QA hostil.
-- [docs/AUDIT_LOG.md](docs/AUDIT_LOG.md) & [docs/QA_CHECKLIST.md](docs/QA_CHECKLIST.md) — Auditoría y checklist de verificación.
-- [docs/BENCHMARK_PROTOCOL.md](docs/BENCHMARK_PROTOCOL.md) & [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md) — Benchmark Mobile vs Compatibility y evidencia verificable.
-- [docs/PLAYTEST_LOG.md](docs/PLAYTEST_LOG.md) & [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) — Sesiones reales y licencias (cero dependencias externas).
+La rama `feat/barras-football-web` contiene el primer vertical slice offline jugable, construido sobre Godot 4.7.2 y GDScript tipado:
 
-## Estado Verificable
+- cancha nocturna procedural con líneas, arcos, alambrado, tribunas y materiales porteños reutilizados;
+- dos equipos de cinco, arquero, formaciones iniciales y compañeros/rivales con IA básica;
+- pelota con velocidad, gravedad, fricción, rebote, posesión contextual, pases y remates;
+- cambio de jugador, sprint, pase filtrado, pase largo, gambeta, quite y carga de hombro;
+- marcador, reloj, resistencia, estilo, pausa y reinicio;
+- preset Web con renderer Compatibility, además de conservar los presets nativos existentes.
 
-- **Motor objetivo:** Godot 4.7.2 estable (`gl_compatibility` provisional en `project.godot` hasta validar benchmark).
-- **Bloqueadores de entorno:** Godot 4.7.2, Java/JDK, Android SDK/`adb`, Gradle y export templates no están instalados en este host, por lo que no se ejecutó el runtime, el benchmark ni los exports nativos.
-- **Alcance honesto:** La base provee la fundación modular del vertical slice (menú, entrada unificada, cámara con oclusión, combate completo, Director de Combate, aliado, 2 zonas conectadas, `PLAYER_SIGNATURE`, `CITY_MEMORY`, guardado atómico, audio procedural y benchmark corregido). El vertical slice completo de 10–15 minutos y los exports firmados quedan sujetos a validación con el motor y hardware disponibles.
+El motor Godot 4.7.2 no está instalado en este host. Por eso el parser/runtime, el navegador, el rendimiento y la exportación Web siguen pendientes de validación reproducible con el motor real. El verificador estático sí se ejecuta localmente.
+
+## Controles
+
+WASD o flechas mueven al jugador seleccionado. SHIFT corre, J pasa, K remata, L filtra, I ejecuta un pase largo, F gambetea, ESPACIO intenta quitar, R carga y E cambia de jugador. ENTER reinicia y ESC pausa. La capa de input mantiene una ruta equivalente para gamepad y deja el remapeo preparado.
+
+## Arquitectura
+
+La nueva capa vive en `scripts/football/` y no mezcla la lógica del beat 'em up anterior:
+
+- `FootballMatch`: ciclo del partido, reglas simples, marcador, IA y reinicio.
+- `FootballBall`: física y posesión contextual de la pelota.
+- `FootballPlayer`: locomoción, resistencia, acciones y visual procedural.
+- `FootballTeam`: identidad, formación y lista de jugadores.
+- `FootballInputRouter`: acciones de teclado/gamepad, separadas de la interfaz táctil.
+- `FootballCamera` y `FootballHud`: cámara deportiva, lectura del campo y HUD.
+
+Los sistemas urbanos y de personajes existentes se conservan para reutilización posterior. No se incorporaron assets externos, cuentas, telemetría, publicidad ni servicios de red. La conectividad online con amigos queda como trabajo posterior sujeto a una decisión que cambie la regla offline del repositorio; no se presenta como implementada.
+
+## Documentación y verificación
+
+- [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) — núcleo futbolístico y alcance.
+- [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md) — módulos y límites.
+- [docs/ART_BIBLE.md](docs/ART_BIBLE.md) — cancha, paleta y presupuesto visual.
+- [docs/QA_CHECKLIST.md](docs/QA_CHECKLIST.md) — pruebas ejecutables y pendientes.
+- [docs/AUDIT_LOG.md](docs/AUDIT_LOG.md) — hallazgos y estado.
+- [docs/DECISIONS.md](docs/DECISIONS.md) — decisiones de arquitectura.
+- [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md) — evidencia real, sin inferencias.
+
+Verificación disponible sin Godot:
+
+```text
+python work/verify_barras_static.py
+```

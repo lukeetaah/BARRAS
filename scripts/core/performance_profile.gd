@@ -136,6 +136,8 @@ func get_distant_ai_interval() -> float:
 
 func _apply_profile() -> void:
 	var is_desktop: bool = OS.get_name() in ["Windows", "Linux", "macOS"]
+	var renderer: String = RenderingServer.get_current_rendering_method()
+	var supports_scene_effects: bool = renderer == "forward_plus"
 	if mode == Mode.ECO:
 		target_fps = 30
 	elif mode == Mode.HIGH and is_desktop and desktop_high_fps:
@@ -148,13 +150,18 @@ func _apply_profile() -> void:
 	if viewport != null:
 		viewport.scaling_3d_scale = get_render_scale()
 		viewport.use_debanding = true
-		viewport.msaa_3d = Viewport.MSAA_DISABLED
+		viewport.msaa_3d = Viewport.MSAA_2X if is_desktop and mode == Mode.HIGH else Viewport.MSAA_DISABLED
 		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if mode == Mode.ECO else Viewport.SCREEN_SPACE_AA_FXAA
 
 	if _environment != null and is_instance_valid(_environment):
-		_environment.ssr_enabled = false
-		_environment.ssao_enabled = false
-		_environment.ssil_enabled = false
+		_environment.ssr_enabled = supports_scene_effects and mode == Mode.HIGH
+		_environment.ssao_enabled = supports_scene_effects and mode != Mode.ECO
+		_environment.ssao_radius = 1.65
+		_environment.ssao_intensity = 1.15 if mode == Mode.BALANCED else 1.35
+		_environment.ssao_power = 1.35
+		_environment.ssil_enabled = supports_scene_effects and mode == Mode.HIGH
+		_environment.ssil_radius = 2.0
+		_environment.ssil_intensity = 0.70
 		_environment.volumetric_fog_enabled = false
 
 	if _directional_light != null and is_instance_valid(_directional_light):
@@ -162,9 +169,11 @@ func _apply_profile() -> void:
 			Mode.ECO:
 				_directional_light.shadow_enabled = false
 			Mode.BALANCED:
-				_directional_light.shadow_enabled = false
+				_directional_light.shadow_enabled = is_desktop
+				_directional_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+				_directional_light.directional_shadow_max_distance = 24.0
 			Mode.HIGH:
-				_directional_light.shadow_enabled = true
+				_directional_light.shadow_enabled = is_desktop
 				_directional_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 				_directional_light.directional_shadow_max_distance = 28.0
 				_directional_light.directional_shadow_blend_splits = false

@@ -1,11 +1,11 @@
 ; BARRAS — Godot project configuration
-; Rockstar-inspired lean realistic PBR on gl_compatibility for 60 FPS on low-spec PC & Android (ADR-013).
+; Fútbol procedural Web-first: Compatibility/WebGL 2 como renderer común y liviano.
 config_version=5
 
 [application]
 
 config/name="BARRAS"
-config/description="3D top-down urban psychological thriller & beat 'em up (Argentinian Spanish, offline-first)"
+config/description="BARRAS: fútbol arcade 3D de potrero, offline-first, con geometría y jugadores procedurales"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"

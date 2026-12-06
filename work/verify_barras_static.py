@@ -44,7 +44,7 @@ def check_project_godot() -> list[str]:
         ('run/main_scene="res://scenes/main.tscn"', "main_scene mismatch"),
         ('window/stretch/aspect="expand"', "stretch/aspect must be expand"),
         ("pointing/emulate_mouse_from_touch=false", "emulate_mouse_from_touch must be false"),
-        ('renderer/rendering_method="gl_compatibility"', "desktop renderer must use gl_compatibility for low-spec smoothness"),
+        ('renderer/rendering_method="gl_compatibility"', "primary renderer must use Compatibility for the WebGL 2 target"),
         ('renderer/rendering_method.mobile="gl_compatibility"', "mobile renderer must remain gl_compatibility for Android"),
     ]
     for needle, msg in checks:
@@ -60,6 +60,8 @@ def check_export_presets() -> list[str]:
         errors.append("Android export preset must explicitly set permissions/internet=false")
     if "permissions/access_network_state=false" not in text:
         errors.append("Android export preset must explicitly set permissions/access_network_state=false")
+    if 'name="Web"' not in text or 'export_path="outputs/web/index.html"' not in text:
+        errors.append("Web export preset must generate outputs/web/index.html")
     return errors
 
 

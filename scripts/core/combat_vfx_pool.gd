@@ -1,7 +1,7 @@
 class_name CombatVfxPool
 extends Node3D
 
-## Pre-allocated zero-churn 3D hit-sparks and expanding shockwave rings for Contra x Street Fighter impact.
+## Pre-allocated zero-churn 3D hit-sparks and expanding shockwave rings for readable arcade impact.
 
 const SPARK_POOL_SIZE: int = 12
 const WAVE_POOL_SIZE: int = 5

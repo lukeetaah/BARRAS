@@ -22,7 +22,7 @@ void fragment() {
 	float p_val = texture(puddle_tex, v_world_pos.xz * 0.085).r;
 	float puddle = smoothstep(1.0 - puddle_strength - 0.10, 1.0 - puddle_strength + 0.10, p_val);
 
-	// Fast analytical Rockstar-style wet-puddle sheen (zero raymarching, zero FBM loops)
+	// Fast analytical wet-puddle sheen (zero raymarching, zero FBM loops)
 	float fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0);
 	float lamp_prox = exp(-length(v_world_pos.xz - vec2(-4.0, 1.8)) * 0.14);
 	vec3 refl_col = mix(sky_reflect_tint.rgb, sodium_reflect_tint.rgb, lamp_prox * 0.78);

@@ -1,7 +1,7 @@
 class_name PortenoMaterials
 extends RefCounted
 
-## Rockstar-inspired lean realistic PBR library: pre-baked 256x256 textures, fast analytical wet puddles, zero cartoon outlines.
+## Lean realistic PBR library: pre-baked 256x256 textures, fast analytical wet puddles, zero cartoon outlines.
 
 const SHADER_STREET: Shader = preload("res://shaders/wet_street.gdshader")
 const SHADER_WINDOW: Shader = preload("res://shaders/window_parallax.gdshader")
@@ -10,6 +10,8 @@ const SHADER_FLAME: Shader = preload("res://shaders/fire_flame.gdshader")
 const SHADER_WATER: Shader = preload("res://shaders/water_riachuelo.gdshader")
 
 var materials: Dictionary = {}
+static var _character_texture_cache: Dictionary = {}
+static var _character_normal_cache: Dictionary = {}
 
 func build_all() -> void:
 	if not materials.is_empty():
@@ -41,11 +43,15 @@ func build_all() -> void:
 	materials["water_riachuelo"] = water_mat
 
 	materials["turf_pitch"] = _flat_mat(Color("#1d4d32"), 0.88, 0.0)
+	materials["pitch_surface"] = _build_pitch_surface()
+	materials["fence_green"] = _flat_mat(Color("#315b46"), 0.74, 0.18)
+	materials["football_ball"] = _flat_mat(Color("#e7ece8"), 0.68, 0.02)
 	materials["container_red"] = _flat_mat(Color("#7c2824"), 0.56, 0.42)
 	materials["container_blue"] = _flat_mat(Color("#1e3a5f"), 0.54, 0.42)
 	materials["train_steel"] = _flat_mat(Color("#54606b"), 0.34, 0.72)
 	materials["train_stripe"] = _flat_mat(Color("#1e5ea8"), 0.45, 0.25)
 	materials["wood_bench"] = _flat_mat(Color("#5e3e27"), 0.84, 0.0)
+	materials["paper_warm"] = _flat_mat(Color("#d5c39f"), 0.92, 0.0)
 	materials["sign_board"] = _flat_mat(Color("#121a24"), 0.42, 0.25)
 	materials["traffic_red"] = _emissive_mat(Color("#ff3824"), Color("#ff2414"), 3.8)
 	materials["traffic_green"] = _emissive_mat(Color("#38f57a"), Color("#22d460"), 3.8)
@@ -73,7 +79,8 @@ func build_all() -> void:
 	materials["neon_red"] = _emissive_mat(Color("#ff5b4d"), Color("#e82e20"), 3.6)
 	materials["neon_blue"] = _emissive_mat(Color("#78dcff"), Color("#28a5e0"), 3.2)
 	materials["ember_glow"] = _emissive_mat(Color("#ff4c1f"), Color("#e02b0b"), 3.0)
-	materials["pickup_glow"] = _emissive_mat(Color("#ffd15c"), Color("#f59e0b"), 2.8)
+	# Grounded interaction paint: readable without turning the scene into a toy HUD.
+	materials["pickup_glow"] = _flat_mat(Color("#8a6f37"), 0.82, 0.0)
 	materials["occluder_faded"] = _transparent_mat(Color(0.24, 0.28, 0.34, 0.16), 0.90)
 	materials["lamp_halo"] = _transparent_mat(Color(0.95, 0.68, 0.28, 0.04), 0.95)
 	materials["headlight_cone"] = _transparent_mat(Color(1.0, 0.92, 0.72, 0.045), 0.95)
@@ -90,14 +97,23 @@ static func make_character_mat(
 	flash_col: Color = Color("#ff4433"),
 	flash_amt: float = 0.0,
 	stealth_amt: float = 0.0,
-	_with_outline: bool = false
+	_with_outline: bool = false,
+	surface_family: String = "cloth"
 ) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	var col: Color = color
 	if stealth_amt > 0.01:
 		var lum: float = col.r * 0.299 + col.g * 0.587 + col.b * 0.114
 		col = col.lerp(Color(lum * 0.45, lum * 0.52, lum * 0.65, 1.0), stealth_amt)
+	# Desaturate the palette slightly so team colors read as worn fabric instead of plastic.
+	col = col.lerp(Color("#77716b"), 0.08)
 	m.albedo_color = col.lerp(flash_col, flash_amt * 0.55)
+	m.albedo_texture = _character_surface_texture(surface_family)
+	m.normal_enabled = true
+	m.normal_texture = _character_normal_texture(surface_family)
+	m.normal_scale = 0.10 if surface_family == "skin" else 0.22
+	m.uv1_scale = Vector3(4.0, 4.0, 4.0)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	m.roughness = roughness
 	m.metallic = metallic_val
 	if flash_amt > 0.01:
@@ -105,6 +121,73 @@ static func make_character_mat(
 		m.emission = flash_col
 		m.emission_energy_multiplier = flash_amt * 1.15
 	return m
+
+static func _character_surface_texture(surface_family: String) -> ImageTexture:
+	if _character_texture_cache.has(surface_family):
+		return _character_texture_cache[surface_family] as ImageTexture
+
+	var size: int = 64
+	var image: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y: int in range(size):
+		for x: int in range(size):
+			var grain: float = _hash2(x, y, 701) - 0.5
+			var value: float = 0.96
+			match surface_family:
+				"skin":
+					value = 0.95 + grain * 0.07 + sin(float(x + y) * 0.28) * 0.012
+				"denim":
+					value = 0.90 + grain * 0.12 + (0.035 if (x * 3 + y * 5) % 11 < 3 else -0.015)
+				"rubber":
+					value = 0.84 + grain * 0.08
+				"hair":
+					value = 0.92 + grain * 0.06 + sin(float(x) * 0.65) * 0.025
+				"metal":
+					value = 0.98 + grain * 0.05
+				_:
+					value = 0.93 + grain * 0.10 + (0.045 if (x * 5 + y * 3) % 13 < 4 else -0.02)
+			value = clampf(value, 0.72, 1.08)
+			image.set_pixel(x, y, Color(value, value, value, 1.0))
+	image.generate_mipmaps()
+	var texture: ImageTexture = ImageTexture.create_from_image(image)
+	_character_texture_cache[surface_family] = texture
+	return texture
+
+static func _character_normal_texture(surface_family: String) -> ImageTexture:
+	if _character_normal_cache.has(surface_family):
+		return _character_normal_cache[surface_family] as ImageTexture
+	var size: int = 64
+	var image: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y: int in range(size):
+		for x: int in range(size):
+			var h_l: float = _surface_height(x - 1, y, surface_family)
+			var h_r: float = _surface_height(x + 1, y, surface_family)
+			var h_u: float = _surface_height(x, y - 1, surface_family)
+			var h_d: float = _surface_height(x, y + 1, surface_family)
+			var nx: float = clampf((h_l - h_r) * 1.7, -1.0, 1.0)
+			var ny: float = clampf((h_u - h_d) * 1.7, -1.0, 1.0)
+			image.set_pixel(x, y, Color(nx * 0.5 + 0.5, ny * 0.5 + 0.5, 1.0, 1.0))
+	image.generate_mipmaps()
+	var texture: ImageTexture = ImageTexture.create_from_image(image)
+	_character_normal_cache[surface_family] = texture
+	return texture
+
+static func _surface_height(x: int, y: int, surface_family: String) -> float:
+	var sample_x: int = posmod(x, 64)
+	var sample_y: int = posmod(y, 64)
+	var grain: float = _hash2(sample_x, sample_y, 919) * 0.08
+	match surface_family:
+		"cloth":
+			return grain + sin(float(sample_x) * 1.8) * 0.012 + cos(float(sample_y) * 1.6) * 0.010
+		"denim":
+			return grain * 0.8 + sin(float(sample_x + sample_y) * 0.22) * 0.025
+		"skin":
+			return grain * 0.28 + sin(float(sample_x) * 0.15 + float(sample_y) * 0.11) * 0.006
+		"hair":
+			return grain * 0.55 + sin(float(sample_x) * 0.65) * 0.03
+		"metal":
+			return grain * 0.18
+		_:
+			return grain * 0.45
 
 func _build_puddle_mask() -> ImageTexture:
 	var size: int = 256
@@ -118,6 +201,23 @@ func _build_puddle_mask() -> ImageTexture:
 			var v: float = clampf(w * 0.85 + n, 0.0, 1.0)
 			img.set_pixel(x, y, Color(v, v, v, 1.0))
 	return ImageTexture.create_from_image(img)
+
+func _build_pitch_surface() -> StandardMaterial3D:
+	var size: int = 256
+	var albedo: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var rough: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	heights.resize(size * size)
+	for y: int in range(size):
+		for x: int in range(size):
+			var grain: float = _hash2(x, y, 211) * 0.08
+			var stripe: float = 0.035 if int(float(x) / 18.0) % 2 == 0 else -0.01
+			var wear: float = _hash2(int(x / 8), int(y / 8), 223) * 0.06
+			var green: float = clampf(0.20 + stripe - wear + grain, 0.08, 0.34)
+			albedo.set_pixel(x, y, Color(green * 0.58, green * 1.18, green * 0.66, 1.0))
+			rough.set_pixel(x, y, Color(0.92, 0.92, 0.92, 1.0))
+			heights[y * size + x] = green * 1.8
+	return _pbr_mat(albedo, rough, heights, size, Vector3(2.2, 1.6, 1.0), 0.24)
 
 func _build_wet_asphalt(puddle_tex: ImageTexture) -> ShaderMaterial:
 	var size: int = 256
