@@ -151,6 +151,8 @@ func request_contact() -> void:
 func _build_body() -> void:
 	collision_layer = 1
 	collision_mask = 1
+	floor_snap_length = 0.24
+	floor_stop_on_slope = true
 	var collider: CollisionShape3D = CollisionShape3D.new()
 	var capsule: CapsuleShape3D = CapsuleShape3D.new()
 	capsule.radius = 0.34
@@ -194,19 +196,21 @@ func _build_web_visual(jersey: Color, accent: Color) -> void:
 	_web_left_leg = Node3D.new()
 	_web_left_leg.position = Vector3(-0.13, 0.54, 0.0)
 	_web_visual_root.add_child(_web_left_leg)
-	_web_left_leg.add_child(_web_box(shoe_material, Vector3(0.18, 0.68, 0.18), Vector3(0.0, -0.27, 0.0)))
+	_web_left_leg.add_child(_web_capsule(body_material, 0.105, 0.68, Vector3(0.0, -0.27, 0.0)))
+	_web_left_leg.add_child(_web_box(shoe_material, Vector3(0.22, 0.12, 0.30), Vector3(0.0, -0.62, 0.08)))
 	_web_right_leg = Node3D.new()
 	_web_right_leg.position = Vector3(0.13, 0.54, 0.0)
 	_web_visual_root.add_child(_web_right_leg)
-	_web_right_leg.add_child(_web_box(shoe_material, Vector3(0.18, 0.68, 0.18), Vector3(0.0, -0.27, 0.0)))
+	_web_right_leg.add_child(_web_capsule(body_material, 0.105, 0.68, Vector3(0.0, -0.27, 0.0)))
+	_web_right_leg.add_child(_web_box(shoe_material, Vector3(0.22, 0.12, 0.30), Vector3(0.0, -0.62, 0.08)))
 	_web_left_arm = Node3D.new()
 	_web_left_arm.position = Vector3(-0.36, 1.18, 0.0)
 	_web_visual_root.add_child(_web_left_arm)
-	_web_left_arm.add_child(_web_box(accent_material, Vector3(0.14, 0.52, 0.14), Vector3(0.0, -0.22, 0.0)))
+	_web_left_arm.add_child(_web_capsule(accent_material, 0.075, 0.52, Vector3(0.0, -0.22, 0.0)))
 	_web_right_arm = Node3D.new()
 	_web_right_arm.position = Vector3(0.36, 1.18, 0.0)
 	_web_visual_root.add_child(_web_right_arm)
-	_web_right_arm.add_child(_web_box(accent_material, Vector3(0.14, 0.52, 0.14), Vector3(0.0, -0.22, 0.0)))
+	_web_right_arm.add_child(_web_capsule(accent_material, 0.075, 0.52, Vector3(0.0, -0.22, 0.0)))
 
 func _web_box(material: StandardMaterial3D, size: Vector3, pos: Vector3) -> MeshInstance3D:
 	var instance: MeshInstance3D = MeshInstance3D.new()

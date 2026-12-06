@@ -3,7 +3,7 @@ extends Node3D
 
 const FIELD_LENGTH: float = 24.0
 const FIELD_WIDTH: float = 15.0
-const GOAL_WIDTH: float = 4.0
+const GOAL_WIDTH: float = 3.6
 const MATCH_DURATION: float = 180.0
 
 static var _shared_materials: Dictionary = {}
@@ -293,7 +293,7 @@ func _build_environment() -> void:
 	sun.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
 	sun.light_color = Color("#ffdca1")
 	sun.light_energy = 1.15
-	sun.shadow_enabled = true
+	sun.shadow_enabled = not OS.has_feature("web")
 	add_child(sun)
 	var fill: OmniLight3D = OmniLight3D.new()
 	fill.position = Vector3(0.0, 8.0, 0.0)
@@ -305,6 +305,8 @@ func _build_environment() -> void:
 func _build_pitch() -> void:
 	var field: MeshInstance3D = _box("Cancha", Vector3(FIELD_LENGTH, 0.18, FIELD_WIDTH), Vector3(0.0, -0.09, 0.0), make_shared_material(Color("#22533e")))
 	add_child(field)
+	_add_pitch_ground()
+	_add_pitch_wear()
 	_add_line(Vector3(0.0, 0.01, 0.0), Vector3(0.08, 0.025, FIELD_WIDTH - 0.3))
 	_add_line(Vector3(-FIELD_LENGTH * 0.5 + 0.08, 0.01, 0.0), Vector3(0.08, 0.025, FIELD_WIDTH - 0.3))
 	_add_line(Vector3(FIELD_LENGTH * 0.5 - 0.08, 0.01, 0.0), Vector3(0.08, 0.025, FIELD_WIDTH - 0.3))
@@ -315,6 +317,31 @@ func _build_pitch() -> void:
 	_add_side_wall(Vector3(0.0, 1.3, -7.65), Vector3(FIELD_LENGTH + 3.0, 2.6, 0.16))
 	_add_side_wall(Vector3(0.0, 1.3, 7.65), Vector3(FIELD_LENGTH + 3.0, 2.6, 0.16))
 	_add_stands()
+
+func _add_pitch_ground() -> void:
+	var ground: StaticBody3D = StaticBody3D.new()
+	ground.name = "PisoDeLaCancha"
+	ground.collision_layer = 1
+	ground.collision_mask = 3
+	var collision: CollisionShape3D = CollisionShape3D.new()
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(FIELD_LENGTH + 1.0, 0.20, FIELD_WIDTH + 1.0)
+	collision.shape = shape
+	collision.position = Vector3(0.0, -0.10, 0.0)
+	ground.add_child(collision)
+	add_child(ground)
+
+func _add_pitch_wear() -> void:
+	var worn_dark: StandardMaterial3D = make_shared_material(Color("#1b4638"), 0.96)
+	var worn_light: StandardMaterial3D = make_shared_material(Color("#2d6743"), 0.96)
+	var patches: Array[Array] = [
+		[Vector3(-8.6, 0.006, -3.1), Vector3(4.0, 0.012, 0.34), worn_dark],
+		[Vector3(-3.2, 0.006, 2.7), Vector3(5.2, 0.012, 0.28), worn_light],
+		[Vector3(3.9, 0.006, -2.5), Vector3(4.4, 0.012, 0.40), worn_dark],
+		[Vector3(8.2, 0.006, 3.3), Vector3(3.4, 0.012, 0.26), worn_light],
+	]
+	for patch: Array in patches:
+		add_child(_box("DesgasteDelPasto", patch[1] as Vector3, patch[0] as Vector3, patch[2] as Material))
 
 func _add_line(pos: Vector3, size: Vector3) -> void:
 	var line: MeshInstance3D = _box("Linea", size, pos, make_shared_material(Color("#d6d2bc"), 0.74))
@@ -336,15 +363,23 @@ func _add_side_wall(pos: Vector3, size: Vector3) -> void:
 	shape.size = size
 	collision.shape = shape
 	body.add_child(collision)
-	var mesh: MeshInstance3D = _box("Alambrado", size, Vector3.ZERO, make_shared_material(Color("#315b46"), 0.86))
-	body.add_child(mesh)
 	add_child(body)
+	var metal: StandardMaterial3D = make_shared_material(Color("#536a61"), 0.76)
+	var dark_metal: StandardMaterial3D = make_shared_material(Color("#293a37"), 0.84)
+	for rail_y: float in [0.45, 1.15, 1.90, 2.55]:
+		add_child(_box("BarraDelAlambrado", Vector3(size.x, 0.055, 0.055), Vector3(pos.x, rail_y, pos.z), metal))
+	for post_index: int in range(-9, 10):
+		var post_x: float = float(post_index) * 1.5
+		add_child(_box("PosteDelAlambrado", Vector3(0.075, size.y, 0.075), Vector3(post_x, pos.y, pos.z), dark_metal))
 
 func _add_stands() -> void:
 	for side: float in [-1.0, 1.0]:
-		add_child(_box("Tribuna", Vector3(FIELD_LENGTH + 3.0, 0.85, 1.25), Vector3(0.0, 0.4, side * 9.0), make_shared_material(Color("#32383b"), 0.92)))
+		var stand_material: StandardMaterial3D = make_shared_material(Color("#343b3c"), 0.92)
+		add_child(_box("Tribuna", Vector3(FIELD_LENGTH + 3.0, 0.42, 1.25), Vector3(0.0, 0.28, side * 9.35), stand_material))
+		for row: int in range(3):
+			add_child(_box("BancoDeMadera", Vector3(FIELD_LENGTH - 2.0, 0.12, 0.34), Vector3(0.0, 0.72 + float(row) * 0.38, side * (8.95 + float(row) * 0.30)), make_shared_material(Color("#6c4931"), 0.96)))
 		var sign: Label3D = Label3D.new()
-		sign.text = "BARRAS · POTRERO"
+		sign.text = "CLUB SOCIAL · BARRIO"
 		sign.modulate = Color("#f2b84b")
 		sign.font_size = 42
 		sign.outline_size = 8
