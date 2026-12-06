@@ -33,7 +33,9 @@ var _name_label: Label
 var _footer: Label
 var _team_buttons: Array[Button] = []
 var _selected_team: int = 0
-var _match: FootballMatch
+## Keep the frontend decoupled from the match's global class cache. Godot's clean
+## headless import may parse this script before registering FootballMatch.
+var _match: Node
 var _selection_label: Label
 var _team_name_edit: LineEdit
 var _team_name_dirty: bool = false
@@ -310,7 +312,7 @@ func _start_match() -> void:
 	if _match != null or not _roster_is_valid():
 		return
 	var opponent_index: int = (_selected_team + 1) % _profiles.size()
-	_match = MATCH_SCRIPT.new() as FootballMatch
+	_match = MATCH_SCRIPT.new() as Node
 	var user_profile: Dictionary = _profiles[_selected_team].duplicate(true)
 	var opponent_profile: Dictionary = _profiles[opponent_index].duplicate(true)
 	var custom_name: String = _team_name_edit.text.strip_edges() if _team_name_edit != null else ""
@@ -319,8 +321,8 @@ func _start_match() -> void:
 	user_profile["neighborhood"] = NEIGHBORHOOD_PLAYERS.duplicate(true)
 	var opponent_indices: Array[int] = [4, 5, 6, 7, 8]
 	opponent_profile["roster"] = opponent_indices.map(func(index: int) -> Dictionary: return NEIGHBORHOOD_PLAYERS[index].duplicate(true))
-	_match.configure_match(user_profile, opponent_profile)
-	_match.exit_to_menu.connect(_return_to_menu)
+	_match.call("configure_match", user_profile, opponent_profile)
+	_match.connect("exit_to_menu", _return_to_menu)
 	add_child(_match)
 	_menu_backdrop.visible = false
 	_menu_root.visible = false

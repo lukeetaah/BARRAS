@@ -30,7 +30,10 @@ func _run() -> void:
 	_assert(game_match.teams[0].display_name == "Los del QA", "El nombre propio debe llegar al partido")
 	_assert(game_match.teams[0].players[0].display_name == "Arquera QA", "El roster debe conservar nombres y arquera")
 	_assert(frontend._roster_buttons.size() == 9 and frontend._roster_is_valid(), "La pared debe mostrar nueve jugadores y un quinteto válido")
+	frontend.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	root.size = Vector2i(960, 540)
+	frontend.size = Vector2(960.0, 540.0)
+	frontend._layout_menu()
 	await process_frame
 	var menu_viewport: Rect2 = Rect2(Vector2.ZERO, Vector2(root.size))
 	for card: Button in frontend._team_buttons:
@@ -39,6 +42,8 @@ func _run() -> void:
 		_assert(menu_viewport.encloses(card.get_global_rect()), "La pared del barrio debe quedar visible en ventana reducida")
 	_assert(menu_viewport.encloses(frontend._start_button.get_global_rect()), "ENTRAR A LA CANCHITA debe quedar visible en ventana reducida")
 	root.size = Vector2i(390, 844)
+	frontend.size = Vector2(390.0, 844.0)
+	frontend._layout_menu()
 	await process_frame
 	var portrait_viewport: Rect2 = Rect2(Vector2.ZERO, Vector2(root.size))
 	for card: Button in frontend._team_buttons:
@@ -49,6 +54,8 @@ func _run() -> void:
 	_assert(portrait_viewport.encloses(frontend._team_name_edit.get_global_rect()), "El nombre del equipo debe quedar visible en pantalla vertical")
 	_assert(portrait_viewport.encloses(frontend._start_button.get_global_rect()), "ENTRAR A LA CANCHITA debe quedar visible en pantalla vertical")
 	root.size = Vector2i(1280, 720)
+	frontend.size = Vector2(1280.0, 720.0)
+	frontend._layout_menu()
 	await process_frame
 	await _press_touch_button(frontend._roster_buttons[1])
 	_assert(not frontend._roster_is_valid() and frontend._start_button.disabled, "Sacar un jugador debe invalidar el quinteto y bloquear el inicio")
@@ -59,9 +66,10 @@ func _run() -> void:
 	await _press_touch_button(frontend._team_buttons[1])
 	await _press_touch_button(frontend._start_button)
 	await process_frame
-	_assert(frontend._match != null and frontend._match.teams[0].display_name == "Las del Pasaje", "La pared debe iniciar el equipo con el nombre elegido")
+	var started_teams: Array[FootballTeam] = frontend._match.get("teams") as Array[FootballTeam] if frontend._match != null else []
+	_assert(frontend._match != null and not started_teams.is_empty() and started_teams[0].display_name == "Las del Pasaje", "La pared debe iniciar el equipo con el nombre elegido")
 	if frontend._match != null:
-		_assert(frontend._match.teams[0].players[4].display_name == "Pato · Rebote", "La pared debe enviar al partido la selección del barrio")
+		_assert(started_teams[0].players[4].display_name == "Pato · Rebote", "La pared debe enviar al partido la selección del barrio")
 		frontend._match.queue_free()
 		frontend._match = null
 	var kickoff_carrier: FootballPlayer = game_match.ball.carrier
@@ -70,7 +78,22 @@ func _run() -> void:
 	game_match._on_mobile_pass()
 	game_match._on_mobile_shoot()
 	_assert(game_match.ball.carrier == kickoff_carrier, "PASE y PATEAR táctiles deben respetar el saque")
+	game_match._kickoff_countdown = 0.0
+	game_match._start_play()
+	var intended_receiver: FootballPlayer = game_match._best_pass_target(kickoff_carrier, false)
+	_assert(intended_receiver != null, "Debe existir un compañero elegible para recibir el pase")
+	game_match._on_mobile_pass()
+	var target_direction: Vector3 = intended_receiver.global_position - kickoff_carrier.global_position
+	target_direction.y = 0.0
+	_assert(game_match.ball.carrier == null and game_match.ball.velocity.normalized().dot(target_direction.normalized()) > 0.78, "PASE sin apuntado debe buscar al compañero, no patear a ciegas hacia donde mira el jugador")
+	_assert(game_match._status_text.begins_with("PASE A "), "El pase debe confirmar la recepción buscada en el HUD")
+	game_match.ball.set_carrier(kickoff_carrier)
+	game_match.ball.reset_at(kickoff_carrier.global_position)
+	game_match.ball.set_carrier(kickoff_carrier)
 	root.size = Vector2i(960, 540)
+	game_match.hud._ui_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	game_match.hud._ui_root.size = Vector2(960.0, 540.0)
+	game_match.hud._layout_for_viewport()
 	await process_frame
 	var narrow_viewport: Rect2 = Rect2(Vector2.ZERO, Vector2(root.size))
 	_assert(narrow_viewport.encloses(game_match.hud.pass_button.get_global_rect()), "PASE debe permanecer visible al achicar la ventana")
@@ -78,6 +101,9 @@ func _run() -> void:
 	_assert(narrow_viewport.encloses(game_match.hud.restart_button.get_global_rect()), "REINICIAR debe permanecer visible al achicar la ventana")
 	_assert(narrow_viewport.encloses(game_match.hud.exit_button.get_global_rect()), "VOLVER AL MENU debe permanecer visible al achicar la ventana")
 	root.size = Vector2i(1280, 720)
+	game_match.hud._ui_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	game_match.hud._ui_root.size = Vector2(1280.0, 720.0)
+	game_match.hud._layout_for_viewport()
 	await process_frame
 	var touch_down: InputEventScreenTouch = InputEventScreenTouch.new()
 	touch_down.index = 7

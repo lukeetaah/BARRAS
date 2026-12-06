@@ -116,7 +116,7 @@ func _on_mobile_pass() -> void:
 		return
 	var carrier: FootballPlayer = _user_ball_carrier()
 	if carrier != null:
-		carrier.request_pass(_mobile_aim_position(carrier))
+		pass_ball(carrier, false, 0.0, _mobile_aim_position(carrier))
 	elif ball.carrier == null:
 		selected_player.set_auto_chase_ball(true)
 		selected_player.request_trap()
@@ -128,7 +128,7 @@ func _on_mobile_shoot() -> void:
 		return
 	var carrier: FootballPlayer = _user_ball_carrier()
 	if carrier != null:
-		carrier.request_shot(_mobile_aim_position(carrier))
+		shoot_ball(carrier, _mobile_aim_position(carrier))
 	elif ball.carrier == null:
 		_cycle_selected_player(1)
 	else:
@@ -265,19 +265,25 @@ func pass_ball(player: FootballPlayer, through: bool, lift: float, aim_position:
 	if ball == null or ball.carrier != player:
 		return
 	var target: FootballPlayer = _best_pass_target(player, through)
-	var direction: Vector3 = player.facing
+	var direction: Vector3 = Vector3.ZERO
 	if aim_position != Vector3.INF:
 		var requested_direction: Vector3 = aim_position - player.global_position
 		requested_direction.y = 0.0
 		if requested_direction.length_squared() > 0.04:
 			direction = requested_direction.normalized()
-	if aim_position == Vector3.INF or direction.length_squared() <= 0.04:
-		if target != null:
-			direction = (target.global_position + target.facing * (2.0 if through else 0.5) - player.global_position).normalized()
+	if direction.length_squared() <= 0.04 and target != null:
+		var lead_time: float = 0.52 if through else 0.30
+		var lead: Vector3 = target.velocity * lead_time
+		lead.y = 0.0
+		direction = (target.global_position + lead - player.global_position).normalized()
+	if direction.length_squared() <= 0.04:
+		direction = player.facing
 	var pass_quality: float = lerpf(0.86, 1.04, player.control_skill)
-	ball.release_kick(direction, (10.5 if through else 8.4) * pass_quality, lift * pass_quality, 0.0)
+	ball.release_kick(direction, (11.5 if through else 9.2) * pass_quality, lift * pass_quality, 0.0)
 	if player.team_id == 0:
 		style_points += 4 if through else 2
+		_status_text = "PASE A %s" % (target.display_name.to_upper() if target != null and aim_position == Vector3.INF else "ESPACIO")
+		_status_timer = 0.8
 
 func shoot_ball(player: FootballPlayer, aim_position: Vector3 = Vector3.INF) -> void:
 	if ball == null or ball.carrier != player:
@@ -291,6 +297,8 @@ func shoot_ball(player: FootballPlayer, aim_position: Vector3 = Vector3.INF) -> 
 	ball.release_kick(direction.normalized(), lerpf(13.8, 16.0, player.control_skill), 2.1, 0.25)
 	if player.team_id == 0:
 		style_points += 8
+		_status_text = "¡REMATE!"
+		_status_timer = 0.8
 
 func perform_skill(player: FootballPlayer) -> void:
 	if ball == null or ball.carrier != player:
@@ -442,11 +450,17 @@ func _on_action_pressed(action_name: StringName) -> void:
 	if action_name == &"football_tactics":
 		_cycle_tactic()
 		return
-	if selected_player == null or not match_running or _kickoff_countdown > 0.0:
+	if selected_player == null or not is_simulation_active():
 		return
 	match action_name:
-		&"football_pass": selected_player.request_pass()
-		&"football_shoot": selected_player.request_shot()
+		&"football_pass":
+			var carrier: FootballPlayer = _user_ball_carrier()
+			if carrier != null:
+				pass_ball(carrier, false, 0.0)
+		&"football_shoot":
+			var carrier: FootballPlayer = _user_ball_carrier()
+			if carrier != null:
+				shoot_ball(carrier)
 		&"football_through": selected_player.request_through_pass()
 		&"football_cross": selected_player.request_cross()
 		&"football_skill": selected_player.request_skill()
