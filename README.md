@@ -6,7 +6,7 @@ BARRAS es un juego de fútbol arcade 3D de potrero: dos barras ficticias disputa
 
 La rama `feat/barras-football-web` contiene un vertical slice offline jugable, construido sobre Godot 4.7.2 y GDScript tipado:
 
-- pantalla inicial con selección de equipo, nombre propio de la barra, armado de plantel con nueve jugadores del barrio, reservas sentadas junto a la cancha, rival automático y regreso al menú;
+- pantalla inicial con pared 2D de jugadores del barrio, siluetas, selección directa de cinco, nombre propio de la barra, reservas sentadas junto a la cancha, rival automático y regreso al menú;
 - cancha nocturna procedural con líneas, arcos, alambrado, tribunas y materiales porteños reutilizados;
 - dos equipos de cinco, arquero, roles de campo, apoyos de compañeros, presión rival y decisiones de pase/remate;
 - pelota con velocidad, gravedad, fricción, rebote, control contextual, pases, remates, curva y una aceleración de jugador deliberadamente menos instantánea;
@@ -18,7 +18,7 @@ El motor Godot 4.7.2 no está instalado en este host. Por eso el parser/runtime,
 
 ## Controles
 
-WASD o flechas mueven al jugador seleccionado. SHIFT corre, J pasa, K remata, L filtra, I ejecuta un pase largo, F gambetea, ESPACIO intenta quitar, R carga, Q traba, T ejecuta un remate especial, TAB cambia entre equilibrio/presión alta/contraataque y E cambia de jugador. ENTER reinicia y ESC pausa. La capa de input mantiene una ruta equivalente para gamepad y deja el remapeo preparado.
+En desktop, WASD o flechas mueven al jugador; SHIFT corre, click izquierdo pasa hacia el punto del campo, click derecho remata hacia el punto elegido y la rueda cambia de jugador. El nombre del controlado se muestra en el HUD y el jugador lleva un aura de selección. También siguen disponibles J/K, pase filtrado/largo, gambeta, quite, carga, traba, remate especial, TAB tácticas, E cambio, ENTER reinicio y ESC pausa. En mobile, arrastrá en el sector izquierdo para moverte y tocá PASE o PATEAR; la dirección de movimiento orienta la acción.
 
 ## Arquitectura
 

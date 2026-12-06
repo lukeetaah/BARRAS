@@ -5,6 +5,8 @@ extends Node
 
 signal action_pressed(action_name: StringName)
 signal action_released(action_name: StringName)
+signal field_action(action_name: StringName, world_position: Vector3)
+signal player_cycle_requested(direction: int)
 
 const ACTIONS: Array[StringName] = [
 	&"football_pass",
@@ -39,12 +41,51 @@ var _bindings: Dictionary = {
 	&"football_pause": KEY_ESCAPE,
 	&"football_restart": KEY_ENTER,
 }
+var match_camera: Camera3D
+var _touch_move: Vector2 = Vector2.ZERO
+var _touch_move_index: int = -1
+var _touch_origin: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_actions()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mouse: InputEventMouseButton = event as InputEventMouseButton
+		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_WHEEL_UP:
+			player_cycle_requested.emit(-1)
+			get_viewport().set_input_as_handled()
+			return
+		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			player_cycle_requested.emit(1)
+			get_viewport().set_input_as_handled()
+			return
+		if mouse.pressed and (mouse.button_index == MOUSE_BUTTON_LEFT or mouse.button_index == MOUSE_BUTTON_RIGHT):
+			var world_position: Vector3 = _world_position_from_screen(mouse.position)
+			field_action.emit(&"football_pass" if mouse.button_index == MOUSE_BUTTON_LEFT else &"football_shoot", world_position)
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventScreenTouch:
+		var touch: InputEventScreenTouch = event as InputEventScreenTouch
+		var viewport_size: Vector2 = get_viewport().get_visible_rect().size
+		if touch.pressed and touch.position.x < viewport_size.x * 0.42 and touch.position.y > viewport_size.y * 0.52 and _touch_move_index < 0:
+			_touch_move_index = touch.index
+			_touch_origin = touch.position
+			_touch_move = Vector2.ZERO
+			get_viewport().set_input_as_handled()
+			return
+		if not touch.pressed and touch.index == _touch_move_index:
+			_touch_move_index = -1
+			_touch_move = Vector2.ZERO
+			get_viewport().set_input_as_handled()
+			return
+	if event is InputEventScreenDrag:
+		var drag: InputEventScreenDrag = event as InputEventScreenDrag
+		if drag.index == _touch_move_index:
+			_touch_move = ((_touch_origin - drag.position) / 72.0).limit_length(1.0)
+			get_viewport().set_input_as_handled()
+			return
 	for action_name: StringName in ACTIONS:
 		if event.is_action_pressed(action_name, false, true):
 			action_pressed.emit(action_name)
@@ -54,7 +95,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 func get_move_vector() -> Vector2:
-	return Input.get_vector(&"football_left", &"football_right", &"football_up", &"football_down", 0.14).limit_length(1.0)
+	var keyboard: Vector2 = Input.get_vector(&"football_left", &"football_right", &"football_up", &"football_down", 0.14)
+	return keyboard.limit_length(1.0) if keyboard.length_squared() > 0.0 else _touch_move
+
+func _world_position_from_screen(screen_position: Vector2) -> Vector3:
+	if match_camera == null:
+		return Vector3.ZERO
+	var ray_origin: Vector3 = match_camera.project_ray_origin(screen_position)
+	var ray_direction: Vector3 = match_camera.project_ray_normal(screen_position)
+	if absf(ray_direction.y) < 0.001:
+		return Vector3.ZERO
+	var distance: float = -ray_origin.y / ray_direction.y
+	return ray_origin + ray_direction * maxf(0.0, distance)
 
 func is_sprinting() -> bool:
 	return Input.is_action_pressed(&"football_sprint")

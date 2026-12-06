@@ -4,6 +4,8 @@ extends CanvasLayer
 signal restart_requested
 signal kickoff_requested
 signal exit_requested
+signal pass_requested
+signal shoot_requested
 
 var score_label: Label
 var clock_label: Label
@@ -17,6 +19,8 @@ var cards_label: Label
 var restart_button: Button
 var kickoff_button: Button
 var exit_button: Button
+var pass_button: Button
+var shoot_button: Button
 var blue_team_name: String = "LOS DEL PUENTE"
 var red_team_name: String = "LA VUELTA"
 
@@ -70,7 +74,7 @@ func _build_ui() -> void:
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.size = Vector2(370.0, 46.0)
 	controls_label = _label(root, Vector2(32.0, 666.0), 14, Color("#d6d0c5"))
-	controls_label.text = "WASD mover · SHIFT correr · J pase · K remate · L filtrado · I largo · F gambeta · ESPACIO quite · R carga · Q trabar · T remate especial · TAB cambiar plan · E cambiar"
+	controls_label.text = "MOUSE: click izq pase al punto · click der remate · rueda cambia jugador · ESC pausa  |  MOBILE: arrastrá izq para moverte · PASE / PATEAR"
 	restart_button = Button.new()
 	restart_button.text = "REINICIAR"
 	restart_button.position = Vector2(1110.0, 650.0)
@@ -93,6 +97,22 @@ func _build_ui() -> void:
 	exit_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	exit_button.pressed.connect(_on_exit_pressed)
 	root.add_child(exit_button)
+	pass_button = Button.new()
+	pass_button.text = "PASE"
+	pass_button.position = Vector2(910.0, 535.0)
+	pass_button.size = Vector2(126.0, 82.0)
+	pass_button.add_theme_font_size_override("font_size", 20)
+	pass_button.visible = OS.has_touchscreen_ui_hint()
+	pass_button.pressed.connect(func() -> void: pass_requested.emit())
+	root.add_child(pass_button)
+	shoot_button = Button.new()
+	shoot_button.text = "PATEAR"
+	shoot_button.position = Vector2(1050.0, 535.0)
+	shoot_button.size = Vector2(160.0, 82.0)
+	shoot_button.add_theme_font_size_override("font_size", 20)
+	shoot_button.visible = OS.has_touchscreen_ui_hint()
+	shoot_button.pressed.connect(func() -> void: shoot_requested.emit())
+	root.add_child(shoot_button)
 
 func configure_team_names(blue_name: String, red_name: String) -> void:
 	blue_team_name = blue_name.to_upper()

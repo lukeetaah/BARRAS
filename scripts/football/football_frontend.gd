@@ -92,22 +92,29 @@ func _build_menu() -> void:
 	_team_name_edit.max_length = 22
 	_team_name_edit.text_changed.connect(_on_team_name_changed)
 	_menu_root.add_child(_team_name_edit)
-	_roster_label = _label("ARMÁ TU EQUIPO · ELEGÍ 5 · INCLUÍ ARQUERA", Vector2(98.0, 505.0), Vector2(560.0, 26.0), 13, Color("#f2b84b"))
+	_roster_label = _label("ELEGÍ A TU EQUIPO · TOCÁ 5 JUGADORES DEL BARRIO", Vector2(98.0, 500.0), Vector2(650.0, 26.0), 13, Color("#f2b84b"))
 	_menu_root.add_child(_roster_label)
 	for index: int in range(NEIGHBORHOOD_PLAYERS.size()):
 		var player_data: Dictionary = NEIGHBORHOOD_PLAYERS[index]
 		var roster_button: Button = Button.new()
-		var column: int = index % 5
-		var row: int = index / 5
-		roster_button.position = Vector2(98.0 + float(column) * 142.0, 535.0 + float(row) * 52.0)
-		roster_button.size = Vector2(132.0, 44.0)
+		var column: int = index % 3
+		var row: int = index / 3
+		roster_button.position = Vector2(98.0 + float(column) * 190.0, 522.0 + float(row) * 48.0)
+		roster_button.size = Vector2(178.0, 44.0)
 		roster_button.text = "%s\n%s" % [String(player_data["name"]), String(player_data["role"])]
-		roster_button.add_theme_font_size_override("font_size", 11)
+		roster_button.add_theme_font_size_override("font_size", 12)
+		var portrait: NeighborhoodPortrait = NeighborhoodPortrait.new()
+		portrait.position = Vector2(4.0, 2.0)
+		portrait.size = Vector2(38.0, 40.0)
+		portrait.tint = Color("#d38b62") if index % 2 == 0 else Color("#ba7559")
+		portrait.shirt = Color(_profiles[0]["primary"]) if index % 2 == 0 else Color(_profiles[1]["primary"])
+		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		roster_button.add_child(portrait)
 		roster_button.pressed.connect(_on_roster_selected.bind(index))
 		_menu_root.add_child(roster_button)
 		_roster_buttons.append(roster_button)
 	_start_button = Button.new()
-	_start_button.position = Vector2(930.0, 550.0)
+	_start_button.position = Vector2(880.0, 570.0)
 	_start_button.size = Vector2(280.0, 64.0)
 	_start_button.text = "ENTRAR A LA CANCHITA"
 	_start_button.add_theme_font_size_override("font_size", 18)
@@ -145,7 +152,7 @@ func _on_team_name_changed(_new_text: String) -> void:
 func _update_roster_buttons() -> void:
 	if _roster_label != null:
 		var keeper_ok: bool = _roster_has_goalkeeper()
-		_roster_label.text = "ARMÁ TU EQUIPO · %d/5 · %s" % [_selected_roster.size(), "ARQUERA LISTA" if keeper_ok else "FALTA ELEGIR ARQUERA"]
+		_roster_label.text = "PARED DEL BARRIO · %d/5 ELEGIDOS · %s" % [_selected_roster.size(), "ARQUERA LISTA" if keeper_ok else "FALTA ELEGIR ARQUERA"]
 	for index: int in range(_roster_buttons.size()):
 		_roster_buttons[index].modulate = Color("#f2b84b") if _selected_roster.has(index) else Color("#83918d")
 	if _start_button != null:
@@ -205,3 +212,13 @@ func _panel_style(fill: Color, border: Color) -> StyleBoxFlat:
 	style.corner_radius_bottom_left = 8
 	style.corner_radius_bottom_right = 8
 	return style
+
+class NeighborhoodPortrait extends Control:
+	var tint: Color = Color("#c18464")
+	var shirt: Color = Color("#0f6770")
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2(4.0, 17.0), Vector2(30.0, 24.0)), shirt, true)
+		draw_circle(Vector2(19.0, 12.0), 9.0, tint)
+		draw_arc(Vector2(19.0, 10.0), 9.0, PI, TAU, 16, Color("#201916"), 4.0, true)
+		draw_line(Vector2(10.0, 25.0), Vector2(28.0, 25.0), Color("#f2b84b"), 2.0, true)

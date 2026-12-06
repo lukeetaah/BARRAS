@@ -77,6 +77,8 @@ func _ready() -> void:
 	input_router = FootballInputRouter.new()
 	add_child(input_router)
 	input_router.action_pressed.connect(_on_action_pressed)
+	input_router.field_action.connect(_on_field_action)
+	input_router.player_cycle_requested.connect(_cycle_selected_player)
 	audio = ProceduralAudio.new()
 	audio.name = "AudioDelPartido"
 	add_child(audio)
@@ -89,11 +91,29 @@ func _ready() -> void:
 	hud.restart_requested.connect(restart_match)
 	hud.kickoff_requested.connect(_on_kickoff_requested)
 	hud.exit_requested.connect(_on_exit_to_menu)
+	hud.pass_requested.connect(_on_mobile_pass)
+	hud.shoot_requested.connect(_on_mobile_shoot)
 	hud.configure_team_names(teams[0].display_name, teams[1].display_name)
 	_begin_kickoff(0)
 
 func _on_exit_to_menu() -> void:
 	exit_to_menu.emit()
+
+func _on_field_action(action_name: StringName, aim_position: Vector3) -> void:
+	if not is_simulation_active() or selected_player == null:
+		return
+	if action_name == &"football_pass":
+		pass_ball(selected_player, false, 0.0, aim_position)
+	elif action_name == &"football_shoot":
+		shoot_ball(selected_player, aim_position)
+
+func _on_mobile_pass() -> void:
+	if selected_player != null and selected_player.has_ball():
+		selected_player.request_pass()
+
+func _on_mobile_shoot() -> void:
+	if selected_player != null and selected_player.has_ball():
+		selected_player.request_shot()
 
 func _physics_process(delta: float) -> void:
 	if _paused:
@@ -195,22 +215,25 @@ func try_collect_ball(player: FootballPlayer) -> void:
 	if player.team_id == 0:
 		_status_text = ""
 
-func pass_ball(player: FootballPlayer, through: bool, lift: float) -> void:
+func pass_ball(player: FootballPlayer, through: bool, lift: float, aim_position: Vector3 = Vector3.INF) -> void:
 	if ball == null or ball.carrier != player:
 		return
 	var target: FootballPlayer = _best_pass_target(player, through)
 	var direction: Vector3 = player.facing
-	if target != null:
+	if aim_position != Vector3.INF:
+		direction = (aim_position - player.global_position).normalized()
+	elif target != null:
 		direction = (target.global_position + target.facing * (2.0 if through else 0.5) - player.global_position).normalized()
 	var pass_quality: float = lerpf(0.86, 1.04, player.control_skill)
 	ball.release_kick(direction, (10.5 if through else 8.4) * pass_quality, lift * pass_quality, 0.0)
 	if player.team_id == 0:
 		style_points += 4 if through else 2
 
-func shoot_ball(player: FootballPlayer) -> void:
+func shoot_ball(player: FootballPlayer, aim_position: Vector3 = Vector3.INF) -> void:
 	if ball == null or ball.carrier != player:
 		return
-	var direction: Vector3 = Vector3(12.6 if player.team_id == 0 else -12.6, 0.75, 0.0) - player.global_position
+	var goal_center: Vector3 = Vector3(12.6 if player.team_id == 0 else -12.6, 0.75, 0.0)
+	var direction: Vector3 = aim_position - player.global_position if aim_position != Vector3.INF else goal_center - player.global_position
 	direction.y = 0.0
 	ball.release_kick(direction.normalized(), lerpf(13.8, 16.0, player.control_skill), 2.1, 0.25)
 	if player.team_id == 0:
@@ -480,8 +503,9 @@ func _build_camera() -> void:
 	camera_rig = FootballCamera.new()
 	add_child(camera_rig)
 	camera_rig.set_match_targets(ball, selected_player)
+	input_router.match_camera = camera_rig.camera
 
-func _cycle_selected_player() -> void:
+func _cycle_selected_player(direction: int = 1) -> void:
 	var candidates: Array[FootballPlayer] = []
 	for candidate: FootballPlayer in teams[0].players:
 		if not candidate.sent_off:
@@ -491,7 +515,7 @@ func _cycle_selected_player() -> void:
 	var current_index: int = candidates.find(selected_player)
 	if selected_player != null:
 		selected_player.set_controlled(false)
-	current_index = 0 if current_index < 0 else (current_index + 1) % candidates.size()
+	current_index = posmod(current_index + direction, candidates.size()) if current_index >= 0 else 0
 	selected_player = candidates[current_index]
 	selected_player.set_controlled(true)
 	camera_rig.set_selected_player(selected_player)
