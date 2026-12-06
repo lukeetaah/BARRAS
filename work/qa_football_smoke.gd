@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MATCH_SCRIPT: Script = preload("res://scripts/football/football_match.gd")
+const FRONTEND_SCRIPT: Script = preload("res://scripts/football/football_frontend.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -19,11 +20,14 @@ func _run() -> void:
 		"neighborhood": [],
 	}, {"name": "Rival QA"})
 	root.add_child(game_match)
+	var frontend: FootballFrontEnd = FRONTEND_SCRIPT.new() as FootballFrontEnd
+	root.add_child(frontend)
 	await process_frame
 	_assert(game_match.players.size() == 10, "El partido debe crear diez jugadores")
 	_assert(game_match.teams.size() == 2 and game_match.teams[0].players.size() == 5 and game_match.teams[1].players.size() == 5, "Debe existir un 5 contra 5")
 	_assert(game_match.teams[0].display_name == "Los del QA", "El nombre propio debe llegar al partido")
 	_assert(game_match.teams[0].players[0].display_name == "Arquera QA", "El roster debe conservar nombres y arquera")
+	_assert(frontend._roster_buttons.size() == 9 and frontend._roster_is_valid(), "La pared debe mostrar nueve jugadores y un quinteto válido")
 	_assert(game_match._kickoff_countdown > 0.0 and game_match.ball.carrier != null, "El partido debe iniciar en saque con pelota asignada")
 	var elapsed_before_pause: float = game_match.elapsed
 	game_match._on_action_pressed(&"football_pause")
@@ -36,6 +40,35 @@ func _run() -> void:
 	_assert(game_match._tactic_index == 1, "El control táctico debe cambiar el plan")
 	game_match._on_action_pressed(&"football_restart")
 	_assert(game_match._kickoff_countdown <= 0.0 and game_match.match_running, "ENTER debe ejecutar el saque pendiente")
+	var first_selected: FootballPlayer = game_match.selected_player
+	var wheel_down: InputEventMouseButton = InputEventMouseButton.new()
+	wheel_down.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel_down.pressed = true
+	game_match.input_router._unhandled_input(wheel_down)
+	_assert(game_match.selected_player != first_selected and game_match.selected_player.is_controlled, "La rueda del mouse debe cambiar el jugador controlado")
+	var selected_after_wheel: FootballPlayer = game_match.selected_player
+	game_match._on_action_pressed(&"football_switch")
+	_assert(game_match.selected_player != selected_after_wheel, "E debe seguir cambiando el jugador")
+	var left_click: InputEventMouseButton = InputEventMouseButton.new()
+	left_click.button_index = MOUSE_BUTTON_LEFT
+	left_click.pressed = true
+	left_click.position = game_match.get_viewport().get_visible_rect().size * 0.5
+	game_match.ball.set_carrier(game_match.selected_player)
+	game_match.input_router._unhandled_input(left_click)
+	_assert(game_match.ball.carrier == null, "Click izquierdo debe ejecutar un pase dirigido")
+	var right_click: InputEventMouseButton = InputEventMouseButton.new()
+	right_click.button_index = MOUSE_BUTTON_RIGHT
+	right_click.pressed = true
+	right_click.position = game_match.get_viewport().get_visible_rect().size * 0.5
+	game_match.ball.set_carrier(game_match.selected_player)
+	game_match.input_router._unhandled_input(right_click)
+	_assert(game_match.ball.carrier == null, "Click derecho debe patear hacia el arco apuntado")
+	game_match.ball.set_carrier(game_match.selected_player)
+	game_match.hud.pass_button.pressed.emit()
+	_assert(game_match.ball.carrier == null, "El botón PASE debe soltar la pelota")
+	game_match.ball.set_carrier(game_match.selected_player)
+	game_match.hud.shoot_button.pressed.emit()
+	_assert(game_match.ball.carrier == null, "El botón PATEAR debe ejecutar el remate")
 	game_match._check_goal()
 	game_match.ball.reset_at(Vector3(12.4, 0.24, 0.0))
 	game_match.ball.velocity = Vector3(3.0, 0.0, 0.0)
@@ -44,7 +77,8 @@ func _run() -> void:
 	_assert(not game_match.is_simulation_active() and not game_match.is_ball_simulation_active(), "El festejo debe congelar pelota y jugadores")
 	game_match.restart_match()
 	_assert(game_match.teams[0].score == 0 and game_match._kickoff_countdown > 0.0, "Reiniciar debe limpiar marcador y comenzar saque")
-	print("FOOTBALL SMOKE QA PASSED: 5v5, team name/roster, kickoff, pause, tactics, goal, restart")
+	print("FOOTBALL SMOKE QA PASSED: 5v5, roster wall, mouse wheel, touch buttons, kickoff, pause, tactics, goal, restart")
+	frontend.queue_free()
 	game_match.queue_free()
 	quit(0)
 
