@@ -8,6 +8,7 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	print("FOOTBALL SMOKE STAGE: boot and menu")
 	root.size = Vector2i(1280, 720)
 	var game_match: FootballMatch = MATCH_SCRIPT.new() as FootballMatch
 	game_match.configure_match({
@@ -30,6 +31,7 @@ func _run() -> void:
 	_assert(game_match.teams[0].display_name == "Los del QA", "El nombre propio debe llegar al partido")
 	_assert(game_match.teams[0].players[0].display_name == "Arquera QA", "El roster debe conservar nombres y arquera")
 	_assert(frontend._roster_buttons.size() == 9 and frontend._roster_is_valid(), "La pared debe mostrar nueve jugadores y un quinteto válido")
+	print("FOOTBALL SMOKE STAGE: responsive menu")
 	frontend.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	root.size = Vector2i(960, 540)
 	frontend.size = Vector2(960.0, 540.0)
@@ -66,6 +68,7 @@ func _run() -> void:
 	await _press_touch_button(frontend._team_buttons[1])
 	await _press_touch_button(frontend._start_button)
 	await process_frame
+	print("FOOTBALL SMOKE STAGE: roster starts match")
 	var started_teams: Array[FootballTeam] = frontend._match.get("teams") as Array[FootballTeam] if frontend._match != null else []
 	_assert(frontend._match != null and not started_teams.is_empty() and started_teams[0].display_name == "Las del Pasaje", "La pared debe iniciar el equipo con el nombre elegido")
 	if frontend._match != null:
@@ -87,6 +90,7 @@ func _run() -> void:
 	target_direction.y = 0.0
 	_assert(game_match.ball.carrier == null and game_match.ball.velocity.normalized().dot(target_direction.normalized()) > 0.78, "PASE sin apuntado debe buscar al compañero, no patear a ciegas hacia donde mira el jugador")
 	_assert(game_match._status_text.begins_with("PASE A "), "El pase debe confirmar la recepción buscada en el HUD")
+	print("FOOTBALL SMOKE STAGE: possession and assisted pass")
 	game_match.ball.set_carrier(kickoff_carrier)
 	game_match.ball.reset_at(kickoff_carrier.global_position)
 	game_match.ball.set_carrier(kickoff_carrier)
@@ -212,6 +216,7 @@ func _run() -> void:
 	game_match.ball.set_carrier(game_match.selected_player)
 	await _click_mouse_button(right_click)
 	_assert(game_match.ball.carrier == null, "Click derecho debe patear hacia el arco apuntado")
+	print("FOOTBALL SMOKE STAGE: mouse actions")
 	game_match.ball.set_carrier(game_match.selected_player)
 	await _press_touch_button(game_match.hud.pass_button)
 	_assert(game_match.ball.carrier == null and game_match.ball.velocity.z > 0.0, "El botón PASE debe soltar la pelota en la dirección del arrastre")
@@ -232,6 +237,7 @@ func _run() -> void:
 	game_match.ball.set_carrier(game_match.selected_player)
 	await _press_touch_button(game_match.hud.shoot_button)
 	_assert(game_match.ball.carrier == null and game_match.ball.velocity.z < 0.0, "El botón PATEAR debe orientar el remate según el arrastre")
+	print("FOOTBALL SMOKE STAGE: mobile pass and shot")
 	game_match.input_router._unhandled_input(release_touch)
 	game_match._check_goal()
 	game_match.ball.reset_at(Vector3(12.4, 0.24, 0.0))
