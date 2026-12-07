@@ -4,6 +4,7 @@ extends CharacterBody3D
 const GRAVITY: float = 24.0
 const RIG_SCRIPT: Script = preload("res://scripts/actors/humanoid_rig.gd")
 static var _selection_marker_material: StandardMaterial3D
+static var _hover_marker_material: StandardMaterial3D
 
 var team_id: int = 0
 var player_number: int = 1
@@ -30,6 +31,7 @@ var input_router: FootballInputRouter
 var _rig: HumanoidRig
 var _web_visual_root: Node3D
 var _selection_marker: MeshInstance3D
+var _hover_marker: MeshInstance3D
 var _web_left_leg: Node3D
 var _web_right_leg: Node3D
 var _web_left_arm: Node3D
@@ -42,6 +44,12 @@ var _contact_cooldown: float = 0.0
 var _skill_cooldown: float = 0.0
 var _last_move: Vector3 = Vector3.RIGHT
 var _auto_chase_ball: bool = false
+var _press_assist_target: FootballPlayer
+var _press_assist_remaining: float = 0.0
+var _press_tackle_attempted: bool = false
+var _click_move_target: Vector3 = Vector3.ZERO
+var _click_move_remaining: float = 0.0
+var _is_hovered: bool = false
 
 func configure(
 	controller: FootballMatch,
@@ -74,6 +82,11 @@ func configure(
 	_build_visual(jersey, accent)
 
 func set_controlled(value: bool) -> void:
+	if value and not is_controlled:
+		velocity.x = 0.0
+		velocity.z = 0.0
+		_auto_chase_ball = false
+		_clear_manual_run_orders()
 	is_controlled = value
 	if not value:
 		_auto_chase_ball = false
@@ -81,6 +94,40 @@ func set_controlled(value: bool) -> void:
 		_rig.set_aura_intensity(0.65 if value else 0.0)
 	if _selection_marker != null:
 		_selection_marker.visible = value
+	if _hover_marker != null:
+		_hover_marker.visible = _is_hovered and not value
+
+func set_hovered(value: bool) -> void:
+	_is_hovered = value
+	if _hover_marker != null:
+		_hover_marker.visible = value and not is_controlled
+
+func begin_press_assist(target: FootballPlayer, duration: float = 2.8) -> void:
+	if not is_controlled or target == null or target.team_id == team_id:
+		return
+	_press_assist_target = target
+	_press_assist_remaining = maxf(duration, 0.0)
+	_press_tackle_attempted = false
+	_click_move_remaining = 0.0
+	_auto_chase_ball = false
+
+func command_click_move(target: Vector3, duration: float = 1.35) -> void:
+	if not is_controlled:
+		return
+	_click_move_target = Vector3(clampf(target.x, -10.8, 10.8), 0.0, clampf(target.z, -6.1, 6.1))
+	_click_move_remaining = maxf(duration, 0.0)
+	_press_assist_target = null
+	_press_assist_remaining = 0.0
+	_auto_chase_ball = false
+
+func has_press_assist() -> bool:
+	return _press_assist_target != null and _press_assist_remaining > 0.0
+
+func _clear_manual_run_orders() -> void:
+	_press_assist_target = null
+	_press_assist_remaining = 0.0
+	_press_tackle_attempted = false
+	_click_move_remaining = 0.0
 
 func set_ai_target(target: Vector3) -> void:
 	ai_target = target
@@ -130,7 +177,33 @@ func _physics_process(delta: float) -> void:
 		var input_vector: Vector2 = input_router.get_move_vector()
 		if input_vector.length_squared() > 0.02:
 			_auto_chase_ball = false
+			_clear_manual_run_orders()
 			move_vector = Vector3(input_vector.x, 0.0, input_vector.y)
+		elif has_press_assist():
+			_press_assist_remaining = maxf(0.0, _press_assist_remaining - delta)
+			if not is_instance_valid(_press_assist_target) or _press_assist_target.sent_off:
+				_clear_manual_run_orders()
+			else:
+				var to_target: Vector3 = _press_assist_target.global_position - global_position
+				to_target.y = 0.0
+				var press_distance: float = to_target.length()
+				if press_distance <= 1.2:
+					if not _press_tackle_attempted and _press_assist_target.has_ball():
+						_press_tackle_attempted = true
+						request_tackle()
+				else:
+					var stop_point: Vector3 = _press_assist_target.global_position - to_target.normalized() * 0.96
+					move_vector = stop_point - global_position
+					sprinting = press_distance > 4.0 and stamina > 1.0
+				if _press_assist_remaining <= 0.0:
+					_clear_manual_run_orders()
+		elif _click_move_remaining > 0.0:
+			_click_move_remaining = maxf(0.0, _click_move_remaining - delta)
+			move_vector = _click_move_target - global_position
+			move_vector.y = 0.0
+			if move_vector.length_squared() <= 0.3 or _click_move_remaining <= 0.0:
+				_click_move_remaining = 0.0
+				move_vector = Vector3.ZERO
 		elif _auto_chase_ball and match_controller.ball.carrier == null:
 			move_vector = match_controller.ball.global_position - global_position
 			move_vector.y = 0.0
@@ -153,7 +226,7 @@ func _physics_process(delta: float) -> void:
 		facing = facing.slerp(move_vector, 1.0 - exp(-delta * 7.5)).normalized()
 	else:
 		move_vector = Vector3.ZERO
-	var acceleration: float = 13.0 if move_vector.length_squared() > 0.025 else 8.0
+	var acceleration: float = 15.0 if move_vector.length_squared() > 0.025 else (26.0 if is_controlled else 8.0)
 	velocity.x = move_toward(velocity.x, move_vector.x * desired_speed, delta * acceleration)
 	velocity.z = move_toward(velocity.z, move_vector.z * desired_speed, delta * acceleration)
 	if not is_on_floor():
@@ -217,8 +290,9 @@ func request_power_strike() -> void:
 		match_controller.power_strike(self)
 
 func _build_body() -> void:
-	collision_layer = 1
-	collision_mask = 1
+	## Layer 3 is reserved for precise mouse picking; layer 1 remains shared with pitch physics.
+	collision_layer = 5
+	collision_mask = 5
 	floor_snap_length = 0.24
 	floor_stop_on_slope = true
 	var collider: CollisionShape3D = CollisionShape3D.new()
@@ -305,6 +379,24 @@ func _build_selection_marker() -> void:
 	_selection_marker.position.y = 0.055
 	_selection_marker.visible = is_controlled
 	add_child(_selection_marker)
+	if _hover_marker_material == null:
+		_hover_marker_material = StandardMaterial3D.new()
+		_hover_marker_material.albedo_color = Color("#7ee7e0")
+		_hover_marker_material.emission_enabled = true
+		_hover_marker_material.emission = Color("#48bcb7")
+		_hover_marker_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_hover_marker = MeshInstance3D.new()
+	_hover_marker.name = "IndicadorJugadorBajoCursor"
+	var hover_ring: TorusMesh = TorusMesh.new()
+	hover_ring.inner_radius = 0.55
+	hover_ring.outer_radius = 0.61
+	hover_ring.rings = 6
+	hover_ring.ring_segments = 18
+	_hover_marker.mesh = hover_ring
+	_hover_marker.material_override = _hover_marker_material
+	_hover_marker.position.y = 0.07
+	_hover_marker.visible = _is_hovered and not is_controlled
+	add_child(_hover_marker)
 
 func _web_box(material: StandardMaterial3D, size: Vector3, pos: Vector3) -> MeshInstance3D:
 	var instance: MeshInstance3D = MeshInstance3D.new()

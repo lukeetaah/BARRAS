@@ -5,7 +5,7 @@ extends Node
 
 signal action_pressed(action_name: StringName)
 signal action_released(action_name: StringName)
-signal field_action(action_name: StringName, world_position: Vector3)
+signal field_clicked(button_index: int, screen_position: Vector2, world_position: Vector3)
 signal player_cycle_requested(direction: int)
 
 const ACTIONS: Array[StringName] = [
@@ -62,6 +62,19 @@ func _process(delta: float) -> void:
 		if _touch_aim_time == 0.0:
 			_last_touch_aim = Vector2.ZERO
 
+func _input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton:
+		return
+	var mouse: InputEventMouseButton = event as InputEventMouseButton
+	if not mouse.pressed or mouse.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		return
+	var hovered_control: Control = get_viewport().gui_get_hovered_control()
+	if hovered_control is BaseButton and hovered_control.get_global_rect().has_point(mouse.position):
+		return
+	var world_position: Vector3 = _world_position_from_screen(mouse.position)
+	field_clicked.emit(mouse.button_index, mouse.position, world_position)
+	get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mouse: InputEventMouseButton = event as InputEventMouseButton
@@ -71,13 +84,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if mouse.pressed and mouse.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			player_cycle_requested.emit(1)
-			get_viewport().set_input_as_handled()
-			return
-		if mouse.pressed and (mouse.button_index == MOUSE_BUTTON_LEFT or mouse.button_index == MOUSE_BUTTON_RIGHT):
-			var world_position: Vector3 = _world_position_from_screen(mouse.position)
-			if world_position == Vector3.INF:
-				return
-			field_action.emit(&"football_pass" if mouse.button_index == MOUSE_BUTTON_LEFT else &"football_shoot", world_position)
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventScreenTouch:

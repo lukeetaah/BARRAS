@@ -8,6 +8,8 @@
 - [x] El smoke gameplay de Godot 4.7.2 valida 5v5, pared de selección, nombre/plantel, saque, pausa/reloj, táctica, marcador/gol y reinicio (run `47722828435`).
 - [x] El smoke gameplay valida rueda del mouse, click izquierdo/derecho y que PASE/PATEAR suelten la pelota al accionarlos consecutivamente (run `47722828435`).
 - [x] Smoke ampliado en `work/qa_football_smoke.gd`: pared y nombre personalizados, menú 390×844 y HUD 960×540, carga visible hasta que el partido está listo, límites durante saque/pausa, pase autoasistido, aim retenido/cancelado, recuperación, cambio contextual y marcador (run `47722828435`).
+- [x] Smoke local Godot 4.7.2: selección con click en compañero, presión contextual sobre rival, retención de control manual, asignación de presión de IA, un solo perseguidor de pelota suelta y frenado al tomar jugador (2026-12-07).
+- [x] Smoke local Godot 4.7.2: click izquierdo/derecho sobre espacio libre del campo ejecuta pase/remate; rueda, cambio de control, botones táctiles, saque, gol y reinicio siguen funcionando (2026-12-07). La llamada sintética valida el router y la lógica; no sustituye la interacción manual del navegador.
 - [x] No hay permisos Android de Internet ni archivos de servicios externos agregados.
 - [x] `scenes/main.tscn` referencia la escena de fútbol y sus recursos existen.
 
@@ -32,6 +34,7 @@
 - [x] Producción `barras-chi.vercel.app`: HTML, JS, PCK (424284 bytes) y WASM responden HTTP 200; la raíz redirige a la exportación nueva.
 - [x] Chrome headless de escritorio sobre producción: menú visible tras la carga, overlay retirado y sin errores JavaScript.
 - [ ] Probar Edge de escritorio y controles manuales de teclado/mouse en navegador.
+- [ ] Verificar en Chrome de escritorio que un click de mouse real cambia de jugador, marca al rival y pasa/remata en espacio libre antes de publicar este cambio.
 - [ ] Probar Firefox y Chrome Android.
 - [ ] Confirmar fullscreen, controles de teclado/gamepad y ausencia de errores de consola.
 - [ ] No declarar funcionamiento online: la conectividad está bloqueada por la regla offline del repositorio.

@@ -32,6 +32,7 @@ func _run() -> void:
 		await process_frame
 		initial_wait_frames += 1
 	_assert(initial_match_ready[0], "El partido debe finalizar sus etapas de preparación")
+	game_match.hud.visible = false
 	_assert(game_match.players.size() == 10, "El partido debe crear diez jugadores")
 	_assert(game_match.teams.size() == 2 and game_match.teams[0].players.size() == 5 and game_match.teams[1].players.size() == 5, "Debe existir un 5 contra 5")
 	_assert(game_match.teams[0].display_name == "Los del QA", "El nombre propio debe llegar al partido")
@@ -65,14 +66,14 @@ func _run() -> void:
 	frontend.size = Vector2(1280.0, 720.0)
 	frontend._layout_menu()
 	await process_frame
-	await _press_touch_button(frontend._roster_buttons[1])
+	await _click_gui_button(frontend._roster_buttons[1])
 	_assert(not frontend._roster_is_valid() and frontend._start_button.disabled, "Sacar un jugador debe invalidar el quinteto y bloquear el inicio")
-	await _press_touch_button(frontend._roster_buttons[6])
+	await _click_gui_button(frontend._roster_buttons[6])
 	_assert(frontend._roster_is_valid() and not frontend._start_button.disabled, "Elegir reemplazo debe habilitar el inicio si conserva arquera")
 	frontend._team_name_edit.text = "Las del Pasaje"
 	frontend._team_name_edit.text_changed.emit(frontend._team_name_edit.text)
-	await _press_touch_button(frontend._team_buttons[1])
-	await _press_touch_button(frontend._start_button)
+	await _click_gui_button(frontend._team_buttons[1])
+	await _click_gui_button(frontend._start_button)
 	await process_frame
 	_assert(frontend._loading_root.visible, "La carga ilustrada debe aparecer al iniciar el partido")
 	_assert(not frontend._loading_stage.text.is_empty(), "La carga debe explicar la etapa activa; etapa actual: %s" % frontend._loading_stage.text)
@@ -177,7 +178,7 @@ func _run() -> void:
 	_assert(not game_match._paused, "La pausa debe poder quitarse")
 	game_match._on_action_pressed(&"football_tactics")
 	_assert(game_match._tactic_index == 1, "El control táctico debe cambiar el plan")
-	await _press_touch_button(game_match.hud.kickoff_button)
+	await _click_gui_button(game_match.hud.kickoff_button)
 	_assert(game_match._kickoff_countdown <= 0.0 and game_match.match_running, "EMPEZAR PARTIDO debe ejecutar el saque pendiente")
 	var loose_ball_chaser: FootballPlayer = game_match.selected_player
 	game_match.ball.reset_at(loose_ball_chaser.global_position + Vector3(4.0, 0.0, 0.0))
@@ -192,6 +193,21 @@ func _run() -> void:
 	game_match._sync_smart_player_selection()
 	game_match._update_hud()
 	_assert(game_match.selected_player.team_id == 0 and not game_match.selected_player.is_goalkeeper, "Perder la pelota debe seleccionar automáticamente una defensora de campo")
+	var opponent_carrier: FootballPlayer = game_match.teams[1].players[2]
+	var selected_defender: FootballPlayer = game_match.selected_player
+	_assert(selected_defender == game_match._best_pressure_player_for_team(0, opponent_carrier, true), "La selección defensiva debe valorar tiempo de llegada, orientación, rol y posición")
+	var ai_press_target: FootballPlayer = game_match._best_pressure_player_for_team(0, opponent_carrier, false)
+	_assert(ai_press_target != null and ai_press_target != selected_defender, "La IA debe dejarle la presión al usuario seleccionado y asignar otra marca")
+	game_match._update_ai()
+	_assert(ai_press_target.ai_target.distance_to(opponent_carrier.global_position) < 0.25, "Una sola compañera de IA debe cerrar al portador rival")
+	var manually_chosen: FootballPlayer = game_match.teams[0].players[4]
+	game_match._set_selected_player(manually_chosen, true)
+	game_match.ball.set_carrier(game_match.teams[1].players[3])
+	game_match._sync_smart_player_selection()
+	_assert(game_match.selected_player == manually_chosen, "El cambio manual debe resistir un cambio inmediato de posesión")
+	game_match._manual_selection_hold = 0.0
+	game_match._sync_smart_player_selection()
+	_assert(game_match.selected_player == game_match._best_pressure_player_for_team(0, game_match.ball.carrier, true), "La asistencia debe retomar la selección cuando vence la protección manual")
 	_assert(game_match.hud.pass_button.text == "CARGAR" and game_match.hud.shoot_button.text == "QUITAR", "Los dos botones móviles deben explicar su acción defensiva")
 	game_match.ball.set_carrier(game_match.selected_player)
 	game_match._sync_smart_player_selection()
@@ -199,6 +215,44 @@ func _run() -> void:
 	_assert(game_match.hud.pass_button.text == "PASE" and game_match.hud.shoot_button.text == "PATEAR", "Los botones móviles deben volver a pase/remate al recuperar la pelota")
 	var first_selected: FootballPlayer = game_match.selected_player
 	_assert(first_selected._selection_marker != null and first_selected._selection_marker.visible, "El jugador activo debe tener un marcador visible")
+	var ai_momentum_player: FootballPlayer = game_match.teams[0].players[1] if first_selected != game_match.teams[0].players[1] else game_match.teams[0].players[2]
+	ai_momentum_player.velocity = Vector3(5.0, 0.0, -2.0)
+	game_match._set_selected_player(ai_momentum_player, true)
+	_assert(ai_momentum_player.velocity.x == 0.0 and ai_momentum_player.velocity.z == 0.0, "Al tomar control no debe heredarse la carrera que la IA ya llevaba")
+	game_match.input_router._touch_move = Vector2.ZERO
+	ai_momentum_player._physics_process(1.0 / 60.0)
+	_assert(ai_momentum_player.velocity.x == 0.0 and ai_momentum_player.velocity.z == 0.0, "Sin WASD, stick ni orden de presión el control humano debe quedarse quieto")
+	ai_momentum_player.velocity = Vector3(4.0, 0.0, 0.0)
+	for brake_frame: int in range(12):
+		ai_momentum_player._physics_process(1.0 / 60.0)
+	_assert(absf(ai_momentum_player.velocity.x) < 0.01, "Al soltar el control, el jugador debe frenar rápido sin seguir corriendo")
+	var teammate_screen: Vector2 = game_match.camera_rig.camera.unproject_position(ai_momentum_player.global_position + Vector3.UP * 0.82)
+	_assert(game_match._pick_player_at_screen(teammate_screen) == ai_momentum_player, "El raycast del mouse debe identificar el compañero visible en pantalla")
+	game_match._reset_positions()
+	var clicked_teammate: FootballPlayer = game_match.teams[0].players[2]
+	var clicked_teammate_screen: Vector2 = game_match.camera_rig.camera.unproject_position(clicked_teammate.global_position + Vector3.UP * 0.82)
+	var select_click: InputEventMouseButton = InputEventMouseButton.new()
+	select_click.button_index = MOUSE_BUTTON_LEFT
+	select_click.pressed = true
+	select_click.position = clicked_teammate_screen
+	await _click_mouse_button(game_match.input_router, select_click)
+	_assert(game_match.selected_player == clicked_teammate, "Click sobre una compañera debe seleccionarla directamente")
+	var clicked_opponent: FootballPlayer = game_match.teams[1].players[2]
+	game_match.ball.set_carrier(clicked_opponent)
+	var expected_pressure: FootballPlayer = game_match._best_pressure_player_for_team(0, clicked_opponent, true)
+	var clicked_opponent_screen: Vector2 = game_match.camera_rig.camera.unproject_position(clicked_opponent.global_position + Vector3.UP * 0.82)
+	var pressure_click: InputEventMouseButton = InputEventMouseButton.new()
+	pressure_click.button_index = MOUSE_BUTTON_LEFT
+	pressure_click.pressed = true
+	pressure_click.position = clicked_opponent_screen
+	await _click_mouse_button(game_match.input_router, pressure_click)
+	_assert(game_match.selected_player == expected_pressure and expected_pressure.has_press_assist(), "Click sobre quien lleva la pelota debe elegir a la mejor marca e iniciar presión")
+	_assert(expected_pressure._hover_marker != null, "Cada jugador debe tener feedback de cursor disponible")
+	var hover_was_hidden: bool = not clicked_teammate._hover_marker.visible
+	clicked_teammate.set_hovered(true)
+	_assert(clicked_teammate._hover_marker.visible, "El jugador bajo el cursor debe mostrar el indicador alternativo")
+	clicked_teammate.set_hovered(false)
+	_assert(hover_was_hidden and not clicked_teammate._hover_marker.visible, "El feedback de hover debe limpiarse al salir del jugador")
 	var wheel_down: InputEventMouseButton = InputEventMouseButton.new()
 	wheel_down.button_index = MOUSE_BUTTON_WHEEL_DOWN
 	wheel_down.pressed = true
@@ -221,7 +275,7 @@ func _run() -> void:
 	var left_click: InputEventMouseButton = InputEventMouseButton.new()
 	left_click.button_index = MOUSE_BUTTON_LEFT
 	left_click.pressed = true
-	left_click.position = game_match.get_viewport().get_visible_rect().size * 0.5
+	left_click.position = _find_open_field_point(game_match)
 	var left_click_kicker: FootballPlayer = game_match.selected_player
 	game_match.ball.set_carrier(left_click_kicker)
 	await _click_mouse_button(game_match.input_router, left_click)
@@ -229,7 +283,7 @@ func _run() -> void:
 	var right_click: InputEventMouseButton = InputEventMouseButton.new()
 	right_click.button_index = MOUSE_BUTTON_RIGHT
 	right_click.pressed = true
-	right_click.position = game_match.get_viewport().get_visible_rect().size * 0.5
+	right_click.position = _find_open_field_point(game_match)
 	game_match.ball.set_carrier(game_match.selected_player)
 	await _click_mouse_button(game_match.input_router, right_click)
 	_assert(game_match.ball.carrier == null, "Click derecho debe patear hacia el arco apuntado")
@@ -285,10 +339,26 @@ func _press_touch_button(button: Button) -> void:
 	button.emit_signal("pressed")
 	await process_frame
 
+func _click_gui_button(button: Button) -> void:
+	var mouse_down: InputEventMouseButton = InputEventMouseButton.new()
+	mouse_down.button_index = MOUSE_BUTTON_LEFT
+	mouse_down.pressed = true
+	mouse_down.position = button.get_global_rect().get_center()
+	Input.parse_input_event(mouse_down)
+	await process_frame
+	var mouse_up: InputEventMouseButton = mouse_down.duplicate() as InputEventMouseButton
+	mouse_up.pressed = false
+	Input.parse_input_event(mouse_up)
+	await process_frame
+
 func _click_mouse_button(router: FootballInputRouter, mouse: InputEventMouseButton) -> void:
-	router._unhandled_input(mouse)
-	await process_frame
-	var release: InputEventMouseButton = mouse.duplicate() as InputEventMouseButton
-	release.pressed = false
-	router._unhandled_input(release)
-	await process_frame
+	router._input(mouse)
+
+func _find_open_field_point(game_match: FootballMatch) -> Vector2:
+	var viewport_size: Vector2 = game_match.get_viewport().get_visible_rect().size
+	for y: float in range(250, int(viewport_size.y * 0.68), 24):
+		for x: float in range(260, int(viewport_size.x - 260.0), 24):
+			var point: Vector2 = Vector2(x, y)
+			if game_match.input_router._world_position_from_screen(point) != Vector3.INF and game_match._pick_player_at_screen(point) == null:
+				return point
+	return viewport_size * Vector2(0.5, 0.5)

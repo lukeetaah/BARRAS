@@ -14,7 +14,7 @@ La rama `feat/barras-football-web` contiene un vertical slice offline jugable, c
 - saque con cuenta regresiva y pitazo, marcador, reloj, resistencia, estilo, faltas, amarillas, rojas, tiro libre, pausa y reinicio;
 - preset Web con renderer Compatibility, además de conservar los presets nativos existentes.
 
-El motor Godot 4.7.2 no está instalado en este host. Por eso el parser/runtime, el navegador, el rendimiento y la exportación Web siguen pendientes de validación reproducible con el motor real. El verificador estático sí se ejecuta localmente.
+Godot 4.7.2 se instaló temporalmente para validación local. El verificador estático y el smoke 5v5 del motor pasan; la importación devuelve código 0 aunque este entorno limita la escritura de registros y preferencias del editor. La interacción manual del navegador, otros navegadores, dispositivos móviles y rendimiento en hardware físico todavía requieren verificación propia.
 
 ## Controles
 

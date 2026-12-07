@@ -10,6 +10,8 @@ const FIELD_WIDTH: float = 15.0
 const GOAL_WIDTH: float = 3.6
 const MATCH_DURATION: float = 180.0
 const KICKOFF_COUNTDOWN: float = 3.0
+const PLAYER_PICK_COLLISION_MASK: int = 4
+const MANUAL_SELECTION_HOLD: float = 1.25
 
 static var _shared_materials: Dictionary = {}
 static var _web_character_materials: Dictionary = {}
@@ -23,6 +25,10 @@ var teams: Array[FootballTeam] = []
 var players: Array[FootballPlayer] = []
 var selected_player: FootballPlayer
 var _last_observed_carrier: FootballPlayer
+var _selection_sync_pending: bool = false
+var _manual_selection_hold: float = 0.0
+var _hover_scan_timer: float = 0.0
+var _hovered_player: FootballPlayer
 var elapsed: float = 0.0
 var style_points: int = 0
 var match_running: bool = false
@@ -82,7 +88,7 @@ func _ready() -> void:
 	input_router = FootballInputRouter.new()
 	add_child(input_router)
 	input_router.action_pressed.connect(_on_action_pressed)
-	input_router.field_action.connect(_on_field_action)
+	input_router.field_clicked.connect(_on_field_click)
 	input_router.player_cycle_requested.connect(_cycle_selected_player)
 	audio = ProceduralAudio.new()
 	audio.name = "AudioDelPartido"
@@ -110,6 +116,29 @@ func _ready() -> void:
 	await get_tree().process_frame
 	match_ready.emit()
 
+func _process(delta: float) -> void:
+	if not match_running or camera_rig == null or camera_rig.camera == null or not camera_rig.camera.current:
+		if _hovered_player != null and is_instance_valid(_hovered_player):
+			_hovered_player.set_hovered(false)
+		_hovered_player = null
+		return
+	_hover_scan_timer -= delta
+	if _hover_scan_timer > 0.0:
+		return
+	_hover_scan_timer = 0.07
+	var hovered: FootballPlayer = null
+	var hovered_control: Control = get_viewport().gui_get_hovered_control()
+	var pointer_over_button: bool = hovered_control is BaseButton and hovered_control.get_global_rect().has_point(get_viewport().get_mouse_position())
+	if is_simulation_active() and not pointer_over_button:
+		hovered = _pick_player_at_screen(get_viewport().get_mouse_position())
+	if hovered == _hovered_player:
+		return
+	if _hovered_player != null and is_instance_valid(_hovered_player):
+		_hovered_player.set_hovered(false)
+	_hovered_player = hovered
+	if _hovered_player != null:
+		_hovered_player.set_hovered(true)
+
 func _on_exit_to_menu() -> void:
 	exit_to_menu.emit()
 
@@ -123,6 +152,60 @@ func _on_field_action(action_name: StringName, aim_position: Vector3) -> void:
 		pass_ball(carrier, false, 0.0, aim_position)
 	elif action_name == &"football_shoot":
 		shoot_ball(carrier, aim_position)
+
+func _on_field_click(button_index: int, screen_position: Vector2, world_position: Vector3) -> void:
+	if not is_simulation_active():
+		return
+	var clicked_player: FootballPlayer = _pick_player_at_screen(screen_position)
+	if clicked_player != null:
+		if clicked_player.team_id == 0:
+			_set_selected_player(clicked_player, true)
+			_status_text = "CONTROL · %s" % clicked_player.display_name.to_upper()
+			_status_timer = 0.8
+			return
+		var defender: FootballPlayer = _best_pressure_player_for_team(0, clicked_player, true)
+		if defender != null:
+			_set_selected_player(defender, true)
+			defender.begin_press_assist(clicked_player)
+			_status_text = "PRESIÓN · %s MARCA A %s" % [defender.display_name.to_upper(), clicked_player.display_name.to_upper()]
+			_status_timer = 1.0
+		return
+	if world_position == Vector3.INF:
+		return
+	var carrier: FootballPlayer = _user_ball_carrier()
+	if carrier != null:
+		_on_field_action(&"football_pass" if button_index == MOUSE_BUTTON_LEFT else &"football_shoot", world_position)
+	elif selected_player != null:
+		selected_player.command_click_move(world_position)
+		_status_text = "DESMARQUE HACIA EL ESPACIO"
+		_status_timer = 0.65
+
+func _pick_player_at_screen(screen_position: Vector2) -> FootballPlayer:
+	if camera_rig == null or camera_rig.camera == null or not camera_rig.camera.current:
+		return null
+	var viewport_rect: Rect2 = get_viewport().get_visible_rect()
+	if not viewport_rect.has_point(screen_position):
+		return null
+	var ray_origin: Vector3 = camera_rig.camera.project_ray_origin(screen_position)
+	var ray_direction: Vector3 = camera_rig.camera.project_ray_normal(screen_position)
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_direction * camera_rig.camera.far)
+	query.collision_mask = PLAYER_PICK_COLLISION_MASK
+	query.collide_with_areas = false
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	var player: FootballPlayer = hit.get("collider") as FootballPlayer if not hit.is_empty() else null
+	if player == null:
+		var closest_screen_distance: float = 38.0
+		for candidate: FootballPlayer in players:
+			if candidate.sent_off or not is_instance_valid(candidate):
+				continue
+			var projected: Vector2 = camera_rig.camera.unproject_position(candidate.global_position + Vector3.UP * 0.82)
+			var screen_distance: float = projected.distance_to(screen_position)
+			if screen_distance < closest_screen_distance:
+				closest_screen_distance = screen_distance
+				player = candidate
+	if player == null or player.sent_off:
+		return null
+	return player
 
 func _on_mobile_pass() -> void:
 	if not is_simulation_active() or selected_player == null:
@@ -192,6 +275,7 @@ func _physics_process(delta: float) -> void:
 			_begin_kickoff(_kickoff_team_id)
 		_update_hud()
 		return
+	_manual_selection_hold = maxf(0.0, _manual_selection_hold - delta)
 	_sync_smart_player_selection()
 	elapsed = minf(MATCH_DURATION, elapsed + delta)
 	_ai_tick -= delta
@@ -234,6 +318,8 @@ func _begin_kickoff(team_id: int) -> void:
 	_goal_pause = 0.0
 	_kickoff_countdown = KICKOFF_COUNTDOWN
 	_status_timer = 0.0
+	_manual_selection_hold = 0.0
+	_selection_sync_pending = false
 	_reset_positions()
 	var kickoff_player: FootballPlayer = _active_player_near_center(_kickoff_team_id)
 	ball.set_carrier(kickoff_player)
@@ -595,54 +681,117 @@ func _cycle_selected_player(direction: int = 1) -> void:
 	if candidates.is_empty():
 		return
 	var current_index: int = candidates.find(selected_player)
-	if selected_player != null:
-		selected_player.set_controlled(false)
-	current_index = posmod(current_index + direction, candidates.size()) if current_index >= 0 else 0
-	selected_player = candidates[current_index]
-	selected_player.set_controlled(true)
-	camera_rig.set_selected_player(selected_player)
+	current_index = posmod(current_index + direction, candidates.size()) if current_index >= 0 else (candidates.size() - 1 if direction < 0 else 0)
+	_set_selected_player(candidates[current_index], true)
 
 func _sync_smart_player_selection() -> void:
-	if ball == null or ball.carrier == _last_observed_carrier:
+	if ball == null:
 		return
-	_last_observed_carrier = ball.carrier
+	if ball.carrier != _last_observed_carrier:
+		_last_observed_carrier = ball.carrier
+		_selection_sync_pending = true
+	if not _selection_sync_pending or _manual_selection_hold > 0.0:
+		return
+	_selection_sync_pending = false
 	if ball.carrier == null:
-		_select_user_player_near(ball.global_position)
+		_set_selected_player(_best_ball_interceptor(teams[0], true))
 	elif ball.carrier.team_id == 0:
 		_set_selected_player(ball.carrier)
 	else:
-		_select_user_player_near(ball.carrier.global_position)
+		_set_selected_player(_best_pressure_player_for_team(0, ball.carrier, true))
 
-func _select_user_player_near(target: Vector3) -> void:
-	var candidate: FootballPlayer
-	var goalkeeper_fallback: FootballPlayer
-	var best_distance: float = INF
-	var goalkeeper_distance: float = INF
-	for player: FootballPlayer in teams[0].players:
-		if player.sent_off:
-			continue
-		var distance: float = player.global_position.distance_squared_to(target)
-		if player.is_goalkeeper:
-			if distance < goalkeeper_distance:
-				goalkeeper_distance = distance
-				goalkeeper_fallback = player
-		elif distance < best_distance:
-			best_distance = distance
-			candidate = player
-	if candidate == null:
-		candidate = goalkeeper_fallback
-	if candidate != null:
-		_set_selected_player(candidate)
-
-func _set_selected_player(player: FootballPlayer) -> void:
-	if player == null or player == selected_player:
+func _set_selected_player(player: FootballPlayer, manual: bool = false) -> void:
+	if player == null or player.sent_off:
+		return
+	if player == selected_player:
+		if manual:
+			_manual_selection_hold = MANUAL_SELECTION_HOLD
+			_selection_sync_pending = false
 		return
 	if selected_player != null:
 		selected_player.set_controlled(false)
 	selected_player = player
 	selected_player.set_controlled(true)
+	if manual:
+		_manual_selection_hold = MANUAL_SELECTION_HOLD
+		_selection_sync_pending = false
 	if camera_rig != null:
 		camera_rig.set_selected_player(selected_player)
+
+func _best_pressure_player_for_team(team_id: int, carrier: FootballPlayer, include_controlled: bool) -> FootballPlayer:
+	if carrier == null or team_id < 0 or team_id >= teams.size():
+		return null
+	var best_player: FootballPlayer = null
+	var best_cost: float = INF
+	var own_goal_x: float = -FIELD_LENGTH * 0.5 if team_id == 0 else FIELD_LENGTH * 0.5
+	var goal_threatened: bool = absf(carrier.global_position.x - own_goal_x) < 7.5
+	for candidate: FootballPlayer in teams[team_id].players:
+		if candidate.sent_off or (candidate.is_controlled and not include_controlled):
+			continue
+		if candidate.is_goalkeeper and not goal_threatened:
+			continue
+		var cost: float = _pressure_interception_cost(candidate, carrier)
+		if candidate.is_goalkeeper:
+			cost -= 0.12
+		if cost < best_cost:
+			best_cost = cost
+			best_player = candidate
+	return best_player
+
+func _pressure_interception_cost(defender: FootballPlayer, carrier: FootballPlayer) -> float:
+	var carrier_motion: Vector3 = carrier.velocity
+	carrier_motion.y = 0.0
+	if carrier_motion.length_squared() < 0.36:
+		carrier_motion = carrier.facing * 1.25
+	var intercept_point: Vector3 = carrier.global_position + carrier_motion.limit_length(5.5) * 0.30
+	intercept_point.x = clampf(intercept_point.x, -10.8, 10.8)
+	intercept_point.z = clampf(intercept_point.z, -6.1, 6.1)
+	var to_intercept: Vector3 = intercept_point - defender.global_position
+	to_intercept.y = 0.0
+	var distance: float = to_intercept.length()
+	var direction: Vector3 = to_intercept.normalized() if distance > 0.01 else defender.facing
+	var stamina_factor: float = lerpf(0.68, 1.0, defender.stamina / maxf(defender.max_stamina, 1.0))
+	var reach_speed: float = maxf(defender.sprint_speed * stamina_factor, 1.0)
+	var travel_time: float = distance / reach_speed
+	var facing_penalty: float = (1.0 - clampf(defender.facing.dot(direction), -1.0, 1.0)) * 0.14
+	var formation_penalty: float = defender.global_position.distance_to(defender.formation_position) * 0.025
+	var role_bonus: float = 0.0
+	if defender.role == &"defender":
+		role_bonus = 0.11
+	elif defender.role == &"midfielder" or defender.role == &"playmaker":
+		role_bonus = 0.06
+	elif defender.role == &"winger":
+		role_bonus = 0.03
+	var momentum_bonus: float = clampf(defender.velocity.dot(direction), -2.0, 2.0) * 0.035
+	return travel_time + facing_penalty + formation_penalty - role_bonus - momentum_bonus
+
+func _best_ball_interceptor(team: FootballTeam, include_controlled: bool) -> FootballPlayer:
+	if ball == null:
+		return null
+	var best_player: FootballPlayer = null
+	var best_cost: float = INF
+	var ball_motion: Vector3 = ball.velocity * 0.16
+	ball_motion.y = 0.0
+	var predicted_ball: Vector3 = ball.global_position + ball_motion
+	for candidate: FootballPlayer in team.players:
+		if candidate.sent_off or (candidate.is_controlled and not include_controlled):
+			continue
+		if candidate.is_goalkeeper and absf(ball.global_position.x - (-10.0 if team.team_id == 0 else 10.0)) > 4.0:
+			continue
+		var to_ball: Vector3 = predicted_ball - candidate.global_position
+		to_ball.y = 0.0
+		var distance: float = to_ball.length()
+		var direction: Vector3 = to_ball.normalized() if distance > 0.01 else candidate.facing
+		var speed: float = maxf(candidate.sprint_speed * lerpf(0.68, 1.0, candidate.stamina / maxf(candidate.max_stamina, 1.0)), 1.0)
+		var cost: float = distance / speed
+		cost += (1.0 - clampf(candidate.facing.dot(direction), -1.0, 1.0)) * 0.12
+		cost += candidate.global_position.distance_to(candidate.formation_position) * 0.02
+		if candidate.role == &"defender" or candidate.role == &"midfielder":
+			cost -= 0.06
+		if cost < best_cost:
+			best_cost = cost
+			best_player = candidate
+	return best_player
 
 func _best_pass_target(player: FootballPlayer, through: bool) -> FootballPlayer:
 	var best: FootballPlayer
@@ -694,16 +843,8 @@ func _update_ai() -> void:
 			tactical_width = 1.12
 		if elapsed > MATCH_DURATION * 0.72 and team.team_id == 0 and teams[0].score < teams[1].score:
 			tactical_forward = maxf(tactical_forward, 1.18)
-		var press_target: FootballPlayer = null
-		if carrier != null and carrier.team_id != team.team_id:
-			var nearest_distance: float = INF
-			for candidate: FootballPlayer in team.players:
-				if candidate.sent_off or candidate.is_goalkeeper:
-					continue
-				var candidate_distance: float = candidate.global_position.distance_to(carrier.global_position)
-				if candidate_distance < nearest_distance:
-					nearest_distance = candidate_distance
-					press_target = candidate
+		var press_target: FootballPlayer = _best_pressure_player_for_team(team.team_id, carrier, false) if carrier != null and carrier.team_id != team.team_id else null
+		var loose_ball_chaser: FootballPlayer = _best_ball_interceptor(team, false) if carrier == null else null
 		for player: FootballPlayer in team.players:
 			if player.is_controlled or player.sent_off:
 				continue
@@ -712,7 +853,7 @@ func _update_ai() -> void:
 				target = Vector3(-10.1 if team.team_id == 0 else 10.1, 0.0, clampf(ball.global_position.z * 0.55, -3.8, 3.8))
 			elif ball.carrier == player:
 				target = Vector3(team.attack_direction * 10.7, 0.0, clampf(player.global_position.z, -5.5, 5.5))
-			elif carrier == null and player.global_position.distance_to(ball.global_position) < 4.2 and (player == press_target or player.role == &"striker"):
+			elif carrier == null and player == loose_ball_chaser:
 				target = ball.global_position
 			elif carrier != null and carrier.team_id != team.team_id and player == press_target:
 				target = carrier.global_position
