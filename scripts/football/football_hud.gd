@@ -6,6 +6,8 @@ signal kickoff_requested
 signal exit_requested
 signal pass_requested
 signal shoot_requested
+signal pass_hold_started
+signal pass_hold_ended
 
 var score_label: Label
 var clock_label: Label
@@ -142,6 +144,8 @@ func _build_ui() -> void:
 	_anchor_bottom_right(pass_button, -370.0, -244.0, -185.0, -103.0)
 	pass_button.add_theme_font_size_override("font_size", 20)
 	pass_button.visible = true
+	pass_button.button_down.connect(func() -> void: pass_hold_started.emit())
+	pass_button.button_up.connect(func() -> void: pass_hold_ended.emit())
 	pass_button.pressed.connect(func() -> void: pass_requested.emit())
 	root.add_child(pass_button)
 	shoot_button = Button.new()

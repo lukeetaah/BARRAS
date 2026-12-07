@@ -48,6 +48,9 @@ var _restart_team_id: int = 0
 var _restart_type: String = "TIRO LIBRE"
 var _ai_decision_timer: float = 0.0
 var _kickoff_grace_timer: float = 0.0
+var _mobile_shield_hold_remaining: float = 0.0
+var _mobile_shield_hold_candidate: bool = false
+var _mobile_shield_activated: bool = false
 var _tactic_index: int = 0
 const TACTIC_NAMES: Array[String] = ["EQUILIBRIO", "PRESION ALTA", "CONTRAATAQUE"]
 var _user_profile: Dictionary = {
@@ -92,6 +95,7 @@ func _ready() -> void:
 	input_router = FootballInputRouter.new()
 	add_child(input_router)
 	input_router.action_pressed.connect(_on_action_pressed)
+	input_router.action_released.connect(_on_action_released)
 	input_router.field_clicked.connect(_on_field_click)
 	input_router.player_cycle_requested.connect(_cycle_selected_player)
 	audio = ProceduralAudio.new()
@@ -113,6 +117,8 @@ func _ready() -> void:
 	hud.kickoff_requested.connect(_on_kickoff_requested)
 	hud.exit_requested.connect(_on_exit_to_menu)
 	hud.pass_requested.connect(_on_mobile_pass)
+	hud.pass_hold_started.connect(_on_mobile_pass_hold_started)
+	hud.pass_hold_ended.connect(_on_mobile_pass_hold_ended)
 	hud.shoot_requested.connect(_on_mobile_shoot)
 	hud.configure_team_names(teams[0].display_name, teams[1].display_name)
 	_begin_kickoff(0)
@@ -214,6 +220,10 @@ func _pick_player_at_screen(screen_position: Vector2) -> FootballPlayer:
 func _on_mobile_pass() -> void:
 	if not is_simulation_active() or selected_player == null:
 		return
+	if _mobile_shield_activated:
+		_mobile_shield_activated = false
+		_mobile_shield_hold_candidate = false
+		return
 	var carrier: FootballPlayer = _user_ball_carrier()
 	if carrier != null:
 		pass_ball(carrier, false, 0.0, _mobile_aim_position(carrier))
@@ -250,6 +260,13 @@ func _physics_process(delta: float) -> void:
 	if _paused:
 		_update_hud()
 		return
+	if _mobile_shield_hold_candidate and not _mobile_shield_activated:
+		_mobile_shield_hold_remaining = maxf(0.0, _mobile_shield_hold_remaining - delta)
+		if _mobile_shield_hold_remaining <= 0.0:
+			var shield_carrier: FootballPlayer = _user_ball_carrier()
+			if shield_carrier != null:
+				shield_carrier.set_shielding(true)
+				_mobile_shield_activated = true
 	if _status_timer > 0.0:
 		_status_timer -= delta
 		if _status_timer <= 0.0 and _kickoff_countdown <= 0.0 and _goal_pause <= 0.0:
@@ -448,41 +465,57 @@ func power_strike(player: FootballPlayer) -> void:
 	_status_text = "REMATE TENKAI"
 	_trigger_special_event("REMATE TENKAI", 1.3)
 
-func tackle(player: FootballPlayer) -> void:
-	if player.sent_off or _dead_ball_timer > 0.0 or _kickoff_grace_timer > 0.0:
-		return
-	var opponent: FootballPlayer = _nearest_opponent(player, 1.25)
-	if opponent == null:
-		return
-	if opponent.has_ball():
-		var approach: Vector3 = (opponent.global_position - player.global_position).normalized()
-		var dirty: bool = player.velocity.length() > 5.8 or player.facing.dot(approach) < -0.15
-		if dirty:
-			var direct_red: bool = player.velocity.length() > 6.8 and player.facing.dot(approach) < -0.45
-			_register_foul(player, opponent, 1.65 if direct_red else 1.0)
-			return
-		ball.set_carrier(player)
-		player.velocity += player.facing * 1.4
-		if player.team_id == 0:
-			style_points += 6
-			_status_text = "QUITE LIMPIO"
+func nearest_opponent_for(player: FootballPlayer, radius: float) -> FootballPlayer:
+	return _nearest_opponent(player, radius)
 
-func contact(player: FootballPlayer) -> void:
-	if player.sent_off or _dead_ball_timer > 0.0 or _kickoff_grace_timer > 0.0:
-		return
-	var opponent: FootballPlayer = _nearest_opponent(player, 1.45)
-	if opponent == null:
-		return
-	var approach: Vector3 = (opponent.global_position - player.global_position).normalized()
-	var foul: bool = opponent.has_ball() and (player.velocity.length() > 4.6 or player.facing.dot(approach) < 0.0)
-	if foul:
-		var direct_red: bool = player.velocity.length() > 7.2 and player.facing.dot(approach) < -0.35
-		_register_foul(player, opponent, 1.65 if direct_red else 1.25)
-		return
-	opponent.velocity += player.facing * 3.4
-	if player.team_id == 0:
-		style_points += 3
-		_status_text = "CARGA DE HOMBRO"
+func resolve_tackle(player: FootballPlayer, aggressive: bool, direction: Vector3, roll_override: float = -1.0) -> bool:
+	if player.sent_off or _dead_ball_timer > 0.0 or _kickoff_grace_timer > 0.0 or not is_simulation_active():
+		return false
+	if ball.carrier == null:
+		if player.global_position.distance_to(ball.global_position) <= (1.55 if aggressive else 1.25):
+			ball.set_carrier(player)
+			_status_text = "INTERCEPCIÓN · %s" % player.display_name.to_upper()
+			_status_timer = 0.7
+			return true
+		return false
+	var opponent: FootballPlayer = ball.carrier
+	if opponent.team_id == player.team_id:
+		return false
+	var to_opponent: Vector3 = opponent.global_position - player.global_position
+	to_opponent.y = 0.0
+	var distance: float = to_opponent.length()
+	var approach: Vector3 = to_opponent.normalized() if distance > 0.01 else direction
+	var alignment: float = clampf(direction.normalized().dot(approach), -1.0, 1.0)
+	var max_reach: float = 1.42 if aggressive else 1.18
+	if distance > max_reach:
+		return false
+	var speed: float = Vector2(player.velocity.x, player.velocity.z).length()
+	var carrier_shield: float = 0.16 if opponent.velocity.dot(approach) < -0.35 else 0.0
+	var skill_edge: float = (player.grit - opponent.control_skill) * 0.34
+	var angle_factor: float = (alignment + 1.0) * 0.5
+	var timing_factor: float = 1.0 - clampf(absf(distance - 0.82) / 1.2, 0.0, 0.48)
+	var speed_factor: float = clampf(speed / 5.5, 0.0, 0.18)
+	var chance: float = clampf(0.52 + skill_edge + angle_factor * 0.20 + timing_factor * 0.16 + speed_factor - carrier_shield - (0.12 if aggressive else 0.0), 0.12, 0.91)
+	var foul_risk: float = (0.10 if aggressive else 0.025) + maxf(speed - 4.0, 0.0) * (0.065 if aggressive else 0.025) + maxf(-alignment, 0.0) * 0.2
+	var roll: float = roll_override if roll_override >= 0.0 else randf()
+	if roll < foul_risk:
+		var red_severity: float = 1.65 if aggressive and speed > 6.2 and alignment < 0.0 else (1.0 if aggressive else 0.85)
+		_register_foul(player, opponent, red_severity)
+		return true
+	if alignment < (0.18 if aggressive else 0.38):
+		return false
+	if roll < foul_risk + chance:
+		ball.set_carrier(player)
+		player.velocity += direction.normalized() * (1.5 if aggressive else 0.7)
+		_status_text = "QUITE FUERTE" if aggressive else "QUITE LIMPIO"
+		_status_timer = 0.8
+		if player.team_id == 0:
+			style_points += 6 if not aggressive else 8
+	else:
+		opponent.velocity += approach * (1.0 if aggressive else 0.45)
+		_status_text = "QUITE ESQUIVADO · RECUPERÁ POSICIÓN"
+		_status_timer = 0.8
+	return true
 
 func restart_match() -> void:
 	teams[0].score = 0
@@ -618,10 +651,24 @@ func _on_action_pressed(action_name: StringName) -> void:
 		&"football_cross": selected_player.request_cross()
 		&"football_skill": selected_player.request_skill()
 		&"football_tackle": selected_player.request_tackle()
-		&"football_contact": selected_player.request_contact()
+		&"football_contact": selected_player.set_shielding(true) if selected_player.has_ball() else selected_player.request_contact()
 		&"football_trap": selected_player.request_trap()
 		&"football_power": selected_player.request_power_strike()
 		&"football_switch": _cycle_selected_player()
+
+func _on_action_released(action_name: StringName) -> void:
+	if action_name == &"football_contact" and selected_player != null:
+		selected_player.set_shielding(false)
+
+func _on_mobile_pass_hold_started() -> void:
+	_mobile_shield_hold_candidate = _user_ball_carrier() != null
+	_mobile_shield_hold_remaining = 0.28
+
+func _on_mobile_pass_hold_ended() -> void:
+	_mobile_shield_hold_candidate = false
+	_mobile_shield_hold_remaining = 0.0
+	if _mobile_shield_activated and selected_player != null:
+		selected_player.set_shielding(false)
 
 func _cycle_tactic() -> void:
 	_tactic_index = (_tactic_index + 1) % TACTIC_NAMES.size()

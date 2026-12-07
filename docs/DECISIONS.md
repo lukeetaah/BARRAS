@@ -2,6 +2,10 @@
 
 Registro oficial de decisiones del Director Ejecutivo frente a hallazgos y objeciones del Auditor QA Hostil y especialistas.
 
+### ADR-031: Entradas comprometidas y protección de pelota
+- **Contexto:** El quite robaba la pelota inmediatamente por proximidad y la carga podía desplazar al rival sin preparación ni recuperación. Esto no recompensaba orientación, distancia, timing o atributos y hacía trivial presionar.
+- **Decisión:** Las entradas normal y agresiva tienen preparación, ventana de impacto y recuperación; su alcance y probabilidad consideran dirección corporal, distancia, velocidad, grit del defensor y control del portador. La agresiva gana alcance y potencia a cambio de más riesgo disciplinario. Una entrada fallida no cambia la posesión y permite que el rival conserve la pelota. Con pelota propia, mantener la acción de carga protege el balón hacia el lado opuesto al marcador cercano; en móvil, mantener PASE activa el mismo escudo y un toque breve sigue pasando. La intercepción de pelota suelta reutiliza la orden de quite. Se conservan movimiento, colisiones, selección y los dos botones táctiles.
+
 ---
 
 ### ADR-001: Renderer provisional `gl_compatibility` hasta completar benchmark en hardware

@@ -324,6 +324,45 @@ func _run() -> void:
 	await _press_touch_button(game_match.hud.shoot_button)
 	_assert(game_match.ball.carrier == null and game_match.ball.velocity.z < 0.0, "El botón PATEAR debe orientar el remate según el arrastre")
 	print("FOOTBALL SMOKE STAGE: mobile pass and shot")
+	var defender: FootballPlayer = game_match.teams[0].players[1]
+	var ball_carrier: FootballPlayer = game_match.teams[1].players[2]
+	defender.global_position = Vector3(0.0, 0.0, 0.0)
+	defender.facing = Vector3.RIGHT
+	defender.velocity = Vector3.ZERO
+	defender._contact_cooldown = 0.0
+	defender.grit = 1.0
+	ball_carrier.global_position = Vector3(1.0, 0.0, 0.0)
+	ball_carrier.control_skill = 0.55
+	ball_carrier.facing = Vector3.RIGHT
+	game_match.ball.set_carrier(ball_carrier)
+	game_match._kickoff_grace_timer = 0.0
+	game_match._dead_ball_timer = 0.0
+	defender.request_tackle()
+	_assert(defender._tackle_windup > 0.0 and game_match.ball.carrier == ball_carrier, "El quite debe tener preparación visible antes de resolver el impacto")
+	defender._tackle_windup = 0.0
+	defender._tackle_active = 0.16
+	game_match.resolve_tackle(defender, false, Vector3.RIGHT, 0.5)
+	_assert(game_match.ball.carrier == defender, "Una entrada limpia, frontal y bien temporizada debe recuperar la pelota; estado: %s, distancia: %.2f, simulation: %s" % [game_match._status_text, defender.global_position.distance_to(ball_carrier.global_position), str(game_match.is_simulation_active())])
+	defender.set_shielding(true)
+	_assert(defender.is_shielding, "Mantener la carga con posesión debe activar la protección de pelota")
+	defender.set_shielding(false)
+	_assert(not defender.is_shielding, "Soltar la carga debe desactivar la protección")
+	game_match._set_selected_player(defender)
+	game_match.ball.set_carrier(defender)
+	game_match._on_mobile_pass_hold_started()
+	game_match._physics_process(0.30)
+	_assert(defender.is_shielding and game_match._mobile_shield_activated, "Mantener PASE en móvil debe proteger la pelota en vez de soltarla")
+	game_match._on_mobile_pass_hold_ended()
+	game_match._on_mobile_pass()
+	_assert(game_match.ball.carrier == defender and not defender.is_shielding, "Al soltar después del escudo móvil no debe ejecutarse un pase accidental")
+	game_match.ball.set_carrier(ball_carrier)
+	defender.global_position = Vector3(0.0, 0.0, 0.0)
+	defender.facing = Vector3.LEFT
+	game_match.resolve_tackle(defender, false, Vector3.LEFT)
+	_assert(game_match.ball.carrier == ball_carrier, "Una entrada desde atrás no debe robar la pelota con un ángulo inválido")
+	game_match.ball.reset_at(defender.global_position + Vector3(0.8, 0.0, 0.0))
+	game_match.resolve_tackle(defender, false, Vector3.RIGHT, 0.5)
+	_assert(game_match.ball.carrier == defender, "El quite debe permitir interceptar una pelota suelta cercana")
 	game_match.input_router._unhandled_input(release_touch)
 	game_match._check_goal()
 	game_match.ball.reset_at(Vector3(12.4, 0.24, 0.0))

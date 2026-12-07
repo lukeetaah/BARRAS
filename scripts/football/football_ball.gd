@@ -22,7 +22,15 @@ func _physics_process(delta: float) -> void:
 	if match_controller != null and not match_controller.is_ball_simulation_active():
 		return
 	if carrier != null and is_instance_valid(carrier):
-		global_position = carrier.global_position + carrier.facing * 0.78 + Vector3.UP * 0.28
+		var ball_offset: Vector3 = carrier.facing * 0.78
+		if carrier.is_shielding and match_controller != null:
+			var marker: FootballPlayer = match_controller.nearest_opponent_for(carrier, 3.0)
+			if marker != null:
+				var away: Vector3 = carrier.global_position - marker.global_position
+				away.y = 0.0
+				if away.length_squared() > 0.01:
+					ball_offset = away.normalized() * 0.92
+		global_position = carrier.global_position + ball_offset + Vector3.UP * 0.28
 		velocity = Vector3.ZERO
 		return
 	if carrier != null:

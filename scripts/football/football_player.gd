@@ -20,6 +20,7 @@ var ai_target: Vector3 = Vector3.ZERO
 var role: StringName = &"midfielder"
 var yellow_cards: int = 0
 var sent_off: bool = false
+var is_shielding: bool = false
 var ai_decision_cooldown: float = 0.0
 var display_name: String = "Jugador"
 var control_skill: float = 0.78
@@ -41,6 +42,12 @@ var _action_cooldown: float = 0.0
 var _pass_cooldown: float = 0.0
 var _shot_cooldown: float = 0.0
 var _contact_cooldown: float = 0.0
+var _tackle_windup: float = 0.0
+var _tackle_active: float = 0.0
+var _tackle_recovery: float = 0.0
+var _tackle_aggressive: bool = false
+var _tackle_resolved: bool = false
+var _tackle_direction: Vector3 = Vector3.ZERO
 var _skill_cooldown: float = 0.0
 var _last_move: Vector3 = Vector3.RIGHT
 var _auto_chase_ball: bool = false
@@ -153,6 +160,9 @@ func can_make_ai_decision() -> bool:
 func has_ball() -> bool:
 	return match_controller != null and match_controller.ball != null and match_controller.ball.carrier == self
 
+func set_shielding(value: bool) -> void:
+	is_shielding = value and has_ball() and not sent_off
+
 func _physics_process(delta: float) -> void:
 	if match_controller == null:
 		return
@@ -165,10 +175,29 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		_update_visual(delta, 0.0, false)
 		return
+	if not has_ball():
+		is_shielding = false
 	_action_cooldown = maxf(0.0, _action_cooldown - delta)
 	_pass_cooldown = maxf(0.0, _pass_cooldown - delta)
 	_shot_cooldown = maxf(0.0, _shot_cooldown - delta)
 	_contact_cooldown = maxf(0.0, _contact_cooldown - delta)
+	_tackle_recovery = maxf(0.0, _tackle_recovery - delta)
+	if _tackle_windup > 0.0:
+		_tackle_windup = maxf(0.0, _tackle_windup - delta)
+		velocity.x = move_toward(velocity.x, 0.0, delta * 22.0)
+		velocity.z = move_toward(velocity.z, 0.0, delta * 22.0)
+		if _tackle_windup <= 0.0:
+			_tackle_active = 0.20 if _tackle_aggressive else 0.16
+			_tackle_resolved = false
+			velocity.x += _tackle_direction.x * (4.8 if _tackle_aggressive else 3.5)
+			velocity.z += _tackle_direction.z * (4.8 if _tackle_aggressive else 3.5)
+	if _tackle_active > 0.0:
+		_tackle_active = maxf(0.0, _tackle_active - delta)
+		if not _tackle_resolved:
+			_tackle_resolved = match_controller.resolve_tackle(self, _tackle_aggressive, _tackle_direction)
+		if _tackle_active <= 0.0:
+			_tackle_recovery = 0.72 if _tackle_aggressive else 0.48
+			_contact_cooldown = maxf(_contact_cooldown, _tackle_recovery)
 	_skill_cooldown = maxf(0.0, _skill_cooldown - delta)
 	ai_decision_cooldown = maxf(0.0, ai_decision_cooldown - delta)
 	var move_vector: Vector3 = Vector3.ZERO
@@ -216,6 +245,9 @@ func _physics_process(delta: float) -> void:
 		sprinting = move_vector.length() > 4.2 and not is_goalkeeper
 
 	var desired_speed: float = sprint_speed if sprinting and stamina > 1.0 else move_speed
+	if _tackle_recovery > 0.0:
+		desired_speed *= 0.55
+		move_vector *= 0.72
 	if sprinting and move_vector.length_squared() > 0.02:
 		stamina = maxf(0.0, stamina - delta * 18.0)
 	else:
@@ -270,14 +302,27 @@ func request_skill() -> void:
 		velocity += facing * 2.1
 
 func request_tackle() -> void:
-	if _contact_cooldown <= 0.0:
-		_contact_cooldown = 0.55
-		match_controller.tackle(self)
+	_start_tackle(false)
 
 func request_contact() -> void:
-	if _contact_cooldown <= 0.0:
-		_contact_cooldown = 0.8
-		match_controller.contact(self)
+	_start_tackle(true)
+
+func _start_tackle(aggressive: bool) -> void:
+	if _contact_cooldown > 0.0 or _tackle_windup > 0.0 or _tackle_active > 0.0 or sent_off or is_goalkeeper:
+		return
+	if has_ball():
+		return
+	var opponent: FootballPlayer = match_controller.nearest_opponent_for(self, 3.1 if aggressive else 2.45)
+	var loose_ball_in_range: bool = match_controller.ball.carrier == null and global_position.distance_to(match_controller.ball.global_position) <= 3.4
+	if opponent == null and not loose_ball_in_range:
+		return
+	_tackle_aggressive = aggressive
+	_tackle_direction = facing
+	var prep: float = 0.12 if aggressive else 0.095
+	_tackle_windup = prep * lerpf(1.12, 0.88, grit)
+	_tackle_active = 0.0
+	_tackle_resolved = false
+	_contact_cooldown = 0.24 if aggressive else 0.20
 
 func request_trap() -> void:
 	if _action_cooldown <= 0.0:
@@ -288,6 +333,9 @@ func request_power_strike() -> void:
 	if _action_cooldown <= 0.0:
 		_action_cooldown = 0.65
 		match_controller.power_strike(self)
+
+func is_tackling() -> bool:
+	return _tackle_windup > 0.0 or _tackle_active > 0.0
 
 func _build_body() -> void:
 	## Layer 3 is reserved for precise mouse picking; layer 1 remains shared with pitch physics.
