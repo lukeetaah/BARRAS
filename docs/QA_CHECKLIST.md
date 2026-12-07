@@ -13,6 +13,7 @@
 - [x] Smoke local Godot 4.7.2 (2026-12-07): pelota fuera por lateral y línea de fondo vuelve al campo con lateral, saque de arco o córner según último toque; el saque retoma con el equipo correcto.
 - [x] Smoke local Godot 4.7.2 (2026-12-07): los rivales sólo pasan a un compañero propio, penalizan carriles tapados y la defensa vuelve a calcular al mejor jugador cada 0,34 s, con protección breve para una selección manual.
 - [x] Producción `barras-chi.vercel.app` tras commit `402ff0f`: raíz, HTML, JS, PCK y WASM responden HTTP 200; el PCK servido (434860 bytes) coincide con el export local (SHA-256 `31e5adb7562cebc5574f7bcb900bb20f637caa9b85d6d157a337977c70059848`). CI build/export `47742370471` y Static QA `47742370646` exitosos.
+- [x] El loader Web suprime el menú contextual del navegador en fase de captura; el click derecho sigue entrando al juego para rematar. Static QA comprueba que el guard se inyecta antes de Godot.
 - [x] No hay permisos Android de Internet ni archivos de servicios externos agregados.
 - [x] `scenes/main.tscn` referencia la escena de fútbol y sus recursos existen.
 

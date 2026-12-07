@@ -65,6 +65,19 @@ def check_export_presets() -> list[str]:
     return errors
 
 
+def check_web_context_menu_guard() -> list[str]:
+    text = (ROOT / "work/prepare_web_export.py").read_text(encoding="utf-8")
+    errors = []
+    if "addEventListener('contextmenu'" not in text or "event.preventDefault()" not in text:
+        errors.append("Web export must suppress the browser context menu so right-click remains a game action")
+    if '<script src="index.js"></script>' not in text:
+        errors.append("Web export context-menu guard must be injected before the Godot engine script")
+    html_path = ROOT / "web/index.html"
+    if not html_path.is_file() or "addEventListener('contextmenu'" not in html_path.read_text(encoding="utf-8"):
+        errors.append("Versioned Web production HTML must include the context-menu guard")
+    return errors
+
+
 def check_scenes() -> list[str]:
     errors = []
     for tscn in (ROOT / "scenes").glob("*.tscn"):
@@ -189,6 +202,7 @@ def main() -> int:
         check_required_files()
         + check_project_godot()
         + check_export_presets()
+        + check_web_context_menu_guard()
         + check_scenes()
         + check_gdscripts()
         + check_faction_budgets()

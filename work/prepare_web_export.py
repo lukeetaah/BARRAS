@@ -46,6 +46,12 @@ html,body,#canvas{width:100%;height:100%;margin:0;padding:0;background:#09131b}
 @media(max-width:600px){.loader-stands{top:29%;height:35%}.loader-field{left:4%;right:4%;top:53%}.loader-lights{right:7%;top:12%}.loader-card{padding:24px 24px 21px}.loader-mark{right:24px;top:20px}.loader-card h1{margin-top:28px}}
 '''
 
+CONTEXT_MENU_GUARD = '''
+		<script>
+			document.addEventListener('contextmenu', (event) => event.preventDefault(), { capture: true });
+		</script>
+'''
+
 
 def prepare(path: Path) -> None:
     html = path.read_text(encoding="utf-8")
@@ -55,11 +61,14 @@ def prepare(path: Path) -> None:
     if count != 1:
         raise RuntimeError("Godot export did not contain its expected status loader")
     html = html.replace("\t\t</style>", STYLE + "\n\t\t</style>", 1)
+    html = html.replace('\t\t<script src="index.js"></script>', CONTEXT_MENU_GUARD + '\t\t<script src="index.js"></script>', 1)
     html = html.replace("const statusNotice = document.getElementById('status-notice');", "const statusNotice = document.getElementById('status-notice');\n\tconst loaderPercent = document.getElementById('loader-percent');\n\tconst loaderDetail = document.getElementById('loader-detail');", 1)
     html = html.replace("statusProgress.value = current;\n\t\t\t\t\tstatusProgress.max = total;", "statusProgress.value = current / total * 100;\n\t\t\t\t\tstatusProgress.max = 100;\n\t\t\t\t\tloaderPercent.textContent = Math.floor(current / total * 100) + '%';\n\t\t\t\t\tloaderDetail.textContent = 'DESCARGA LOCAL　·　PREPARANDO EL PARTIDO';", 1)
     html = html.replace("statusProgress.removeAttribute('value');\n\t\t\t\t\tstatusProgress.removeAttribute('max');", "statusProgress.removeAttribute('value');\n\t\t\t\t\tstatusProgress.removeAttribute('max');\n\t\t\t\t\tloaderPercent.textContent = '…';\n\t\t\t\t\tloaderDetail.textContent = 'INICIANDO EL MOTOR DEL PARTIDO';", 1)
     if "loaderPercent.textContent" not in html or "index.wasm" not in html:
         raise RuntimeError("Custom loader progress wiring is missing")
+    if "addEventListener('contextmenu'" not in html or "event.preventDefault()" not in html:
+        raise RuntimeError("Web canvas context-menu suppression is missing")
     path.write_text(html, encoding="utf-8", newline="")
 
 
