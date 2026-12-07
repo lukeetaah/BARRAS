@@ -11,7 +11,9 @@ const GOAL_WIDTH: float = 3.6
 const MATCH_DURATION: float = 180.0
 const KICKOFF_COUNTDOWN: float = 3.0
 const PLAYER_PICK_COLLISION_MASK: int = 4
-const MANUAL_SELECTION_HOLD: float = 1.25
+const MANUAL_SELECTION_HOLD: float = 0.85
+const AUTO_DEFENSE_SELECTION_INTERVAL: float = 0.34
+const BALL_OUT_MARGIN: float = 0.28
 
 static var _shared_materials: Dictionary = {}
 static var _web_character_materials: Dictionary = {}
@@ -27,6 +29,7 @@ var selected_player: FootballPlayer
 var _last_observed_carrier: FootballPlayer
 var _selection_sync_pending: bool = false
 var _manual_selection_hold: float = 0.0
+var _defensive_selection_timer: float = 0.0
 var _hover_scan_timer: float = 0.0
 var _hovered_player: FootballPlayer
 var elapsed: float = 0.0
@@ -42,6 +45,7 @@ var _status_text: String = ""
 var _spawn_positions: Dictionary = {}
 var _dead_ball_timer: float = 0.0
 var _restart_team_id: int = 0
+var _restart_type: String = "TIRO LIBRE"
 var _ai_decision_timer: float = 0.0
 var _kickoff_grace_timer: float = 0.0
 var _tactic_index: int = 0
@@ -261,7 +265,7 @@ func _physics_process(delta: float) -> void:
 	if _dead_ball_timer > 0.0:
 		_dead_ball_timer -= delta
 		if _dead_ball_timer <= 0.0:
-			_resume_after_foul()
+			_resume_after_restart()
 		_update_hud()
 		return
 	if _kickoff_grace_timer > 0.0:
@@ -276,6 +280,7 @@ func _physics_process(delta: float) -> void:
 		_update_hud()
 		return
 	_manual_selection_hold = maxf(0.0, _manual_selection_hold - delta)
+	_defensive_selection_timer = maxf(0.0, _defensive_selection_timer - delta)
 	_sync_smart_player_selection()
 	elapsed = minf(MATCH_DURATION, elapsed + delta)
 	_ai_tick -= delta
@@ -284,6 +289,8 @@ func _physics_process(delta: float) -> void:
 		_ai_tick = 0.14
 		_update_ai()
 	_check_goal()
+	if _goal_pause <= 0.0:
+		_check_ball_out()
 	if elapsed >= MATCH_DURATION:
 		match_running = false
 		_status_text = "FINAL · ENTER O REINICIAR"
@@ -319,6 +326,7 @@ func _begin_kickoff(team_id: int) -> void:
 	_kickoff_countdown = KICKOFF_COUNTDOWN
 	_status_timer = 0.0
 	_manual_selection_hold = 0.0
+	_defensive_selection_timer = 0.0
 	_selection_sync_pending = false
 	_reset_positions()
 	var kickoff_player: FootballPlayer = _active_player_near_center(_kickoff_team_id)
@@ -366,6 +374,10 @@ func pass_ball(player: FootballPlayer, through: bool, lift: float, aim_position:
 	if ball == null or ball.carrier != player:
 		return
 	var target: FootballPlayer = _best_pass_target(player, through)
+	if target != null and target.team_id != player.team_id:
+		target = null
+	if target == null and not player.is_controlled:
+		return
 	var direction: Vector3 = Vector3.ZERO
 	if aim_position != Vector3.INF:
 		var requested_direction: Vector3 = aim_position - player.global_position
@@ -507,6 +519,7 @@ func _register_foul(offender: FootballPlayer, victim: FootballPlayer, severity: 
 	else:
 		dismissed = offender.receive_yellow()
 	_restart_team_id = 1 - offender.team_id
+	_restart_type = "TIRO LIBRE"
 	var restart_position: Vector3 = offender.global_position.lerp(victim.global_position, 0.35)
 	restart_position.x = clampf(restart_position.x, -10.0, 10.0)
 	restart_position.z = clampf(restart_position.z, -5.6, 5.6)
@@ -520,7 +533,7 @@ func _register_foul(offender: FootballPlayer, victim: FootballPlayer, severity: 
 	if offender == selected_player and offender.sent_off:
 		_cycle_selected_player()
 
-func _resume_after_foul() -> void:
+func _resume_after_restart() -> void:
 	var restart_player: FootballPlayer = null
 	for candidate: FootballPlayer in teams[_restart_team_id].players:
 		if not candidate.sent_off and (restart_player == null or candidate.global_position.distance_to(ball.global_position) < restart_player.global_position.distance_to(ball.global_position)):
@@ -528,8 +541,47 @@ func _resume_after_foul() -> void:
 	if restart_player != null:
 		ball.set_carrier(restart_player)
 	match_running = true
-	_status_text = "TIRO LIBRE · JUEGO"
+	_status_text = "%s · JUEGO" % _restart_type
 	_status_timer = 0.85
+
+func _check_ball_out() -> void:
+	if ball == null or _dead_ball_timer > 0.0 or _goal_pause > 0.0:
+		return
+	var half_length: float = FIELD_LENGTH * 0.5
+	var half_width: float = FIELD_WIDTH * 0.5
+	var out_position: Vector3 = ball.carrier.global_position if is_instance_valid(ball.carrier) else ball.global_position
+	var beyond_touchline: bool = absf(out_position.z) > half_width + BALL_OUT_MARGIN
+	var beyond_goal_line: bool = absf(out_position.x) > half_length + BALL_OUT_MARGIN
+	if not beyond_touchline and not beyond_goal_line:
+		return
+	var last_touch: FootballPlayer = ball.last_touch_player
+	if is_instance_valid(ball.carrier):
+		last_touch = ball.carrier
+	var last_team: int = last_touch.team_id if is_instance_valid(last_touch) else 1
+	var restart_position: Vector3 = out_position
+	restart_position.x = clampf(restart_position.x, -half_length + 0.55, half_length - 0.55)
+	restart_position.z = clampf(restart_position.z, -half_width + 0.55, half_width - 0.55)
+	var goal_line_exit: bool = beyond_goal_line and (not beyond_touchline or absf(out_position.x) - half_length >= absf(out_position.z) - half_width)
+	if goal_line_exit:
+		var attacking_team: int = 0 if out_position.x > 0.0 else 1
+		if last_team == attacking_team:
+			_restart_team_id = 1 - attacking_team
+			_restart_type = "SAQUE DE ARCO"
+			restart_position = Vector3(-10.35 if _restart_team_id == 0 else 10.35, 0.0, clampf(out_position.z * 0.25, -2.3, 2.3))
+		else:
+			_restart_team_id = attacking_team
+			_restart_type = "TIRO DE ESQUINA"
+			var corner_side: float = 1.0 if out_position.z >= 0.0 else -1.0
+			restart_position = Vector3(10.85 if attacking_team == 0 else -10.85, 0.0, corner_side * 6.55)
+	else:
+		_restart_team_id = 1 - last_team
+		_restart_type = "SAQUE LATERAL"
+		restart_position.z = signf(out_position.z) * 6.6
+	ball.reset_at(restart_position)
+	_dead_ball_timer = 1.0
+	match_running = false
+	_status_text = "%s · %s" % [_restart_type, teams[_restart_team_id].display_name.to_upper()]
+	_status_timer = _dead_ball_timer
 
 func _trigger_special_event(text_value: String, strength: float) -> void:
 	_status_text = text_value
@@ -690,14 +742,23 @@ func _sync_smart_player_selection() -> void:
 	if ball.carrier != _last_observed_carrier:
 		_last_observed_carrier = ball.carrier
 		_selection_sync_pending = true
-	if not _selection_sync_pending or _manual_selection_hold > 0.0:
+	if _manual_selection_hold > 0.0:
 		return
-	_selection_sync_pending = false
+	if _selection_sync_pending:
+		_selection_sync_pending = false
+		if ball.carrier != null and ball.carrier.team_id == 0:
+			_set_selected_player(ball.carrier)
+		else:
+			_defensive_selection_timer = AUTO_DEFENSE_SELECTION_INTERVAL
+			_set_selected_player(_best_ball_interceptor(teams[0], true) if ball.carrier == null else _best_pressure_player_for_team(0, ball.carrier, true))
+		return
+	if _defensive_selection_timer > 0.0:
+		return
 	if ball.carrier == null:
+		_defensive_selection_timer = AUTO_DEFENSE_SELECTION_INTERVAL
 		_set_selected_player(_best_ball_interceptor(teams[0], true))
-	elif ball.carrier.team_id == 0:
-		_set_selected_player(ball.carrier)
-	else:
+	elif ball.carrier.team_id != 0:
+		_defensive_selection_timer = AUTO_DEFENSE_SELECTION_INTERVAL
 		_set_selected_player(_best_pressure_player_for_team(0, ball.carrier, true))
 
 func _set_selected_player(player: FootballPlayer, manual: bool = false) -> void:
@@ -794,20 +855,45 @@ func _best_ball_interceptor(team: FootballTeam, include_controlled: bool) -> Foo
 	return best_player
 
 func _best_pass_target(player: FootballPlayer, through: bool) -> FootballPlayer:
+	if player.team_id < 0 or player.team_id >= teams.size():
+		return null
 	var best: FootballPlayer
 	var best_score: float = -INF
 	for candidate: FootballPlayer in teams[player.team_id].players:
-		if candidate == player or candidate.is_goalkeeper or candidate.sent_off:
+		if candidate == player or candidate.team_id != player.team_id or candidate.sent_off:
 			continue
 		var forward_gain: float = (candidate.global_position.x - player.global_position.x) * teams[player.team_id].attack_direction
 		var distance_penalty: float = candidate.global_position.distance_to(player.global_position) * (0.25 if through else 0.12)
-		var score: float = forward_gain - distance_penalty + candidate.decision_skill * 0.35
+		var pass_lane_penalty: float = _pass_lane_pressure(player, candidate)
+		var score: float = forward_gain - distance_penalty + candidate.decision_skill * 0.35 - pass_lane_penalty
+		if candidate.is_goalkeeper:
+			score -= 3.0
 		if through and candidate.role == &"striker":
 			score += 0.9
 		if score > best_score:
 			best_score = score
 			best = candidate
 	return best
+
+func _pass_lane_pressure(passer: FootballPlayer, receiver: FootballPlayer) -> float:
+	var lane: Vector3 = receiver.global_position - passer.global_position
+	lane.y = 0.0
+	var lane_length_squared: float = lane.length_squared()
+	if lane_length_squared < 0.01:
+		return 0.0
+	var pressure: float = 0.0
+	for defender: FootballPlayer in teams[1 - passer.team_id].players:
+		if defender.sent_off:
+			continue
+		var relative: Vector3 = defender.global_position - passer.global_position
+		relative.y = 0.0
+		var progress: float = clampf(relative.dot(lane) / lane_length_squared, 0.0, 1.0)
+		if progress <= 0.08 or progress >= 0.92:
+			continue
+		var lateral_distance: float = relative.distance_to(lane * progress)
+		if lateral_distance < 1.6:
+			pressure += (1.6 - lateral_distance) * 1.25
+	return pressure
 
 func _nearest_opponent(player: FootballPlayer, radius: float) -> FootballPlayer:
 	var nearest: FootballPlayer

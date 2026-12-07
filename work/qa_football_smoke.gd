@@ -200,6 +200,13 @@ func _run() -> void:
 	_assert(ai_press_target != null and ai_press_target != selected_defender, "La IA debe dejarle la presión al usuario seleccionado y asignar otra marca")
 	game_match._update_ai()
 	_assert(ai_press_target.ai_target.distance_to(opponent_carrier.global_position) < 0.25, "Una sola compañera de IA debe cerrar al portador rival")
+	var opponent_pass_target: FootballPlayer = game_match._best_pass_target(opponent_carrier, false)
+	_assert(opponent_pass_target != null and opponent_pass_target.team_id == opponent_carrier.team_id, "El rival sólo puede elegir receptores de su propio equipo")
+	game_match.ball.set_carrier(opponent_carrier)
+	var opponent_pass_direction: Vector3 = opponent_pass_target.global_position - opponent_carrier.global_position
+	game_match.pass_ball(opponent_carrier, false, 0.0)
+	_assert(game_match.ball.recent_kicker == opponent_carrier and game_match.ball.velocity.normalized().dot(opponent_pass_direction.normalized()) > 0.72, "El pase rival debe viajar hacia su compañero y evitar carriles tapados")
+	game_match.ball.set_carrier(opponent_carrier)
 	var manually_chosen: FootballPlayer = game_match.teams[0].players[4]
 	game_match._set_selected_player(manually_chosen, true)
 	game_match.ball.set_carrier(game_match.teams[1].players[3])
@@ -208,6 +215,14 @@ func _run() -> void:
 	game_match._manual_selection_hold = 0.0
 	game_match._sync_smart_player_selection()
 	_assert(game_match.selected_player == game_match._best_pressure_player_for_team(0, game_match.ball.carrier, true), "La asistencia debe retomar la selección cuando vence la protección manual")
+	var nearest_defender: FootballPlayer = game_match._best_pressure_player_for_team(0, game_match.ball.carrier, true)
+	var deliberately_wrong_defender: FootballPlayer = game_match.teams[0].players[0] if nearest_defender != game_match.teams[0].players[0] else game_match.teams[0].players[1]
+	game_match._set_selected_player(deliberately_wrong_defender, true)
+	game_match._manual_selection_hold = 0.0
+	game_match._defensive_selection_timer = 0.0
+	game_match._selection_sync_pending = false
+	game_match._sync_smart_player_selection()
+	_assert(game_match.selected_player == nearest_defender, "La defensa debe cambiar al mejor jugador cuando la pelota rival se desplaza")
 	_assert(game_match.hud.pass_button.text == "CARGAR" and game_match.hud.shoot_button.text == "QUITAR", "Los dos botones móviles deben explicar su acción defensiva")
 	game_match.ball.set_carrier(game_match.selected_player)
 	game_match._sync_smart_player_selection()
@@ -320,10 +335,25 @@ func _run() -> void:
 	_assert(not game_match.is_simulation_active() and not game_match.is_ball_simulation_active(), "El festejo debe congelar pelota y jugadores")
 	game_match.restart_match()
 	_assert(game_match.teams[0].score == 0 and game_match._kickoff_countdown > 0.0, "Reiniciar debe limpiar marcador y comenzar saque")
+	game_match._kickoff_countdown = 0.0
+	game_match.match_running = true
+	var last_touch_player: FootballPlayer = game_match.teams[0].players[2]
+	game_match.ball.reset_at(Vector3(0.0, 0.0, 8.1))
+	game_match.ball.last_touch_player = last_touch_player
+	game_match._check_ball_out()
+	_assert(game_match._restart_type == "SAQUE LATERAL" and game_match._restart_team_id == 1, "La pelota que sale por el costado debe volver con saque rival")
+	_assert(game_match.ball.carrier == null and absf(game_match.ball.global_position.z) < 7.0 and game_match._dead_ball_timer > 0.0, "La pelota debe reaparecer dentro de la cancha y pausar para el saque")
+	game_match._dead_ball_timer = 0.0
+	game_match._resume_after_restart()
+	_assert(game_match.ball.carrier != null and game_match.ball.carrier.team_id == 1 and game_match.match_running, "El saque lateral debe reanudar con un jugador del equipo correspondiente")
+	game_match.ball.reset_at(Vector3(12.6, 3.1, 1.0))
+	game_match.ball.last_touch_player = game_match.teams[1].players[2]
+	game_match._check_ball_out()
+	_assert(game_match._restart_type == "TIRO DE ESQUINA" and game_match._restart_team_id == 0, "Un remate rival que se va por línea de fondo debe dar córner al ataque local")
 	if _failed:
 		quit(1)
 		return
-	print("FOOTBALL SMOKE QA PASSED: 5v5, roster wall, mouse wheel, mouse clicks, touch buttons, kickoff, pause, tactics, goal, restart")
+	print("FOOTBALL SMOKE QA PASSED: 5v5, AI teammate passing, out-of-bounds restarts, auto defense, aim, touch, kickoff, pause, tactics, goal")
 	frontend.queue_free()
 	game_match.queue_free()
 	quit(0)

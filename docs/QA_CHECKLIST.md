@@ -10,6 +10,8 @@
 - [x] Smoke ampliado en `work/qa_football_smoke.gd`: pared y nombre personalizados, menú 390×844 y HUD 960×540, carga visible hasta que el partido está listo, límites durante saque/pausa, pase autoasistido, aim retenido/cancelado, recuperación, cambio contextual y marcador (run `47722828435`).
 - [x] Smoke local Godot 4.7.2: selección con click en compañero, presión contextual sobre rival, retención de control manual, asignación de presión de IA, un solo perseguidor de pelota suelta y frenado al tomar jugador (2026-12-07).
 - [x] Smoke local Godot 4.7.2: click izquierdo/derecho sobre espacio libre del campo ejecuta pase/remate; rueda, cambio de control, botones táctiles, saque, gol y reinicio siguen funcionando (2026-12-07). La llamada sintética valida el router y la lógica; no sustituye la interacción manual del navegador.
+- [x] Smoke local Godot 4.7.2 (2026-12-07): pelota fuera por lateral y línea de fondo vuelve al campo con lateral, saque de arco o córner según último toque; el saque retoma con el equipo correcto.
+- [x] Smoke local Godot 4.7.2 (2026-12-07): los rivales sólo pasan a un compañero propio, penalizan carriles tapados y la defensa vuelve a calcular al mejor jugador cada 0,34 s, con protección breve para una selección manual.
 - [x] No hay permisos Android de Internet ni archivos de servicios externos agregados.
 - [x] `scenes/main.tscn` referencia la escena de fútbol y sus recursos existen.
 
@@ -38,6 +40,7 @@
 - [ ] Verificar en Chrome de escritorio que un click de mouse real cambia de jugador, marca al rival y pasa/remata en espacio libre antes de publicar este cambio.
 - [ ] Probar Firefox y Chrome Android.
 - [ ] Confirmar fullscreen, controles de teclado/gamepad y ausencia de errores de consola.
+- [ ] En navegador, probar pelota fuera y recepción/pase rival con control manual; el smoke local no sustituye esta comprobación interactiva.
 - [ ] No declarar funcionamiento online: la conectividad está bloqueada por la regla offline del repositorio.
 
 ## Rendimiento

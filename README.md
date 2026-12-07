@@ -18,7 +18,7 @@ Godot 4.7.2 se instaló temporalmente para validación local. El verificador est
 
 ## Controles
 
-En desktop, WASD o flechas mueven al jugador; SHIFT corre, click izquierdo pasa hacia el punto del campo, click derecho remata hacia el punto elegido y la rueda cambia de jugador. El nombre del controlado se muestra en el HUD y el jugador lleva un aura de selección. También siguen disponibles J/K, pase filtrado/largo, gambeta, quite, carga, traba, remate especial, TAB tácticas, E cambio, ENTER reinicio y ESC pausa. En mobile, arrastrá en el sector izquierdo para moverte y tocá PASE o PATEAR; la dirección de movimiento orienta la acción.
+En desktop, WASD o flechas mueven al jugador; SHIFT corre. Para apuntar, poné el cursor sobre un espacio libre de la cancha y hacé click izquierdo para pasar hacia ese punto o derecho para rematar allí; la rueda cambia de jugador. Click sobre un compañero lo selecciona y sobre un rival activa presión. El HUD lo recuerda durante el partido. También siguen disponibles J/K, pase filtrado/largo, gambeta, quite, carga, traba, remate especial, TAB tácticas, E cambio, ENTER reinicio y ESC pausa. En mobile, arrastrá el stick izquierdo hacia donde querés mover y apuntar, soltalo y tocá PASE o PATEAR; el apuntado queda guardado brevemente.
 
 ## Arquitectura
 

@@ -9,6 +9,7 @@ var carrier: FootballPlayer
 var match_controller: FootballMatch
 var spin: Vector3 = Vector3.ZERO
 var recent_kicker: FootballPlayer
+var last_touch_player: FootballPlayer
 var pickup_lockout: float = 0.0
 
 func _ready() -> void:
@@ -46,11 +47,13 @@ func _physics_process(delta: float) -> void:
 
 func set_carrier(player: FootballPlayer) -> void:
 	carrier = player
+	last_touch_player = player
 	velocity = Vector3.ZERO
 	global_position = player.global_position + player.facing * 0.78 + Vector3.UP * 0.28
 
 func release_kick(direction: Vector3, speed: float, lift: float, curve: float = 0.0) -> void:
 	recent_kicker = carrier
+	last_touch_player = carrier
 	pickup_lockout = 0.26
 	carrier = null
 	var kick_direction: Vector3 = direction
@@ -63,6 +66,7 @@ func release_kick(direction: Vector3, speed: float, lift: float, curve: float = 
 
 func reset_at(world_pos: Vector3) -> void:
 	carrier = null
+	last_touch_player = null
 	global_position = world_pos + Vector3.UP * RADIUS
 	velocity = Vector3.ZERO
 	spin = Vector3.ZERO

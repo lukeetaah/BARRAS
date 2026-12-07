@@ -106,7 +106,7 @@ func _build_ui() -> void:
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.size = Vector2(370.0, 46.0)
 	controls_label = _label(root, Vector2(32.0, 666.0), 14, Color("#d6d0c5"))
-	controls_label.text = "MOUSE: click izq pase al punto · click der remate · rueda cambia jugador · ESC pausa  |  MOBILE: arrastrá izq para moverte · PASE / PATEAR"
+	controls_label.text = "APUNTÁ AL ESPACIO LIBRE · CLICK IZQ pase · CLICK DER remate · rueda cambia"
 	controls_label.anchor_top = 1.0
 	controls_label.anchor_bottom = 1.0
 	controls_label.offset_top = -54.0
@@ -244,7 +244,7 @@ func _layout_for_viewport() -> void:
 		cards_label.visible = false
 		controls_label.size = Vector2(maxf(180.0, viewport_size.x - 32.0), 28.0)
 		_anchor_top_left(controls_label, safe.x + 16.0, viewport_size.x - safe.z - 16.0, safe.y + 102.0, safe.y + 130.0)
-		controls_label.text = "Arrastrá abajo a la izquierda para moverte y apuntar · los botones cambian con la posesión"
+		controls_label.text = "STICK IZQ: mové y apuntá · soltá · tocá PASE / PATEAR"
 		controls_label.add_theme_font_size_override("font_size", 12)
 		_anchor_center_x(status_label, viewport_size.x, safe.y + 112.0, 46.0)
 		_anchor_center_x(kickoff_button, viewport_size.x, safe.y + 170.0, 54.0)
@@ -284,7 +284,7 @@ func _layout_for_viewport() -> void:
 		_anchor_bottom_right(shoot_button, -safe.z - 230.0, -safe.z - 70.0, -safe.w - 185.0, -safe.w - 103.0)
 		controls_label.size = Vector2(600.0, 32.0)
 		_anchor_bottom_left(controls_label, safe.x + 32.0, safe.x + 632.0, -safe.w - 54.0, -safe.w - 22.0)
-		controls_label.text = "MOUSE: click izq pase al punto · click der remate · rueda cambia jugador · ESC pausa  |  MOBILE: arrastrá izq para moverte · PASE / PATEAR"
+		controls_label.text = "APUNTÁ AL ESPACIO LIBRE · IZQ pase · DER remate · rueda cambia jugador"
 		controls_label.add_theme_font_size_override("font_size", 14)
 		controls_label.visible = true
 		style_label.visible = true
