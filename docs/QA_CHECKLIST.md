@@ -33,6 +33,7 @@
 - [x] Aplicar loader visual BARRAS y porcentaje real a la exportación web.
 - [x] Producción `barras-chi.vercel.app`: HTML, JS, PCK (424284 bytes) y WASM responden HTTP 200; la raíz redirige a la exportación nueva.
 - [x] Chrome headless de escritorio sobre producción: menú visible tras la carga, overlay retirado y sin errores JavaScript.
+- [x] Push de producción `cbe4055`: CI Godot 4.7.2 build/export exitoso (`47739777326`); el PCK local y el servido por `barras-chi.vercel.app` coinciden (431996 bytes, SHA-256 `050d43c30d702e0adcc40a1f77d1233abbaeef2fd7237b31b072151b309c259a`); raíz, HTML, JS, PCK y WASM responden HTTP 200.
 - [ ] Probar Edge de escritorio y controles manuales de teclado/mouse en navegador.
 - [ ] Verificar en Chrome de escritorio que un click de mouse real cambia de jugador, marca al rival y pasa/remata en espacio libre antes de publicar este cambio.
 - [ ] Probar Firefox y Chrome Android.
