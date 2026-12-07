@@ -16,6 +16,7 @@
 - [x] Producción `barras-chi.vercel.app` tras commit `402ff0f`: raíz, HTML, JS, PCK y WASM responden HTTP 200; el PCK servido (434860 bytes) coincide con el export local (SHA-256 `31e5adb7562cebc5574f7bcb900bb20f637caa9b85d6d157a337977c70059848`). CI build/export `47742370471` y Static QA `47742370646` exitosos.
 - [x] El loader Web suprime el menú contextual del navegador en fase de captura; el click derecho sigue entrando al juego para rematar. Static QA comprueba que el guard se inyecta antes de Godot.
 - [x] Producción tras `5ff0130`: `/` y `/web/index.html` incluyen el guard; HTML, JS, PCK y WASM responden HTTP 200. CI Static QA `47743492509` y build/export Godot `47743492445` exitosos.
+- [x] Producción tras `938e5db`: raíz, HTML, JS, PCK y WASM responden HTTP 200; el PCK servido (433932 bytes) coincide con `web/index.pck` (SHA-256 `A5F5B2EC6D6F206789B0CE2ED95311966AFF37EC9BEC55E2A68C3B2D79959AFB`). CI Static QA y build/export Godot 4.7.2 concluyeron exitosos; navegador interactivo no disponible en esta sesión.
 - [x] No hay permisos Android de Internet ni archivos de servicios externos agregados.
 - [x] `scenes/main.tscn` referencia la escena de fútbol y sus recursos existen.
 
