@@ -119,7 +119,7 @@ Registro oficial de decisiones del Director Ejecutivo frente a hallazgos y objec
 
 ### ADR-028: Identidad premium de club y carga web con progreso real
 - **Contexto:** El menú y la pantalla inicial de Godot no presentaban identidad propia y la carga estándar no explicaba qué se preparaba. El producto debe seguir siendo offline y funcionar con arte integrado.
-- **Decisión:** Adoptar una identidad editorial de club social porteño, paleta nocturna de cancha, escudos tipográficos y retratos vectoriales propios. El partido informa sus etapas al crear luz, cancha, planteles, pelota, tribunas y saque. La exportación web reemplaza el splash genérico con HTML/CSS ligero, sin recursos remotos, y muestra el progreso reportado por Godot.
+- **Decisión:** Adoptar una identidad editorial de club social porteño, paleta nocturna de cancha, escudos tipográficos y retratos vectoriales propios. El partido informa sus etapas al crear luz, cancha, planteles, pelota, tribunas y saque. La exportación web reemplaza el splash genérico con HTML/CSS ligero, sin recursos remotos, y muestra el progreso reportado por Godot. Vercel genera el bundle desde el proyecto fuente con Godot 4.7.2 verificado por SHA-512; las descargas ocurren sólo durante la compilación, mientras el juego servido no realiza llamadas de red.
 
 ### ADR-027: Posesión legible y pase asistido al compañero
 - **Contexto:** El pase automático tenía un objetivo calculado, pero la dirección del portador siempre prevalecía; además, teclado/mouse dependían del jugador seleccionado aunque otro compañero llevara la pelota. En importación limpia, el menú también dependía del orden de registro global de `FootballMatch`.

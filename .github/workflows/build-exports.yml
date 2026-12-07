@@ -23,6 +23,8 @@ on:
       - "scripts/**"
       - "work/qa_football_smoke.gd"
       - "work/prepare_web_export.py"
+      - "work/vercel_build.py"
+      - "vercel.json"
       - ".github/workflows/build-exports.yml"
 
 jobs:

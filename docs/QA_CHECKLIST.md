@@ -28,6 +28,7 @@
 - [x] Exportar `Web` a `outputs/web/index.html` con Godot 4.7.2 y templates instalados en GitHub Actions run `47654974689`.
 - [x] Exportar el Web actualizado con controles de mouse/mobile en GitHub Actions run `47671553549`.
 - [ ] Aplicar loader visual BARRAS y porcentaje real a la exportación web.
+- [ ] Confirmar en Vercel el build desde fuente con Godot 4.7.2 y verificar la URL de producción en escritorio y móvil.
 - [ ] Abrir la exportación en Chrome y Edge de escritorio.
 - [ ] Probar Firefox y Chrome Android.
 - [ ] Confirmar fullscreen, controles de teclado/gamepad y ausencia de errores de consola.
