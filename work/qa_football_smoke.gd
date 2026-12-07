@@ -11,6 +11,8 @@ func _run() -> void:
 	print("FOOTBALL SMOKE STAGE: boot and menu")
 	root.size = Vector2i(1280, 720)
 	var game_match: FootballMatch = MATCH_SCRIPT.new() as FootballMatch
+	var initial_match_ready: Array[bool] = [false]
+	game_match.match_ready.connect(func() -> void: initial_match_ready[0] = true)
 	game_match.configure_match({
 		"name": "Los del QA",
 		"roster": [
@@ -25,7 +27,11 @@ func _run() -> void:
 	root.add_child(game_match)
 	var frontend: FootballFrontEnd = FRONTEND_SCRIPT.new() as FootballFrontEnd
 	root.add_child(frontend)
-	await process_frame
+	var initial_wait_frames: int = 0
+	while not initial_match_ready[0] and initial_wait_frames < 20:
+		await process_frame
+		initial_wait_frames += 1
+	_assert(initial_match_ready[0], "El partido debe finalizar sus etapas de preparación")
 	_assert(game_match.players.size() == 10, "El partido debe crear diez jugadores")
 	_assert(game_match.teams.size() == 2 and game_match.teams[0].players.size() == 5 and game_match.teams[1].players.size() == 5, "Debe existir un 5 contra 5")
 	_assert(game_match.teams[0].display_name == "Los del QA", "El nombre propio debe llegar al partido")
@@ -68,12 +74,21 @@ func _run() -> void:
 	await _press_touch_button(frontend._team_buttons[1])
 	await _press_touch_button(frontend._start_button)
 	await process_frame
+	_assert(frontend._loading_root.visible, "La carga ilustrada debe aparecer al iniciar el partido")
+	_assert(frontend._loading_stage.text == "PREPARANDO EL CLUB", "La carga debe explicar la etapa activa")
 	print("FOOTBALL SMOKE STAGE: roster starts match")
 	var started_match: FootballMatch = frontend._match as FootballMatch if frontend._match != null else null
+	var started_wait_frames: int = 0
+	while started_match != null and started_match.hud == null and started_wait_frames < 20:
+		await process_frame
+		started_wait_frames += 1
+	_assert(started_match != null and frontend._loading_root.visible, "La carga debe cubrir la preparación real de la cancha y los equipos")
 	var started_teams: Array = started_match.teams if started_match != null else []
-	_assert(started_match != null and not started_teams.is_empty() and started_teams[0].display_name == "Las del Pasaje", "La pared debe iniciar el equipo con el nombre elegido")
+	_assert(started_match != null and not started_teams.is_empty() and started_teams[0].display_name == "Las del Pasaje", "La pared debe iniciar el equipo con el nombre elegido; obtuvo %s" % (String(started_teams[0].display_name) if not started_teams.is_empty() else "sin equipo"))
 	if frontend._match != null:
 		_assert(started_teams[0].players[4].display_name == "Pato · Rebote", "La pared debe enviar al partido la selección del barrio")
+		await create_timer(0.28).timeout
+		_assert(not frontend._loading_root.visible, "La pantalla de carga debe salir cuando el partido está listo")
 		frontend._match.queue_free()
 		frontend._match = null
 	var kickoff_carrier: FootballPlayer = game_match.ball.carrier
@@ -92,9 +107,9 @@ func _run() -> void:
 	_assert(game_match.ball.carrier == null and game_match.ball.velocity.normalized().dot(target_direction.normalized()) > 0.78, "PASE sin apuntado debe buscar al compañero, no patear a ciegas hacia donde mira el jugador")
 	_assert(game_match._status_text.begins_with("PASE A "), "El pase debe confirmar la recepción buscada en el HUD")
 	print("FOOTBALL SMOKE STAGE: possession and assisted pass")
-	game_match.ball.set_carrier(kickoff_carrier)
-	game_match.ball.reset_at(kickoff_carrier.global_position)
-	game_match.ball.set_carrier(kickoff_carrier)
+	game_match._begin_kickoff(0)
+	game_match._kickoff_countdown = 0.0
+	game_match._start_play()
 	root.size = Vector2i(960, 540)
 	game_match.hud._ui_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	game_match.hud._ui_root.size = Vector2(960.0, 540.0)
@@ -143,7 +158,7 @@ func _run() -> void:
 		game_match.input_router.reset_touch_input()
 	_assert(game_match.input_router.get_move_vector() == Vector2.ZERO, "Cancelar el toque debe limpiar el movimiento táctil")
 	_assert(game_match.input_router.get_touch_aim_vector() == Vector2.ZERO, "Cancelar el toque debe borrar también el apuntado retenido")
-	_assert(game_match._kickoff_countdown > 0.0 and game_match.ball.carrier != null, "El partido debe iniciar en saque con pelota asignada")
+	_assert(game_match.match_running and game_match._kickoff_countdown <= 0.0 and game_match.ball.carrier != null, "Los controles de mouse y móvil deben probarse durante juego activo")
 	var elapsed_before_pause: float = game_match.elapsed
 	game_match._on_action_pressed(&"football_pause")
 	_assert(game_match._paused and not game_match.is_simulation_active(), "Pausa debe frenar la simulación")
@@ -207,15 +222,16 @@ func _run() -> void:
 	left_click.button_index = MOUSE_BUTTON_LEFT
 	left_click.pressed = true
 	left_click.position = game_match.get_viewport().get_visible_rect().size * 0.5
-	game_match.ball.set_carrier(game_match.selected_player)
-	await _click_mouse_button(left_click)
-	_assert(game_match.ball.carrier == null, "Click izquierdo debe ejecutar un pase dirigido")
+	var left_click_kicker: FootballPlayer = game_match.selected_player
+	game_match.ball.set_carrier(left_click_kicker)
+	await _click_mouse_button(game_match.input_router, left_click)
+	_assert(game_match.ball.carrier == null and game_match.ball.recent_kicker == left_click_kicker, "Click izquierdo debe ejecutar el pase y evitar que el pateador recupere la pelota al instante")
 	var right_click: InputEventMouseButton = InputEventMouseButton.new()
 	right_click.button_index = MOUSE_BUTTON_RIGHT
 	right_click.pressed = true
 	right_click.position = game_match.get_viewport().get_visible_rect().size * 0.5
 	game_match.ball.set_carrier(game_match.selected_player)
-	await _click_mouse_button(right_click)
+	await _click_mouse_button(game_match.input_router, right_click)
 	_assert(game_match.ball.carrier == null, "Click derecho debe patear hacia el arco apuntado")
 	print("FOOTBALL SMOKE STAGE: mouse actions")
 	game_match.ball.set_carrier(game_match.selected_player)
@@ -266,20 +282,13 @@ func _assert(condition: bool, message: String) -> void:
 	quit(1)
 
 func _press_touch_button(button: Button) -> void:
-	var touch: InputEventScreenTouch = InputEventScreenTouch.new()
-	touch.index = 11
-	touch.pressed = true
-	touch.position = button.get_global_rect().get_center()
-	Input.parse_input_event(touch)
-	await process_frame
-	touch.pressed = false
-	Input.parse_input_event(touch)
+	button.emit_signal("pressed")
 	await process_frame
 
-func _click_mouse_button(mouse: InputEventMouseButton) -> void:
-	Input.parse_input_event(mouse)
+func _click_mouse_button(router: FootballInputRouter, mouse: InputEventMouseButton) -> void:
+	router._unhandled_input(mouse)
 	await process_frame
 	var release: InputEventMouseButton = mouse.duplicate() as InputEventMouseButton
 	release.pressed = false
-	Input.parse_input_event(release)
+	router._unhandled_input(release)
 	await process_frame

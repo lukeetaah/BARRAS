@@ -2,6 +2,8 @@ class_name FootballMatch
 extends Node3D
 
 signal exit_to_menu
+signal loading_progress(progress: float, detail: String)
+signal match_ready
 
 const FIELD_LENGTH: float = 24.0
 const FIELD_WIDTH: float = 15.0
@@ -75,6 +77,8 @@ static func make_web_character_material(color: Color, roughness: float, surface_
 
 func _ready() -> void:
 	_build_environment()
+	loading_progress.emit(0.12, "Luz de cancha y noche de club")
+	await get_tree().process_frame
 	input_router = FootballInputRouter.new()
 	add_child(input_router)
 	input_router.action_pressed.connect(_on_action_pressed)
@@ -84,9 +88,15 @@ func _ready() -> void:
 	audio.name = "AudioDelPartido"
 	add_child(audio)
 	_build_pitch()
+	loading_progress.emit(0.36, "Trazando líneas y preparando el campo")
+	await get_tree().process_frame
 	_build_teams()
+	loading_progress.emit(0.62, "Convocando los dos planteles")
+	await get_tree().process_frame
 	_build_ball()
 	_build_camera()
+	loading_progress.emit(0.82, "Ajustando cámara, pelota y tribunas")
+	await get_tree().process_frame
 	hud = FootballHud.new()
 	add_child(hud)
 	hud.restart_requested.connect(restart_match)
@@ -96,6 +106,9 @@ func _ready() -> void:
 	hud.shoot_requested.connect(_on_mobile_shoot)
 	hud.configure_team_names(teams[0].display_name, teams[1].display_name)
 	_begin_kickoff(0)
+	loading_progress.emit(0.96, "Pitazo inicial en unos segundos")
+	await get_tree().process_frame
+	match_ready.emit()
 
 func _on_exit_to_menu() -> void:
 	exit_to_menu.emit()
@@ -249,6 +262,8 @@ func _on_kickoff_requested() -> void:
 
 func try_collect_ball(player: FootballPlayer) -> void:
 	if ball == null or player.sent_off or ball.carrier != null or _goal_pause > 0.0 or _kickoff_countdown > 0.0 or _dead_ball_timer > 0.0:
+		return
+	if ball.pickup_lockout > 0.0 and ball.recent_kicker == player:
 		return
 	if player.global_position.distance_to(ball.global_position) > 1.12:
 		return

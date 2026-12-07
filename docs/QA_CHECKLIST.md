@@ -7,7 +7,7 @@
 - [x] El verificador estático pasa sobre scripts, escenas, referencias, clases y documentos.
 - [x] El smoke gameplay de Godot 4.7.2 valida 5v5, pared de selección, nombre/plantel, saque, pausa/reloj, táctica, marcador/gol y reinicio (run `47671553549`).
 - [x] El smoke gameplay valida rueda del mouse, click izquierdo/derecho y que PASE/PATEAR suelten la pelota al accionarlos consecutivamente (run `47671553549`).
-- [ ] Smoke ampliado en `work/qa_football_smoke.gd`: pared y nombre personalizados, hit testing táctil, menú 390×844 y HUD 960×540, límite de acciones durante saque/pausa, pase autoasistido al compañero, aim retenido/cancelado, captura de pelota por detrás, cambio contextual defensivo, recuperación asistida y marcador (pendiente CI con Godot 4.7.2 tras push).
+- [ ] Smoke ampliado en `work/qa_football_smoke.gd`: pared y nombre personalizados, hit testing táctil, menú 390×844 y HUD 960×540, carga visible hasta completar la preparación, límite de acciones durante saque/pausa, pase autoasistido al compañero, aim retenido/cancelado, captura de pelota por detrás, cambio contextual defensivo, recuperación asistida y marcador (pendiente CI con Godot 4.7.2 tras push).
 - [x] No hay permisos Android de Internet ni archivos de servicios externos agregados.
 - [x] `scenes/main.tscn` referencia la escena de fútbol y sus recursos existen.
 
@@ -27,6 +27,7 @@
 
 - [x] Exportar `Web` a `outputs/web/index.html` con Godot 4.7.2 y templates instalados en GitHub Actions run `47654974689`.
 - [x] Exportar el Web actualizado con controles de mouse/mobile en GitHub Actions run `47671553549`.
+- [ ] Aplicar loader visual BARRAS y porcentaje real a la exportación web.
 - [ ] Abrir la exportación en Chrome y Edge de escritorio.
 - [ ] Probar Firefox y Chrome Android.
 - [ ] Confirmar fullscreen, controles de teclado/gamepad y ausencia de errores de consola.

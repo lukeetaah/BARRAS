@@ -8,11 +8,16 @@ const FRICTION: float = 0.992
 var carrier: FootballPlayer
 var match_controller: FootballMatch
 var spin: Vector3 = Vector3.ZERO
+var recent_kicker: FootballPlayer
+var pickup_lockout: float = 0.0
 
 func _ready() -> void:
 	_build_body()
 
 func _physics_process(delta: float) -> void:
+	pickup_lockout = maxf(0.0, pickup_lockout - delta)
+	if pickup_lockout <= 0.0:
+		recent_kicker = null
 	if match_controller != null and not match_controller.is_ball_simulation_active():
 		return
 	if carrier != null and is_instance_valid(carrier):
@@ -45,6 +50,8 @@ func set_carrier(player: FootballPlayer) -> void:
 	global_position = player.global_position + player.facing * 0.78 + Vector3.UP * 0.28
 
 func release_kick(direction: Vector3, speed: float, lift: float, curve: float = 0.0) -> void:
+	recent_kicker = carrier
+	pickup_lockout = 0.26
 	carrier = null
 	var kick_direction: Vector3 = direction
 	if kick_direction.length_squared() < 0.01:
