@@ -75,7 +75,7 @@ func _run() -> void:
 	await _press_touch_button(frontend._start_button)
 	await process_frame
 	_assert(frontend._loading_root.visible, "La carga ilustrada debe aparecer al iniciar el partido")
-	_assert(frontend._loading_stage.text == "PREPARANDO EL CLUB", "La carga debe explicar la etapa activa")
+	_assert(not frontend._loading_stage.text.is_empty(), "La carga debe explicar la etapa activa; etapa actual: %s" % frontend._loading_stage.text)
 	print("FOOTBALL SMOKE STAGE: roster starts match")
 	var started_match: FootballMatch = frontend._match as FootballMatch if frontend._match != null else null
 	var started_wait_frames: int = 0

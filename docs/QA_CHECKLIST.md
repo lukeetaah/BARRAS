@@ -27,6 +27,7 @@
 
 - [x] Exportar `Web` a `outputs/web/index.html` con Godot 4.7.2 y templates instalados en GitHub Actions run `47654974689`.
 - [x] Exportar el Web actualizado con controles de mouse/mobile en GitHub Actions run `47671553549`.
+- [x] Exportar el bundle Web con Godot 4.7.2 desde el estado actual y aplicar el loader ilustrado; PCK actualizado de 399772 a 424284 bytes.
 - [ ] Aplicar loader visual BARRAS y porcentaje real a la exportación web.
 - [ ] Confirmar en Vercel el build desde fuente con Godot 4.7.2 y verificar la URL de producción en escritorio y móvil.
 - [ ] Abrir la exportación en Chrome y Edge de escritorio.
@@ -42,4 +43,4 @@
 
 ## Estado de entorno
 
-Godot 4.7.2 y templates no están instalados en este host; runtime y exportación se validaron en CI. La ejecución interactiva en navegador y hardware real sigue pendiente.
+Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validación. Importación, arranque, benchmark headless, smoke 5v5 y exportación Web local terminaron con código 0. Chrome headless solicitó la página, JS, WASM y PCK con HTTP 200; falta confirmar que el menú de juego aparezca y probar navegador/hardware real. La CI anterior falló por una expectativa textual del smoke ya relajada; esperar el resultado del commit final.

@@ -1,9 +1,14 @@
 {
-  "buildCommand": "python3 work/vercel_build.py",
-  "outputDirectory": "outputs/web",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/web/index.html",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
-      "source": "/index.wasm",
+      "source": "/web/index.wasm",
       "headers": [
         {
           "key": "Content-Type",
