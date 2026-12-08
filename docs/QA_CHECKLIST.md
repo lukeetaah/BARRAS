@@ -69,6 +69,7 @@ Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validaci�
 - [x] Static QA tras reconstruir la apertura narrativa: 33 scripts GDScript, 13 documentos, 2 escenas y 8 facciones; 0 errores.
 - [x] Smoke Godot 4.7.2: historia completa hasta el partido final 5v5 y vuelta al menú; smoke de fútbol (5v5, IA, pases, reanudaciones, defensa, apuntado, táctil, pausas, táctica y goles); smoke de conducción (detenido, avance, reversa y giro). Los tres comandos terminaron con código 0.
 - [x] Export Web regenerado desde la fuente con Godot 4.7.2; `web/index.pck` mide 446704 bytes y el HTML declara ese tamaño.
-- [ ] Tras el push: CI, estado del despliegue de Vercel, HTTP 200 de rutas críticas y comparación SHA-256 entre el PCK publicado y el local.
+- [x] Push `0a73f48`; Static QA `48075031522` y Build & Export Godot 4.7.2 `48075031515` concluyeron exitosos.
+- [x] Producción `barras-chi.vercel.app`: raíz, HTML, JS, PCK y WASM responden HTTP 200. PCK publicado/local: 446704 bytes, SHA-256 `82581AEFC89EC2261995FB9C90E6541CD5F5612993D54D3E4EF7BBD2AC08123F` en ambos.
 - [ ] La interacción manual en navegador, pruebas Firefox/Android y perfil de hardware real siguen pendientes; los smokes de motor no sustituyen esas pruebas.
 - [ ] El smoke de fútbol imprime una advertencia de tres instancias ObjectDB al cerrar, aunque termina con código 0; investigar antes de la siguiente ronda de limpieza.
