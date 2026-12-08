@@ -42,8 +42,10 @@ var palo_node: Node3D
 var cacho_node: HumanoidRig
 var mili_node: HumanoidRig
 var turco_node: HumanoidRig
+var kiosk_keeper: HumanoidRig
 var directional_light: DirectionalLight3D
 var waypoint_beacon: MeshInstance3D
+var waypoint_beam: MeshInstance3D
 
 var _bob_pickups: Array[Node3D] = []
 var _anim_t: float = 0.0
@@ -80,7 +82,7 @@ func _process(delta: float) -> void:
 	if drum_light_b != null:
 		drum_light_b.light_energy = 3.4 + cos(_anim_t * 11.5) * 0.45
 	if waypoint_beacon != null and waypoint_beacon.visible:
-		waypoint_beacon.rotation.y = 0.0
+		waypoint_beacon.scale.y = 1.0 + sin(_anim_t * 1.4) * 0.035
 	_ambient_accumulator += delta
 	if _ambient_accumulator < 0.033:
 		return
@@ -128,6 +130,8 @@ func _process(delta: float) -> void:
 			ball.position = k_next + Vector3(sin(k_phase * 4.0) * 0.6, 0.20 + absf(sin(k_phase * 4.0)) * 0.10, cos(k_phase * 3.0) * 0.4)
 			ball.rotation.x += ambient_delta * 3.5
 			ball.rotation.z += ambient_delta * 2.8
+	if kiosk_keeper != null and is_instance_valid(kiosk_keeper):
+		kiosk_keeper.update_pose(HumanoidRig.Pose.IDLE, 0.0, ambient_delta)
 
 	# Cycle street traffic lights every 6 seconds
 	var cycle: int = int(_anim_t / 6.0) % 3
@@ -208,6 +212,8 @@ func apply_city_memory(memory: CityMemory) -> void:
 	set_interactable_enabled(&"witness_mili", not memory.mili_calmed)
 	set_interactable_enabled(&"witness_turco", not memory.turco_confronted)
 	set_interactable_enabled(&"story_radio_estacion", not memory.has_landmark(&"story_radio_estacion"))
+	set_interactable_enabled(&"story_kiosk", not memory.has_landmark(&"story_kiosk"))
+	set_interactable_enabled(&"story_parrilla", not memory.has_landmark(&"story_parrilla"))
 	set_interactable_enabled(&"story_mural_plaza", not memory.has_landmark(&"story_mural_plaza"))
 	set_interactable_enabled(&"story_signal_muelles", not memory.has_landmark(&"story_signal_muelles"))
 	set_interactable_enabled(&"story_tribuna_club", not memory.has_landmark(&"story_tribuna_club"))
@@ -424,6 +430,7 @@ func _build_district_estacion(camera_rig: CameraRig) -> void:
 	_spawn_three_story_building("EdificioEstacion", Vector3(-24.0, 0.0, 13.5), Vector3(12.0, 9.0, 6.0), _mat_lib.get_mat("plaster_wall"), camera_rig)
 	_spawn_sign_3d("KIOSCO 24 HS", Vector3(-24.0, 3.25, 10.35), Color("#4ade80"), 1.6)
 	_spawn_visual_box("PersianaQuiosco", Vector3(-24.0, 1.2, 10.42), Vector3(4.2, 2.2, 0.14), _mat_lib.get_mat("corrugated_shutter"))
+	kiosk_keeper = _spawn_witness_npc("KiosqueroDonBeto", Vector3(-21.1, 0.0, 8.1), Color("#283849"), Color("#c49a5a"), "beanie", "thick_beard", "horizontal_band")
 
 	# Curved gooseneck streetlamps + traffic light
 	_spawn_gooseneck_lamp(Vector3(-34.0, 0.0, 6.2), 0.0)
@@ -567,7 +574,7 @@ func _build_drivable_cars_and_capsules() -> void:
 	drivable_cars.clear()
 	ranged_capsules.clear()
 	var car_specs: Array = [
-		[Vector3(-25.0, 0.05, 2.2), Color("#dc2626"), 0.0],
+		[Vector3(-43.5, 0.05, 2.2), Color("#dc2626"), 0.0],
 		[Vector3(12.0, 0.05, 2.2), Color("#2563eb"), 0.0],
 	]
 	for i: int in range(car_specs.size()):
@@ -701,6 +708,8 @@ func _build_interactables() -> void:
 		{"id": &"witness_mili", "label": "HABLAR CON MARA DEL TALLER", "pos": Vector3(14.0, 0.0, 9.4), "enabled": true},
 		{"id": &"witness_turco", "label": "CONTAR LO QUE PASÓ EN LA CANCHA", "pos": Vector3(35.0, 0.0, 12.0), "enabled": true},
 		{"id": &"story_radio_estacion", "label": "ESCUCHAR RADIO DEL ANDÉN", "pos": Vector3(-38.0, 0.0, -8.5), "enabled": true},
+		{"id": &"story_kiosk", "label": "HABLAR CON DON BETO · KIOSCO 24 HS", "pos": Vector3(-21.1, 0.0, 8.1), "enabled": true},
+		{"id": &"story_parrilla", "label": "LEER EL CUADERNO DE FIADO", "pos": Vector3(-5.0, 0.0, 9.3), "enabled": true},
 		{"id": &"story_mural_plaza", "label": "LEER MURAL DEL POTRERO", "pos": Vector3(18.0, 0.0, -9.0), "enabled": true},
 		{"id": &"story_signal_muelles", "label": "SEGUIR SEÑAL DE LOS MUELLES", "pos": Vector3(49.0, 0.0, -7.0), "enabled": true},
 		{"id": &"story_tribuna_club", "label": "MIRAR LA TRIBUNA VACÍA", "pos": Vector3(53.0, 0.0, 21.0), "enabled": true},
@@ -716,6 +725,8 @@ func _build_exploration_landmarks() -> void:
 	_spawn_static_box("BancoRadioAnden", Vector3(-38.0, 0.35, -8.5), Vector3(2.8, 0.6, 0.7), _mat_lib.get_mat("wood_bench"), null)
 	_spawn_visual_box("RadioAnden", Vector3(-38.0, 0.92, -8.5), Vector3(0.72, 0.42, 0.42), _mat_lib.get_mat("neon_blue"))
 	_spawn_sign_3d("RADIO DEL ANDÉN", Vector3(-38.0, 1.55, -8.5), Color("#60a5fa"), 1.1)
+	_spawn_visual_box("CuadernoFiado", Vector3(-5.0, 1.02, 9.15), Vector3(0.34, 0.05, 0.26), _mat_lib.get_mat("paper_warm"))
+	_spawn_sign_3d("CUADERNO DE FIADO", Vector3(-5.0, 1.82, 9.1), Color("#fb923c"), 0.75)
 
 	_spawn_visual_box("MuralHistoriaPlaza", Vector3(18.2, 1.8, -9.25), Vector3(3.8, 3.2, 0.12), _mat_lib.get_mat("mural_club"))
 	_spawn_sign_3d("MURAL DEL POTRERO", Vector3(18.2, 3.7, -9.1), Color("#fbbf24"), 1.1)
@@ -740,9 +751,20 @@ func _build_waypoint_beacon() -> void:
 	cyl.height = 0.018
 	waypoint_beacon.mesh = cyl
 	waypoint_beacon.position.y = 0.022
-	waypoint_beacon.material_override = _mat_lib.get_mat("road_paint_yellow")
+	waypoint_beacon.material_override = _mat_lib.get_mat("neon_red")
 	waypoint_beacon.visible = false
 	add_child(waypoint_beacon)
+	waypoint_beam = MeshInstance3D.new()
+	waypoint_beam.name = "WaypointBeam"
+	var beam: CylinderMesh = CylinderMesh.new()
+	beam.top_radius = 0.10
+	beam.bottom_radius = 0.22
+	beam.height = 3.2
+	beam.radial_segments = 10
+	waypoint_beam.mesh = beam
+	waypoint_beam.position.y = 1.62
+	waypoint_beam.material_override = _mat_lib.get_mat("neon_red")
+	waypoint_beacon.add_child(waypoint_beam)
 
 func _spawn_three_story_building(b_name: String, pos: Vector3, b_size: Vector3, wall_mat: Material, camera_rig: CameraRig) -> void:
 	_spawn_static_box(b_name, pos + Vector3(0.0, b_size.y * 0.5, 0.0), b_size, wall_mat, camera_rig)

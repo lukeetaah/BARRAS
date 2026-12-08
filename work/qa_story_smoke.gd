@@ -29,11 +29,26 @@ func _run() -> void:
 	_assert(game_root.get("camera_rig").call("is_first_person"), "La aventura debe comenzar en primera persona")
 	_assert(player.get("active_car") != null, "La nueva partida debe comenzar con el viaje en auto")
 	var opening_car: Node3D = player.get("active_car") as Node3D
-	opening_car.global_position = Vector3(-13.0, 0.05, 2.2)
+	_assert(is_equal_approx(opening_car.global_position.x, -43.5), "El viaje debe arrancar desde el borde de la estación, antes del barrio")
+	game_root.call("_update_story_waypoint")
+	var world: Node = game_root.get("world_builder") as Node
+	var first_waypoint: Node3D = world.get("waypoint_beacon") as Node3D
+	_assert(first_waypoint.visible and is_equal_approx(first_waypoint.position.x, -25.0), "La ruta inicial debe marcar el final del trayecto en auto")
+	opening_car.global_position = Vector3(-25.0, 0.05, 2.2)
 	player.global_position = opening_car.global_position
 	game_root.call("_update_neighborhood_route")
-	_assert(player.get("active_car") == null and int(memory.get("story_stage")) == 1, "Llegar en auto debe entregar el control a pie")
-	memory.set("story_stage", 2)
+	_assert(player.get("active_car") == null and int(memory.get("story_stage")) == 1, "Llegar al kiosco debe entregar el control a pie")
+	_assert(String(game_root.call("_current_objective_text")).contains("Kiosco 24 hs"), "El primer objetivo a pie debe estar explicado")
+	player.global_position = Vector3(-19.5, 0.05, 7.0)
+	game_root.call("_update_neighborhood_route")
+	_assert(int(memory.get("story_stage")) == 2, "Llegar a pie al kiosco debe activar el siguiente tramo guiado")
+	var kiosk_story: Dictionary = world.call("get_nearest_interactable", player.global_position, 2.6) as Dictionary
+	_assert(not kiosk_story.is_empty() and StringName(kiosk_story["id"]) == &"story_kiosk", "El kiosco de llegada debe ofrecer una historia interactiva")
+	game_root.call("_on_player_interact")
+	_assert(hud.call("is_modal_open"), "Hablar con Don Beto debe abrir una decisión")
+	game_root.call("_on_dialogue_choice_selected", &"kiosk_share_coffee")
+	_assert(bool(memory.get("kiosk_coffee_shared")), "La decisión del kiosco debe persistir en la memoria del barrio")
+	_assert(memory.call("has_landmark", &"story_kiosk"), "La historia del kiosco debe quedar registrada")
 	player.global_position = Vector3(5.0, 0.05, -16.5)
 	game_root.call("_update_neighborhood_route")
 	_assert(hud.call("is_modal_open"), "La llegada a la canchita debe abrir una decisión narrativa")

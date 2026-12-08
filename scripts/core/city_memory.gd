@@ -29,6 +29,7 @@ var neighborhood_resolved: bool = false
 var rival_death_recorded: bool = false
 var rival_death_exposed: bool = false
 var final_match_result: String = "pending"
+var kiosk_coffee_shared: bool = false
 
 var faction_reputation: Dictionary = {
 	&"la_guardia": 55,
@@ -61,6 +62,7 @@ func reset() -> void:
 	rival_death_recorded = false
 	rival_death_exposed = false
 	final_match_result = "pending"
+	kiosk_coffee_shared = false
 	faction_reputation = {
 		&"la_guardia": 55,
 		&"los_del_anden": 35,
@@ -164,6 +166,17 @@ func record_landmark_discovered(landmark_id: StringName) -> bool:
 	memory_changed.emit(&"landmark_discovered")
 	return true
 
+func record_kiosk_visit(shared_coffee: bool) -> bool:
+	if not record_landmark_discovered(&"story_kiosk"):
+		return false
+	kiosk_coffee_shared = shared_coffee
+	if shared_coffee:
+		_add_rumor("Don Beto dejó café pago para los que barren la estación cuando termina el turno.")
+	else:
+		_add_rumor("Don Beto confirmó que el kiosco cerró antes del apagón: alguien ya sabía que esa noche iba a torcerse.")
+	memory_changed.emit(&"kiosk_choice")
+	return true
+
 func record_pitch_scene() -> void:
 	if pitch_scene_seen:
 		return
@@ -231,6 +244,10 @@ func _landmark_title(landmark_id: StringName) -> String:
 	match landmark_id:
 		&"story_radio_estacion":
 			return "Radio del andén — voces del barrio durante el apagón"
+		&"story_kiosk":
+			return "Kiosco 24 hs — el cuaderno que todavía fía a los mismos de siempre"
+		&"story_parrilla":
+			return "Parrilla El Puente — una mesa larga que mantiene unida la cuadra"
 		&"story_mural_plaza":
 			return "Mural del potrero — la historia que no figura en los papeles"
 		&"story_signal_muelles":
@@ -278,6 +295,7 @@ func to_dict() -> Dictionary:
 		"rival_death_recorded": rival_death_recorded,
 		"rival_death_exposed": rival_death_exposed,
 		"final_match_result": final_match_result,
+		"kiosk_coffee_shared": kiosk_coffee_shared,
 		"faction_reputation": rep_out,
 		"rumors": rumors.duplicate(),
 	}
@@ -315,6 +333,7 @@ func from_dict(data: Dictionary) -> void:
 	rival_death_recorded = bool(data.get("rival_death_recorded", false))
 	rival_death_exposed = bool(data.get("rival_death_exposed", false))
 	final_match_result = String(data.get("final_match_result", "pending"))
+	kiosk_coffee_shared = bool(data.get("kiosk_coffee_shared", false))
 	var rep_var: Variant = data.get("faction_reputation", {})
 	if typeof(rep_var) == TYPE_DICTIONARY:
 		var rep_dict: Dictionary = rep_var as Dictionary

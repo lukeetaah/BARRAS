@@ -10,6 +10,7 @@ const BASE_FOV: float = 56.0
 const FIRST_PERSON_FOV: float = 70.0
 const FIRST_PERSON_HEIGHT: float = 1.58
 const FIRST_PERSON_SENSITIVITY: float = 0.085
+const FIRST_PERSON_POSITION_RESPONSE: float = 20.0
 
 var camera: Camera3D
 var follow_target: Node3D
@@ -25,9 +26,12 @@ var _menu_overview_active: bool = false
 var _menu_drift_t: float = 0.0
 var _first_person: bool = false
 var _pitch_deg: float = -2.0
+var _vehicle_look_yaw_offset: float = 0.0
 var _occlusion_timer: float = 0.0
 var _hands_root: Node3D
 var _hands_mat: StandardMaterial3D
+var _hands_phase: float = 0.0
+var _cockpit_root: Node3D
 
 func _ready() -> void:
 	_rng.randomize()
@@ -39,6 +43,7 @@ func _ready() -> void:
 	camera.current = true
 	add_child(camera)
 	_build_first_person_hands()
+	_build_first_person_cockpit()
 
 func is_first_person() -> bool:
 	return _first_person
@@ -46,24 +51,28 @@ func is_first_person() -> bool:
 func set_first_person(enabled: bool) -> void:
 	_first_person = enabled
 	if enabled and follow_target != null:
-		# The avatar's local +Z is its walking direction; camera looks along -Z.
-		yaw_deg = wrapf(follow_target.rotation_degrees.y - 180.0, -180.0, 180.0)
+		_set_yaw_from_target(follow_target)
 	_pitch_deg = clampf(_pitch_deg, -78.0, 62.0)
 	if camera == null:
 		return
 	camera.near = 0.04 if enabled else 0.2
 	camera.far = 72.0 if enabled else 95.0
 	camera.fov = FIRST_PERSON_FOV if enabled else BASE_FOV
-	if _hands_root != null:
-		_hands_root.visible = enabled
+	_sync_avatar_visibility()
+	_sync_first_person_viewmodel()
 	if enabled and follow_target != null:
 		camera.global_position = follow_target.global_position + Vector3.UP * FIRST_PERSON_HEIGHT
 
 func look_mouse(relative: Vector2) -> void:
 	if not _first_person:
 		return
-	yaw_deg = fmod(yaw_deg + relative.x * FIRST_PERSON_SENSITIVITY + 540.0, 360.0) - 180.0
-	_pitch_deg = clampf(_pitch_deg + relative.y * FIRST_PERSON_SENSITIVITY, -78.0, 62.0)
+	# Mouse right turns the view right; mouse down looks down.
+	if follow_target != null and follow_target.has_method("drive_step"):
+		_vehicle_look_yaw_offset = clampf(_vehicle_look_yaw_offset - relative.x * FIRST_PERSON_SENSITIVITY, -110.0, 110.0)
+		yaw_deg = wrapf(follow_target.rotation_degrees.y - 90.0 + _vehicle_look_yaw_offset, -180.0, 180.0)
+	else:
+		yaw_deg = fmod(yaw_deg - relative.x * FIRST_PERSON_SENSITIVITY + 540.0, 360.0) - 180.0
+	_pitch_deg = clampf(_pitch_deg - relative.y * FIRST_PERSON_SENSITIVITY, -78.0, 62.0)
 
 func get_view_forward() -> Vector3:
 	var yaw_rad: float = deg_to_rad(yaw_deg)
@@ -71,14 +80,42 @@ func get_view_forward() -> Vector3:
 
 func set_target(target: Node3D) -> void:
 	_menu_overview_active = false
+	if follow_target != null and follow_target != target:
+		var previous_rig: Node3D = follow_target.get_node_or_null("HumanoidRig") as Node3D
+		if previous_rig != null:
+			previous_rig.visible = true
 	follow_target = target
 	if follow_target != null:
 		if _first_person:
+			_set_yaw_from_target(follow_target)
 			camera.global_position = follow_target.global_position + Vector3.UP * FIRST_PERSON_HEIGHT
 			camera.rotation_degrees = Vector3(_pitch_deg, yaw_deg, 0.0)
 		else:
 			camera.global_position = follow_target.global_position + _rotated_offset() * zoom_factor
 			camera.look_at(follow_target.global_position + look_offset, Vector3.UP)
+	_sync_avatar_visibility()
+	_sync_first_person_viewmodel()
+
+func _set_yaw_from_target(target: Node3D) -> void:
+	# Cars drive along local +X; people face local +Z.
+	var is_vehicle: bool = target.has_method("drive_step")
+	_vehicle_look_yaw_offset = 0.0
+	var yaw_offset: float = -90.0 if is_vehicle else -180.0
+	yaw_deg = wrapf(target.rotation_degrees.y + yaw_offset, -180.0, 180.0)
+
+func _sync_avatar_visibility() -> void:
+	if follow_target == null:
+		return
+	var avatar_rig: Node3D = follow_target.get_node_or_null("HumanoidRig") as Node3D
+	if avatar_rig != null:
+		avatar_rig.visible = not _first_person
+
+func _sync_first_person_viewmodel() -> void:
+	var in_vehicle: bool = _first_person and follow_target != null and follow_target.has_method("drive_step")
+	if _hands_root != null:
+		_hands_root.visible = _first_person and not in_vehicle
+	if _cockpit_root != null:
+		_cockpit_root.visible = in_vehicle
 
 func set_lock_target(target: Node3D) -> void:
 	locked_target = target
@@ -119,6 +156,11 @@ func get_move_basis_vectors() -> Array[Vector3]:
 	var forward: Vector3 = Vector3(sin(yaw_rad), 0.0, cos(yaw_rad)).normalized()
 	return [right, forward]
 
+func get_move_direction(input_vector: Vector2) -> Vector3:
+	var basis_xz: Array[Vector3] = get_move_basis_vectors()
+	# Godot's input vector uses negative Y for W/up. Convert that to view-forward.
+	return (basis_xz[0] * input_vector.x - basis_xz[1] * input_vector.y).limit_length(1.0)
+
 func screen_to_ground(screen_pos: Vector2, ground_y: float = 0.0) -> Vector3:
 	if camera == null:
 		return Vector3.ZERO
@@ -156,8 +198,10 @@ func _process(delta: float) -> void:
 		return
 
 	if _first_person:
+		if follow_target.has_method("drive_step"):
+			yaw_deg = wrapf(follow_target.rotation_degrees.y - 90.0 + _vehicle_look_yaw_offset, -180.0, 180.0)
 		var fp_target: Vector3 = follow_target.global_position + Vector3.UP * FIRST_PERSON_HEIGHT
-		camera.global_position = fp_target
+		camera.global_position = camera.global_position.lerp(fp_target, 1.0 - exp(-delta * FIRST_PERSON_POSITION_RESPONSE))
 		camera.rotation_degrees = Vector3(_pitch_deg, yaw_deg, 0.0)
 		_update_first_person_hands(delta)
 		return
@@ -252,15 +296,52 @@ func _build_first_person_hands() -> void:
 		hand.material_override = _hands_mat
 		_hands_root.add_child(hand)
 
+func _build_first_person_cockpit() -> void:
+	_cockpit_root = Node3D.new()
+	_cockpit_root.name = "DriverView"
+	_cockpit_root.visible = false
+	camera.add_child(_cockpit_root)
+	var dashboard_mat: StandardMaterial3D = StandardMaterial3D.new()
+	dashboard_mat.albedo_color = Color("#17191a")
+	dashboard_mat.roughness = 0.92
+	var dashboard: MeshInstance3D = MeshInstance3D.new()
+	var dash_mesh: BoxMesh = BoxMesh.new()
+	dash_mesh.size = Vector3(1.42, 0.18, 0.24)
+	dashboard.mesh = dash_mesh
+	dashboard.position = Vector3(0.0, -0.59, -0.58)
+	dashboard.material_override = dashboard_mat
+	_cockpit_root.add_child(dashboard)
+	var wheel: MeshInstance3D = MeshInstance3D.new()
+	var wheel_mesh: TorusMesh = TorusMesh.new()
+	wheel_mesh.inner_radius = 0.18
+	wheel_mesh.outer_radius = 0.225
+	wheel_mesh.rings = 12
+	wheel_mesh.ring_segments = 10
+	wheel.mesh = wheel_mesh
+	wheel.position = Vector3(0.0, -0.37, -0.72)
+	wheel.rotation_degrees.x = 90.0
+	wheel.material_override = dashboard_mat
+	_cockpit_root.add_child(wheel)
+	var hub: MeshInstance3D = MeshInstance3D.new()
+	var hub_mesh: CylinderMesh = CylinderMesh.new()
+	hub_mesh.top_radius = 0.065
+	hub_mesh.bottom_radius = 0.065
+	hub_mesh.height = 0.055
+	hub.mesh = hub_mesh
+	hub.position = Vector3(0.0, -0.37, -0.71)
+	hub.rotation_degrees.x = 90.0
+	hub.material_override = dashboard_mat
+	_cockpit_root.add_child(hub)
+
 func _update_first_person_hands(delta: float) -> void:
 	if _hands_root == null or follow_target == null:
 		return
-	var moving: bool = false
+	var speed: float = 0.0
 	if follow_target is CharacterBody3D:
 		var body: CharacterBody3D = follow_target as CharacterBody3D
-		moving = Vector2(body.velocity.x, body.velocity.z).length_squared() > 0.12
-	if moving:
-		_menu_drift_t += delta * 8.0
-	else:
-		_menu_drift_t = lerpf(_menu_drift_t, 0.0, clampf(delta * 5.0, 0.0, 1.0))
-	_hands_root.position.y = sin(_menu_drift_t) * 0.018 if moving else 0.0
+		speed = Vector2(body.velocity.x, body.velocity.z).length()
+	var gait: float = clampf(speed / 4.0, 0.0, 1.0)
+	_hands_phase += delta * lerpf(1.7, 8.5, gait)
+	var breath: float = sin(_hands_phase * 0.72) * 0.0025 * (1.0 - gait)
+	var desired: Vector3 = Vector3(sin(_hands_phase) * 0.008 * gait, -absf(sin(_hands_phase * 2.0)) * 0.012 * gait + breath, 0.0)
+	_hands_root.position = _hands_root.position.lerp(desired, 1.0 - exp(-delta * 10.0))

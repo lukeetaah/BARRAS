@@ -192,7 +192,7 @@ func show_dossier(signature: PlayerSignature, memory: CityMemory, factions: Dict
 	for rumor: String in memory.rumors:
 		lines.append("  - %s" % rumor)
 	lines.append("")
-	lines.append("HISTORIAS DE ESQUINA (%d / 4):" % memory.landmark_count())
+	lines.append("HISTORIAS DE ESQUINA (%d / 6):" % memory.landmark_count())
 	for story: String in memory.landmark_summaries():
 		lines.append("  • %s" % story)
 	lines.append("")

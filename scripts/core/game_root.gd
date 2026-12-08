@@ -178,7 +178,11 @@ func _refresh_world_hud() -> void:
 			hud.show_round_banner(dist_title, String(dist_info["sub"]), 2.5)
 
 	var zone_name: String = dist_title
-	var ctrl_line: String = "Mouse: Mirar · WASD: Mover/Auto · Espacio: Salto · Click Izq: Golpear · Click Der: Pesado · Shift: Impulso · C: Sigilo · E: Acción · R: Especial"
+	var ctrl_line: String = "Mouse: mirar · Click Izq: golpear · Click Der: pesado · Shift: impulso · C: agacharse · E: acción · R: especial"
+	if player.active_car != null:
+		ctrl_line = "Mouse: mirar · W: avanzar · A/D: doblar · S: frenar/reversa · E: bajar"
+	elif city_memory.story_stage <= 2:
+		ctrl_line = "Mouse: mirar · WASD: caminar · Shift: correr · E: hablar/usar · C: agacharse"
 	hud.update_hud(
 		zone_name,
 		player.health,
@@ -349,7 +353,7 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	elif from_checkpoint:
 		player.position = Vector3(-34.0, 0.05, 1.0)
 	else:
-		player.position = Vector3(-27.8, 0.05, 2.2)
+		player.position = Vector3(-43.5, 0.05, 2.2)
 	player.rotation.y = PI * 0.5
 	player.set_spawn_point(player.position)
 	add_child(player)
@@ -397,8 +401,8 @@ func _spawn_run(from_checkpoint: bool) -> void:
 		_story_beat_flags["intro_2"] = true
 		hud.show_round_banner("SEGUÍ EL CAMINO", "LA CALLE TE LLEVA A LA CANCHITA", 2.4)
 	else:
-		hud.show_round_banner("BARRIO 11-14 // 23:40 // 2005", "CONDUCÍ HASTA EL FINAL DE LA CUADRA · DESPUÉS SEGUÍ A PIE", 3.2)
-		hud.show_subtitle("Mara", "No te llamé para que te pongas la camiseta otra vez. Necesito que escuches a los dos lados antes de que cierren el club y le encajen todo a tu hermano.", 5.8)
+		hud.show_round_banner("LLEGADA DESDE LA ESTACIÓN", "W: AVANZAR · A/D: DOBLAR · S: FRENAR · MOUSE: MIRAR", 6.0)
+		hud.show_subtitle("Mara", "Venís desde la estación. Seguí la luz hasta el kiosco de Don Beto; al llegar te bajás y seguimos a pie. No te llamé para que te pongas la camiseta: quiero que escuches a los dos lados.", 8.0)
 
 func _spawn_encounter_squad(skip_zone_a: bool = false) -> void:
 	_boss_enemy = null
@@ -463,16 +467,16 @@ func _update_neighborhood_route() -> void:
 	if player == null:
 		return
 	var pitch_pos: Vector3 = Vector3(5.0, 0.0, -16.5)
-	if city_memory.story_stage == 0 and player.active_car != null and player.global_position.x >= -14.0:
+	if city_memory.story_stage == 0 and player.active_car != null and player.global_position.x >= -25.0:
 		_leave_opening_car()
 	elif city_memory.story_stage == 0 and player.active_car == null and _elapsed_run_s >= 0.5:
 		city_memory.story_stage = 1
 		hud.show_subtitle("Radio del kiosco", "La final del torneo barrial sigue en pie. En la radio discuten el apagón del club y repiten el apellido Ferreyra como si ya hubieran decidido quién tiene la culpa.", 5.2)
 		_save_checkpoint()
-	elif city_memory.story_stage == 1 and player.global_position.x >= -25.0 and absf(player.global_position.z) <= 7.0:
+	elif city_memory.story_stage == 1 and player.global_position.distance_to(Vector3(-19.5, 0.0, 7.0)) <= 3.2:
 		city_memory.story_stage = 2
-		hud.show_round_banner("PRIMER TRAMO", "DE LA CALLE A LA CANCHITA DEL BARRIO", 2.6)
-		hud.show_subtitle("Nico", "Me fui diciendo que no era asunto mío. Ahora todos tienen una versión y ninguna explica por qué mi hermano no atiende.", 4.2)
+		hud.show_round_banner("A PIE POR EL BARRIO", "WASD: CAMINAR · MOUSE: MIRAR · E: HABLAR O USAR", 5.0)
+		hud.show_subtitle("Mara", "Don Beto conoce a todos por el pedido de siempre. Saludalo si querés; después seguí la luz hasta la canchita. En el camino hay lugares que cuentan lo que el mapa no sabe.", 6.2)
 		_save_checkpoint()
 	elif city_memory.story_stage == 2 and player.global_position.distance_to(pitch_pos) <= 9.0:
 		if not bool(_story_beat_flags.get("pitch_invitation", false)):
@@ -766,6 +770,18 @@ func _on_player_interact() -> void:
 			)
 		&"story_radio_estacion":
 			_discover_landmark(&"story_radio_estacion", &"story_radio_estacion", "Radio del andén", "Una voz enumera los comercios que siguen abiertos. El barrio no es un decorado: cada ventana guarda una salida y alguien que recuerda.", &"awareness", 8.0)
+		&"story_kiosk":
+			_open_dialogue(
+				&"kiosk",
+				"DON BETO — KIOSCO 24 HS",
+				"Don Beto todavía anota en el cuaderno lo que Nico y su hermano sacaban fiado de pibes. Esta noche vio cerrar el kiosco antes del apagón. Tiene dos cafés listos y no pregunta por qué volvieron.",
+				[
+					{"id": &"kiosk_share_coffee", "label": "Dejar un café pago para los que barren al cierre"},
+					{"id": &"kiosk_ask_blackout", "label": "Preguntarle quién pidió cerrar antes del apagón"},
+				]
+			)
+		&"story_parrilla":
+			_discover_landmark(&"story_parrilla", &"story_parrilla", "Parrilla El Puente", "En el cuaderno, una mesa figura reservada para los chicos del potrero desde hace once años. La parrillera la mantiene aunque cambien los nombres y las camisetas.", &"awareness", 8.0)
 		&"story_mural_plaza":
 			_discover_landmark(&"story_mural_plaza", &"story_mural_plaza", "Mural del potrero", "La pintura tapa tres nombres y deja un cuarto visible. La ruta más corta no siempre es la que aparece en el mapa.", &"leadership", 10.0)
 		&"story_signal_muelles":
@@ -802,7 +818,7 @@ func _discover_landmark(interactable_id: StringName, landmark_id: StringName, sp
 	player.add_mistica(mistica_reward)
 	audio_fx.play_sfx(&"clue")
 	hud.show_subtitle(speaker, line, 5.2)
-	hud.show_toast("HISTORIA DE ESQUINA %d/4 · +%.0f MÍSTICA" % [city_memory.landmark_count(), mistica_reward], 2.4)
+	hud.show_toast("HISTORIA DE ESQUINA %d/6 · +%.0f MÍSTICA" % [city_memory.landmark_count(), mistica_reward], 2.4)
 	_save_checkpoint()
 
 func _open_dialogue(kind: StringName, title_text: String, body_text: String, choices: Array[Dictionary]) -> void:
@@ -822,6 +838,17 @@ func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 			hud.show_subtitle("Nico", "La previa queda en pausa. Primero sacamos el conflicto del alambrado; el partido que importa va a ser el último.", 4.8)
 		else:
 			hud.show_subtitle("Nico", "Te quedás junto al alambrado y escuchás. El partido puede esperar, pero la cancha no puede quedar sola.", 4.8)
+		_save_checkpoint()
+	elif _active_dialogue_kind == &"kiosk":
+		var shared_coffee: bool = choice_id == &"kiosk_share_coffee"
+		city_memory.record_kiosk_visit(shared_coffee)
+		world_builder.set_interactable_enabled(&"story_kiosk", false)
+		if shared_coffee:
+			player_signature.record_signal(&"leadership", 0.06)
+			hud.show_subtitle("Don Beto", "Queda pago. Los muchachos del barrido pasan por acá después de las tres; esta noche alguno se va a acordar.", 4.6)
+		else:
+			player_signature.record_signal(&"awareness", 0.06)
+			hud.show_subtitle("Don Beto", "El Turco mandó bajar la persiana antes del corte. No era por miedo a que robaran: no quería testigos.", 4.8)
 		_save_checkpoint()
 	elif _active_dialogue_kind == &"lookout":
 		if choice_id == &"interrogate_spare":
@@ -1261,12 +1288,14 @@ func _alive_zone_a_count() -> int:
 	return count
 
 func _current_objective_text() -> String:
-	var exploration_suffix: String = " · HISTORIAS %d/4" % city_memory.landmark_count()
+	var exploration_suffix: String = " · HISTORIAS %d/6" % city_memory.landmark_count()
 	match city_memory.story_stage:
-		0, 1:
-			return "CAMINO: Conducí hasta la esquina y después seguí a pie hasta la canchita." + exploration_suffix
+		0:
+			return "LLEGADA: Desde la estación, manejá hasta el kiosco iluminado." + exploration_suffix
+		1:
+			return "A PIE: Acercate al Kiosco 24 hs; ahí empieza el recorrido por el barrio." + exploration_suffix
 		2:
-			return "CAMINO: Llegá a la canchita; los chicos están jugando." + exploration_suffix
+			return "RUMBO AL POTRERO: Seguí la luz roja hasta la canchita del barrio." + exploration_suffix
 		3:
 			return "SITUACIÓN: Hablá con el hermano mayor fuera del alambrado." + exploration_suffix
 		4, 5:
@@ -1284,9 +1313,9 @@ func _update_story_waypoint() -> void:
 		return
 	match city_memory.story_stage:
 		0:
-			world_builder.set_waypoint(Vector3(-14.0, 0.0, 2.2), true)
+			world_builder.set_waypoint(Vector3(-25.0, 0.0, 2.2), true)
 		1:
-			world_builder.set_waypoint(Vector3(-22.0, 0.0, -5.2), true)
+			world_builder.set_waypoint(Vector3(-19.5, 0.0, 7.0), true)
 		2:
 			world_builder.set_waypoint(Vector3(5.0, 0.0, -16.5), true)
 		3:

@@ -148,12 +148,14 @@ func exit_car() -> void:
 	if active_car == null:
 		return
 	var car_pos: Vector3 = active_car.global_position
+	var car_yaw: float = active_car.rotation.y
 	var side_offset: Vector3 = active_car.global_transform.basis.z * 1.9
 	if active_car.has_method("set"):
 		active_car.set("is_occupied", false)
 	active_car = null
-	global_position = Vector3(car_pos.x + side_offset.x, car_pos.y + 0.35, car_pos.z + side_offset.z)
-	velocity = Vector3(0.0, 4.5, 0.0)
+	global_position = Vector3(car_pos.x + side_offset.x, car_pos.y + 0.05, car_pos.z + side_offset.z)
+	rotation.y = car_yaw + PI * 0.5
+	velocity = Vector3.ZERO
 	visible = true
 	collision_layer = 1
 	technique_callout.emit("¡A PIE!")
@@ -249,11 +251,8 @@ func _camera_relative_move_dir() -> Vector3:
 	if move_vec.length_squared() <= 0.01:
 		return Vector3.ZERO
 	if camera_rig != null:
-		var basis_xz: Array[Vector3] = camera_rig.get_move_basis_vectors()
-		var dir: Vector3 = basis_xz[0] * move_vec.x + basis_xz[1] * move_vec.y
-		dir.y = 0.0
-		return dir.limit_length(1.0)
-	return Vector3(move_vec.x, 0.0, move_vec.y).limit_length(1.0)
+		return camera_rig.get_move_direction(move_vec)
+	return Vector3(move_vec.x, 0.0, -move_vec.y).limit_length(1.0)
 
 func _get_mouse_aim_dir() -> Vector3:
 	if input_router == null or camera_rig == null:
@@ -286,39 +285,39 @@ func _process_locomotion(delta: float) -> void:
 		if state != CombatState.BLOCK:
 			_parry_window_timer = 0.22
 			_set_state(CombatState.BLOCK)
-		velocity.x = move_toward(velocity.x, move_dir.x * BLOCK_SPEED, 58.0 * delta)
-		velocity.z = move_toward(velocity.z, move_dir.z * BLOCK_SPEED, 58.0 * delta)
+		velocity.x = move_toward(velocity.x, move_dir.x * BLOCK_SPEED, 28.0 * delta)
+		velocity.z = move_toward(velocity.z, move_dir.z * BLOCK_SPEED, 28.0 * delta)
 		var block_face: Vector3 = view_face if first_person else (mouse_aim if mouse_aim.length_squared() > 0.01 else move_dir)
 		if block_face.length_squared() > 0.01:
-			rotation.y = lerp_angle(rotation.y, atan2(block_face.x, block_face.z), 26.0 * delta)
+			rotation.y = lerp_angle(rotation.y, atan2(block_face.x, block_face.z), 14.0 * delta)
 		return
 
 	if wants_sprint:
 		is_crouching = false
 		_set_state(CombatState.SPRINT)
 		_spend_stamina(14.0 * delta)
-		velocity.x = move_toward(velocity.x, move_dir.x * SPRINT_SPEED, 72.0 * delta)
-		velocity.z = move_toward(velocity.z, move_dir.z * SPRINT_SPEED, 72.0 * delta)
+		velocity.x = move_toward(velocity.x, move_dir.x * SPRINT_SPEED, 36.0 * delta)
+		velocity.z = move_toward(velocity.z, move_dir.z * SPRINT_SPEED, 36.0 * delta)
 		var sprint_face: Vector3 = view_face if first_person else move_dir
-		rotation.y = lerp_angle(rotation.y, atan2(sprint_face.x, sprint_face.z), 22.0 * delta)
+		rotation.y = lerp_angle(rotation.y, atan2(sprint_face.x, sprint_face.z), 14.0 * delta)
 		_tick_footstep(0.24, delta)
 	elif has_move:
 		_set_state(CombatState.MOVE)
 		var spd: float = CROUCH_SPEED if is_crouching else BASE_SPEED
-		velocity.x = move_toward(velocity.x, move_dir.x * spd, 68.0 * delta)
-		velocity.z = move_toward(velocity.z, move_dir.z * spd, 68.0 * delta)
+		velocity.x = move_toward(velocity.x, move_dir.x * spd, 28.0 * delta)
+		velocity.z = move_toward(velocity.z, move_dir.z * spd, 28.0 * delta)
 		var face_dir: Vector3 = view_face if first_person else (mouse_aim if mouse_aim.length_squared() > 0.01 else move_dir)
-		rotation.y = lerp_angle(rotation.y, atan2(face_dir.x, face_dir.z), 26.0 * delta)
+		rotation.y = lerp_angle(rotation.y, atan2(face_dir.x, face_dir.z), 14.0 * delta)
 		if not is_crouching:
 			_tick_footstep(0.35, delta)
 	else:
 		_set_state(CombatState.IDLE)
-		velocity.x = move_toward(velocity.x, 0.0, 84.0 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, 84.0 * delta)
+		velocity.x = move_toward(velocity.x, 0.0, 24.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 24.0 * delta)
 		if first_person:
-			rotation.y = lerp_angle(rotation.y, atan2(view_face.x, view_face.z), 26.0 * delta)
+			rotation.y = lerp_angle(rotation.y, atan2(view_face.x, view_face.z), 14.0 * delta)
 		elif mouse_aim.length_squared() > 0.01:
-			rotation.y = lerp_angle(rotation.y, atan2(mouse_aim.x, mouse_aim.z), 26.0 * delta)
+			rotation.y = lerp_angle(rotation.y, atan2(mouse_aim.x, mouse_aim.z), 14.0 * delta)
 
 	if _buffered_gesture != StringName():
 		var next_g: StringName = _buffered_gesture
