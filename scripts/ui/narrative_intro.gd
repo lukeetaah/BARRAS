@@ -6,15 +6,15 @@ extends CanvasLayer
 signal completed
 
 const PAGES: Array[Dictionary] = [
-	{"chapter": "BARRAS", "text": "En Buenos Aires, algunas noches empiezan antes de que caiga el sol. Esta empezó con un partido que nadie se animó a suspender."},
-	{"chapter": "EL BAJO · 23:40", "text": "El barrio estaba húmedo, con las persianas a medio bajar y un locutorio que todavía fiaba llamadas. La luz del pasaje titilaba como si también tuviera una deuda."},
-	{"chapter": "NICO", "text": "Nicolás Ferreyra, veintidós años. En la cuadra le dicen Zurdo aunque escribe con la derecha. No corrige a nadie: hay discusiones que salen más caras que el apodo."},
-	{"chapter": "LO QUE QUEDA", "text": "Vivía con su madre y una heladera que hacía más ruido que frío. Debía dos meses de alquiler, le debía una respuesta a Mara y le había prometido a los chicos de la canchita que esta vez iba a aparecer."},
-	{"chapter": "LOS AUSENTES", "text": "Su hermano mayor había dejado el barrio después de una pelea que todos recuerdan distinto. Nico conservaba una foto, un mensaje sin contestar y la sospecha de que alguien había usado la cancha para tapar otra cosa."},
-	{"chapter": "LA PREVIA", "text": "Esa noche no iba a jugar por gloria. Iba porque faltaba uno, porque los pibes esperaban y porque el club necesitaba que alguien mirara quién entraba por el portón lateral."},
-	{"chapter": "EL PARTIDO", "text": "Del otro lado estaban Los del Andén. Entre ellos había caras conocidas, saludos que duraban demasiado poco y un teléfono que desapareció apenas Nico cruzó el alambrado."},
-	{"chapter": "LA CANCHITA", "text": "La pelota ya estaba rodando. Primero iban a ser pases, insultos bajos y una cargada vieja. Después alguien iba a recordar un nombre que convenía dejar enterrado."},
-	{"chapter": "ENTRAR", "text": "Nico podía hacerse el distraído, jugar la previa o quedarse junto al alambrado a escuchar. En el barrio, mirar también es una forma de tomar partido."},
+	{"chapter": "BARRAS", "text": "En el barrio, una camiseta te encuentra antes de que decidas si todavía querés llevarla. Y cuando te llama la gente que te conoce de verdad, dejarla sonar también es una respuesta."},
+	{"chapter": "EL BAJO · 23:40", "text": "Buenos Aires, invierno de 2005. Persiana baja, radio prendida, vereda mojada. En el club falta luz y sobra gente convencida de que la noche le debe algo."},
+	{"chapter": "NICO FERREYRA", "text": "Veintidós años. Para la Guardia del Tablón fue el pibe que siempre estaba; para su vieja, el que se iba sin avisar; para Mara, el que prometía volver cuando todo estuviera más tranquilo."},
+	{"chapter": "EL CÓDIGO", "text": "Nico aprendió los cantos, los viajes y el orgullo de no dejar solo a nadie. También aprendió que un favor nunca termina de ser gratis. Su hermano mayor pagó una cuenta que todavía nadie se anima a nombrar."},
+	{"chapter": "LA LLAMADA", "text": "Mara llama desde el taller. La final del torneo barrial es mañana; esta noche quieren cerrar el club y culpar a la hinchada por un apagón que alguien preparó. Entre los acusados está el hermano de Nico."},
+	{"chapter": "EL AUTO", "text": "El auto prestado tose al arrancar. En la guantera hay una foto doblada, una entrada vieja y un mensaje sin responder. Nico maneja porque todavía conoce el camino; no sabe si vuelve por lealtad o por vergüenza."},
+	{"chapter": "LA GUARDIA", "text": "La barra no es una sola voz. Rama quiere sostener al grupo; Mara quiere que el club siga abierto; el Turco conoce la versión que todos repiten y la que nadie firma. Los del Andén también tienen sus muertos y sus cuentas."},
+	{"chapter": "LO QUE SE JUEGA", "text": "Esta noche habrá aprietes, recuerdos cruzados y decisiones que mañana van a seguir ahí. La violencia promete resolverlo rápido. El barrio ya sabe cuánto cuesta esa promesa."},
+	{"chapter": "LA CANCHA", "text": "El partido no es una pausa de la historia. Es el lugar donde todos van a tener que mirarse de frente, con la tribuna cerca y el resultado en juego. Para llegar ahí, Nico tendrá que decidir qué significa no dejar solos a los suyos."},
 ]
 
 var _root: Control

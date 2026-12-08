@@ -49,8 +49,10 @@ var _bob_pickups: Array[Node3D] = []
 var _anim_t: float = 0.0
 var _ambient_accumulator: float = 0.0
 var _last_traffic_cycle: int = -1
+var _web_budget: bool = false
 
 func build_world(camera_rig: CameraRig, perf_profile: PerformanceProfile) -> void:
+	_web_budget = OS.has_feature("web")
 	_mat_lib = MAT_LIB_SCRIPT.new() as PortenoMaterials
 	_mat_lib.build_all()
 	_minimap_blocks.clear()
@@ -271,10 +273,12 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.10
 	env.tonemap_white = 4.5
-	env.fog_enabled = true
+	env.fog_enabled = not _web_budget
 	env.fog_light_color = Color("#1b2d45")
 	env.fog_density = 0.0030
-	env.glow_enabled = true
+	# Firefox/WebGL pays for the full-screen glow pass even when the scene is
+	# mostly dark. Emissive materials keep the visual language without the pass.
+	env.glow_enabled = not _web_budget
 	env.glow_intensity = 0.36
 	env.glow_bloom = 0.10
 	env.glow_hdr_threshold = 0.95
@@ -328,6 +332,7 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	stadium_spot_a.light_energy = 5.0
 	stadium_spot_a.spot_range = 32.0
 	stadium_spot_a.spot_angle = 65.0
+	stadium_spot_a.shadow_enabled = not _web_budget
 	add_child(stadium_spot_a)
 
 	stadium_spot_b = SpotLight3D.new()
@@ -338,6 +343,7 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	stadium_spot_b.light_energy = 5.0
 	stadium_spot_b.spot_range = 34.0
 	stadium_spot_b.spot_angle = 65.0
+	stadium_spot_b.shadow_enabled = not _web_budget
 	add_child(stadium_spot_b)
 
 	drum_light_a = OmniLight3D.new()
@@ -651,6 +657,8 @@ func _build_kids_on_pitch() -> void:
 
 func _build_atmosphere_particles(perf_profile: PerformanceProfile) -> void:
 	var ratio: float = perf_profile.get_particle_ratio() if perf_profile != null else 0.70
+	if _web_budget:
+		ratio = minf(ratio, 0.45)
 	if ratio <= 0.40:
 		return
 

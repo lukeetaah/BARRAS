@@ -272,7 +272,9 @@ func _process_locomotion(delta: float) -> void:
 	var has_move: bool = move_dir.length_squared() > 0.01
 	var wants_block: bool = input_router != null and input_router.is_action_held(&"block")
 	var wants_sprint: bool = input_router != null and input_router.is_action_held(&"sprint") and not exhausted and stamina > 4.0 and has_move
-	var mouse_aim: Vector3 = _get_mouse_aim_dir()
+	var first_person: bool = camera_rig != null and camera_rig.is_first_person()
+	var mouse_aim: Vector3 = Vector3.ZERO if first_person else _get_mouse_aim_dir()
+	var view_face: Vector3 = camera_rig.get_view_forward() if first_person else Vector3.ZERO
 
 	if _aim_marker != null:
 		_aim_marker.visible = mouse_aim.length_squared() > 0.01 and not wants_sprint
@@ -286,7 +288,7 @@ func _process_locomotion(delta: float) -> void:
 			_set_state(CombatState.BLOCK)
 		velocity.x = move_toward(velocity.x, move_dir.x * BLOCK_SPEED, 58.0 * delta)
 		velocity.z = move_toward(velocity.z, move_dir.z * BLOCK_SPEED, 58.0 * delta)
-		var block_face: Vector3 = mouse_aim if mouse_aim.length_squared() > 0.01 else move_dir
+		var block_face: Vector3 = view_face if first_person else (mouse_aim if mouse_aim.length_squared() > 0.01 else move_dir)
 		if block_face.length_squared() > 0.01:
 			rotation.y = lerp_angle(rotation.y, atan2(block_face.x, block_face.z), 26.0 * delta)
 		return
@@ -297,14 +299,15 @@ func _process_locomotion(delta: float) -> void:
 		_spend_stamina(14.0 * delta)
 		velocity.x = move_toward(velocity.x, move_dir.x * SPRINT_SPEED, 72.0 * delta)
 		velocity.z = move_toward(velocity.z, move_dir.z * SPRINT_SPEED, 72.0 * delta)
-		rotation.y = lerp_angle(rotation.y, atan2(move_dir.x, move_dir.z), 22.0 * delta)
+		var sprint_face: Vector3 = view_face if first_person else move_dir
+		rotation.y = lerp_angle(rotation.y, atan2(sprint_face.x, sprint_face.z), 22.0 * delta)
 		_tick_footstep(0.24, delta)
 	elif has_move:
 		_set_state(CombatState.MOVE)
 		var spd: float = CROUCH_SPEED if is_crouching else BASE_SPEED
 		velocity.x = move_toward(velocity.x, move_dir.x * spd, 68.0 * delta)
 		velocity.z = move_toward(velocity.z, move_dir.z * spd, 68.0 * delta)
-		var face_dir: Vector3 = mouse_aim if mouse_aim.length_squared() > 0.01 else move_dir
+		var face_dir: Vector3 = view_face if first_person else (mouse_aim if mouse_aim.length_squared() > 0.01 else move_dir)
 		rotation.y = lerp_angle(rotation.y, atan2(face_dir.x, face_dir.z), 26.0 * delta)
 		if not is_crouching:
 			_tick_footstep(0.35, delta)
@@ -312,7 +315,9 @@ func _process_locomotion(delta: float) -> void:
 		_set_state(CombatState.IDLE)
 		velocity.x = move_toward(velocity.x, 0.0, 84.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 84.0 * delta)
-		if mouse_aim.length_squared() > 0.01:
+		if first_person:
+			rotation.y = lerp_angle(rotation.y, atan2(view_face.x, view_face.z), 26.0 * delta)
+		elif mouse_aim.length_squared() > 0.01:
 			rotation.y = lerp_angle(rotation.y, atan2(mouse_aim.x, mouse_aim.z), 26.0 * delta)
 
 	if _buffered_gesture != StringName():

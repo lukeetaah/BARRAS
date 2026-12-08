@@ -28,6 +28,7 @@ var older_brother_defeated: bool = false
 var neighborhood_resolved: bool = false
 var rival_death_recorded: bool = false
 var rival_death_exposed: bool = false
+var final_match_result: String = "pending"
 
 var faction_reputation: Dictionary = {
 	&"la_guardia": 55,
@@ -59,6 +60,7 @@ func reset() -> void:
 	neighborhood_resolved = false
 	rival_death_recorded = false
 	rival_death_exposed = false
+	final_match_result = "pending"
 	faction_reputation = {
 		&"la_guardia": 55,
 		&"los_del_anden": 35,
@@ -170,6 +172,20 @@ func record_pitch_scene() -> void:
 	_add_rumor("La canchita seguía llena de chicos jugando; el conflicto quedó afuera del alambrado.")
 	memory_changed.emit(&"pitch_scene_seen")
 
+func record_final_match(home_score: int, away_score: int) -> void:
+	if home_score > away_score:
+		final_match_result = "won"
+		_shift_rep(&"la_guardia", 8)
+		_add_rumor("La Guardia ganó la final en la cancha; por una noche, la gente volvió a cantar el mismo estribillo.")
+	elif home_score < away_score:
+		final_match_result = "lost"
+		_shift_rep(&"la_guardia", -3)
+		_add_rumor("La Guardia perdió la final. Rama se quedó juntando las camisetas cuando casi todos se fueron.")
+	else:
+		final_match_result = "draw"
+		_add_rumor("La final terminó igualada. Nadie tuvo un resultado para usar de excusa y el club apagó las luces a horario.")
+	memory_changed.emit(&"final_match_result")
+
 func record_older_brother_defeated() -> void:
 	if older_brother_defeated:
 		return
@@ -261,6 +277,7 @@ func to_dict() -> Dictionary:
 		"neighborhood_resolved": neighborhood_resolved,
 		"rival_death_recorded": rival_death_recorded,
 		"rival_death_exposed": rival_death_exposed,
+		"final_match_result": final_match_result,
 		"faction_reputation": rep_out,
 		"rumors": rumors.duplicate(),
 	}
@@ -297,6 +314,7 @@ func from_dict(data: Dictionary) -> void:
 	neighborhood_resolved = bool(data.get("neighborhood_resolved", false))
 	rival_death_recorded = bool(data.get("rival_death_recorded", false))
 	rival_death_exposed = bool(data.get("rival_death_exposed", false))
+	final_match_result = String(data.get("final_match_result", "pending"))
 	var rep_var: Variant = data.get("faction_reputation", {})
 	if typeof(rep_var) == TYPE_DICTIONARY:
 		var rep_dict: Dictionary = rep_var as Dictionary

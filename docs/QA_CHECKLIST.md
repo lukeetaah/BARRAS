@@ -63,3 +63,12 @@
 ## Estado de entorno
 
 Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validación. Importación, arranque, benchmark headless, smoke 5v5, smoke narrativo, smoke de vehículos y exportación Web local terminaron con código 0; CI Build & Export `48066130331` y Static QA para `8ab4d73` finalizaron correctamente. Producción entrega el mismo PCK que la fuente y las rutas Web críticas responden HTTP 200. Quedan pendientes Edge/Firefox/Android físicos, interacción manual en navegador y benchmark en hardware real.
+
+## Publicación de prueba — 2026-12-08
+
+- [x] Static QA tras reconstruir la apertura narrativa: 33 scripts GDScript, 13 documentos, 2 escenas y 8 facciones; 0 errores.
+- [x] Smoke Godot 4.7.2: historia completa hasta el partido final 5v5 y vuelta al menú; smoke de fútbol (5v5, IA, pases, reanudaciones, defensa, apuntado, táctil, pausas, táctica y goles); smoke de conducción (detenido, avance, reversa y giro). Los tres comandos terminaron con código 0.
+- [x] Export Web regenerado desde la fuente con Godot 4.7.2; `web/index.pck` mide 446704 bytes y el HTML declara ese tamaño.
+- [ ] Tras el push: CI, estado del despliegue de Vercel, HTTP 200 de rutas críticas y comparación SHA-256 entre el PCK publicado y el local.
+- [ ] La interacción manual en navegador, pruebas Firefox/Android y perfil de hardware real siguen pendientes; los smokes de motor no sustituyen esas pruebas.
+- [ ] El smoke de fútbol imprime una advertencia de tres instancias ObjectDB al cerrar, aunque termina con código 0; investigar antes de la siguiente ronda de limpieza.

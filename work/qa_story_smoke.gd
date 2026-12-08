@@ -26,14 +26,25 @@ func _run() -> void:
 	var memory: Node = game_root.get("city_memory") as Node
 	var hud: Node = game_root.get("hud") as Node
 	_assert(player != null and memory != null and hud != null, "Un capítulo nuevo debe crear protagonista, memoria y HUD")
+	_assert(game_root.get("camera_rig").call("is_first_person"), "La aventura debe comenzar en primera persona")
+	_assert(player.get("active_car") != null, "La nueva partida debe comenzar con el viaje en auto")
+	var opening_car: Node3D = player.get("active_car") as Node3D
+	opening_car.global_position = Vector3(-13.0, 0.05, 2.2)
+	player.global_position = opening_car.global_position
+	game_root.call("_update_neighborhood_route")
+	_assert(player.get("active_car") == null and int(memory.get("story_stage")) == 1, "Llegar en auto debe entregar el control a pie")
 	memory.set("story_stage", 2)
 	player.global_position = Vector3(5.0, 0.05, -16.5)
 	game_root.call("_update_neighborhood_route")
 	_assert(hud.call("is_modal_open"), "La llegada a la canchita debe abrir una decisión narrativa")
 	game_root.call("_on_dialogue_choice_selected", &"pitch_play")
 	await process_frame
+	_assert(game_root.get("_football_match") == null, "La llegada a la canchita no debe saltar el partido final")
+	_assert(int(memory.get("story_stage")) == 3, "La decisión de la canchita debe abrir el conflicto del barrio")
+	game_root.set("_final_match_pending", true)
+	game_root.call("_start_pitch_match")
 	var match_node: Node = game_root.get("_football_match") as Node
-	_assert(match_node != null, "Entrar a jugar debe abrir el partido 5 contra 5 dentro de la historia")
+	_assert(match_node != null, "El portón final debe abrir el partido 5 contra 5")
 	for _k: int in range(12):
 		await process_frame
 	_assert(match_node.get("teams").size() == 2, "El capítulo de fútbol debe crear los dos equipos")
@@ -41,11 +52,21 @@ func _run() -> void:
 	game_root.call("_on_pitch_match_exit")
 	await process_frame
 	_assert(game_root.get("_football_match") == null, "Salir del partido debe devolver el control al barrio")
-	_assert(int(memory.get("story_stage")) == 3, "Después del partido debe comenzar el conflicto del alambrado")
+	_assert(bool(memory.get("pitch_scene_seen")), "El partido final debe quedar registrado en la memoria del barrio")
+	_assert(String(memory.get("final_match_result")) == "draw", "El resultado del partido final debe persistir en la memoria")
+	_assert(hud.call("is_modal_open"), "Después del partido debe aparecer la pantalla de cierre")
+	game_root.call("_enter_main_menu")
+	_assert(hud.call("is_modal_open"), "Volver desde el partido debe mostrar un único menú")
+	game_root.call("_start_new_run")
+	_assert(not hud.get("_menu_panel").visible, "Nueva partida debe ocultar el menú principal inmediatamente")
+	_assert(not hud.get("_outcome_panel").visible, "Nueva partida debe retirar el cierre anterior")
+	_assert(game_root.get("_narrative_intro") != null, "Nueva partida repetida debe crear una sola intro")
+	game_root.call("_start_new_run")
+	_assert(game_root.get("_narrative_intro") != null, "Acciones repetidas no deben duplicar la intro")
 	if _failed:
 		quit(1)
 		return
-	print("BARRAS STORY SMOKE PASSED: menu, barrio, decisión, partido 5v5 y retorno al conflicto")
+	print("BARRAS STORY SMOKE PASSED: intro, auto, primera persona, barrio y partido final 5v5")
 	game_root.queue_free()
 	quit(0)
 

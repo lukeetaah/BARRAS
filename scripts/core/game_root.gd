@@ -55,6 +55,7 @@ var _last_district_id: StringName = StringName()
 var _football_match: Node
 var _narrative_intro: Node
 var _hud_refresh_timer: float = 0.0
+var _final_match_pending: bool = false
 
 func _ready() -> void:
 	factions = GAME_STATE_SCRIPT.build_factions()
@@ -84,9 +85,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				camera_rig.adjust_zoom(-0.08)
 			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				camera_rig.adjust_zoom(0.08)
-	elif event is InputEventMouseMotion and _orbit_dragging and camera_rig != null and not _in_menu:
+	elif event is InputEventMouseMotion and camera_rig != null and not _in_menu and not _paused:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		camera_rig.adjust_yaw(-mm.relative.x * 0.28)
+		if camera_rig.is_first_person():
+			camera_rig.look_mouse(mm.relative)
+		elif _orbit_dragging:
+			camera_rig.adjust_yaw(-mm.relative.x * 0.28)
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
@@ -95,6 +99,7 @@ func _notification(what: int) -> void:
 		if mobile_controls != null:
 			mobile_controls.reset_inputs()
 		if not _in_menu and not _paused:
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 			_save_checkpoint()
 
 func _process(delta: float) -> void:
@@ -173,7 +178,7 @@ func _refresh_world_hud() -> void:
 			hud.show_round_banner(dist_title, String(dist_info["sub"]), 2.5)
 
 	var zone_name: String = dist_title
-	var ctrl_line: String = "WASD: Mover/Auto · Espacio: Salto · Click Izq: Golpear · Click Der: Pesado · Shift: Impulso · C: Sigilo · E: Acción · R: Especial"
+	var ctrl_line: String = "Mouse: Mirar · WASD: Mover/Auto · Espacio: Salto · Click Izq: Golpear · Click Der: Pesado · Shift: Impulso · C: Sigilo · E: Acción · R: Especial"
 	hud.update_hud(
 		zone_name,
 		player.health,
@@ -276,11 +281,20 @@ func _enter_main_menu() -> void:
 	_clear_actors()
 	if camera_rig != null:
 		camera_rig.set_menu_overview()
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	mobile_controls.visible = false
 	var unlocked: Array = _save_data.get("unlocked_endings", []) as Array
 	hud.show_main_menu(SAVE_SCRIPT.has_checkpoint(), unlocked.size())
 
+func _set_gameplay_mouse_capture() -> void:
+	if not DisplayServer.is_touchscreen_available():
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
 func _start_new_run() -> void:
+	# The menu is a modal state. Hide it before creating the narrative layer so
+	# the old controls cannot remain visible underneath or receive input.
+	hud.hide_all()
+	mobile_controls.visible = false
 	_show_narrative_intro()
 
 func _show_narrative_intro() -> void:
@@ -311,6 +325,7 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	_clear_actors()
 	_in_menu = false
 	_paused = false
+	_final_match_pending = false
 	get_tree().paused = false
 
 	if from_checkpoint:
@@ -329,7 +344,12 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	player = PLAYER_SCRIPT.new() as PlayerController
 	player.name = "PlayerNico"
 	var cp_zone: String = String((_save_data.get("checkpoint", {}) as Dictionary).get("zone", "estacion"))
-	player.position = Vector3(38.0, 0.05, 14.0) if (from_checkpoint and cp_zone == "patio_club") else Vector3(-34.0, 0.05, 1.0)
+	if from_checkpoint and cp_zone == "patio_club":
+		player.position = Vector3(38.0, 0.05, 14.0)
+	elif from_checkpoint:
+		player.position = Vector3(-34.0, 0.05, 1.0)
+	else:
+		player.position = Vector3(-27.8, 0.05, 2.2)
 	player.rotation.y = PI * 0.5
 	player.set_spawn_point(player.position)
 	add_child(player)
@@ -350,7 +370,13 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	player.technique_callout.connect(hud.show_technique_callout)
 
 	combat_director.register_player(player)
+	camera_rig.set_first_person(true)
 	camera_rig.set_target(player)
+	if not from_checkpoint:
+		var opening_car: DrivableCar = world_builder.get_nearest_car(player.global_position, 3.4)
+		if opening_car != null:
+			player.enter_car(opening_car)
+			camera_rig.set_target(opening_car)
 
 	ally = ALLY_SCRIPT.new() as AllyController
 	ally.name = "AllyRama"
@@ -364,13 +390,15 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	_last_district_id = StringName()
 	hud.set_radar_blocks(world_builder.get_minimap_blocks())
 	input_router.gameplay_input_enabled = true
+	_set_gameplay_mouse_capture()
 	hud.show_gameplay_hud()
 	if from_checkpoint:
 		_story_beat_flags["intro_1"] = true
 		_story_beat_flags["intro_2"] = true
 		hud.show_round_banner("SEGUÍ EL CAMINO", "LA CALLE TE LLEVA A LA CANCHITA", 2.4)
 	else:
-		hud.show_round_banner("BARRIO 11-14 // 23:40 // 2005", "EMPEZÁ EN LA CALLE · LA CANCHITA ESTÁ ADELANTE", 3.2)
+		hud.show_round_banner("BARRIO 11-14 // 23:40 // 2005", "CONDUCÍ HASTA EL FINAL DE LA CUADRA · DESPUÉS SEGUÍ A PIE", 3.2)
+		hud.show_subtitle("Mara", "No te llamé para que te pongas la camiseta otra vez. Necesito que escuches a los dos lados antes de que cierren el club y le encajen todo a tu hermano.", 5.8)
 
 func _spawn_encounter_squad(skip_zone_a: bool = false) -> void:
 	_boss_enemy = null
@@ -435,14 +463,16 @@ func _update_neighborhood_route() -> void:
 	if player == null:
 		return
 	var pitch_pos: Vector3 = Vector3(5.0, 0.0, -16.5)
-	if city_memory.story_stage == 0 and _elapsed_run_s >= 0.5:
+	if city_memory.story_stage == 0 and player.active_car != null and player.global_position.x >= -14.0:
+		_leave_opening_car()
+	elif city_memory.story_stage == 0 and player.active_car == null and _elapsed_run_s >= 0.5:
 		city_memory.story_stage = 1
-		hud.show_subtitle("Radio del kiosco", "La calle está despierta aunque se haya cortado la luz. El fijo del locutorio repite un nombre que nadie quiere decir. Seguí por la vereda: la pelota se escucha antes de ver la cancha.", 5.2)
+		hud.show_subtitle("Radio del kiosco", "La final del torneo barrial sigue en pie. En la radio discuten el apagón del club y repiten el apellido Ferreyra como si ya hubieran decidido quién tiene la culpa.", 5.2)
 		_save_checkpoint()
 	elif city_memory.story_stage == 1 and player.global_position.x >= -25.0 and absf(player.global_position.z) <= 7.0:
 		city_memory.story_stage = 2
 		hud.show_round_banner("PRIMER TRAMO", "DE LA CALLE A LA CANCHITA DEL BARRIO", 2.6)
-		hud.show_subtitle("Nico", "No vengo a correr a nadie. Primero miro quién necesita que le abran paso.", 4.2)
+		hud.show_subtitle("Nico", "Me fui diciendo que no era asunto mío. Ahora todos tienen una versión y ninguna explica por qué mi hermano no atiende.", 4.2)
 		_save_checkpoint()
 	elif city_memory.story_stage == 2 and player.global_position.distance_to(pitch_pos) <= 9.0:
 		if not bool(_story_beat_flags.get("pitch_invitation", false)):
@@ -450,10 +480,10 @@ func _update_neighborhood_route() -> void:
 			_open_dialogue(
 				&"pitch",
 				"LA CANCHITA DEL BAJO",
-				"La pelota pega contra el alambrado. Los pibes frenan el partido cuando te reconocen. Del otro lado, un adulto mira el reloj y guarda el teléfono. La noche te ofrece una entrada que no estaba en el plan.",
+				"El entrenamiento se corta cuando te reconocen. Rama te saluda como si no hubieran pasado tres años; Mara no te saluda. Del otro lado del alambrado, Los del Andén esperan que alguien confirme quién apagó el club. La final de mañana puede juntar a todos o terminar de partir la cuadra.",
 				[
-					{"id": &"pitch_play", "label": "Entrar a jugar la previa con los pibes"},
-					{"id": &"pitch_watch", "label": "Quedarte junto al alambrado y escuchar"},
+					{"id": &"pitch_play", "label": "Volver con Rama: la Guardia todavía es tu gente"},
+					{"id": &"pitch_watch", "label": "Quedarte con Mara: primero saber por qué te llamó"},
 				]
 			)
 	elif city_memory.story_stage == 4 and player.global_position.distance_to(Vector3(14.0, 0.0, 9.4)) <= 4.0:
@@ -470,6 +500,17 @@ func _update_neighborhood_route() -> void:
 		hud.show_round_banner("ÚLTIMO TRAMO", "EL PASILLO TE DEVUELVE A LA CALLE", 2.8)
 		hud.show_subtitle("Barrio", "La cancha queda atrás, pero la noche todavía tiene una cuenta pendiente en la salida.", 4.5)
 		_save_checkpoint()
+
+func _leave_opening_car() -> void:
+	if player == null or city_memory.story_stage != 0:
+		return
+	if player.active_car != null:
+		player.exit_car()
+		camera_rig.set_target(player)
+	city_memory.story_stage = 1
+	hud.show_round_banner("FIN DE LA VIAJADA", "AHORA SEGUÍ A PIE HASTA LA CANCHITA", 2.8)
+	hud.show_subtitle("Nico", "El auto queda en la esquina. La cancha está a pie, detrás del alambrado; lo que pase ahí va a decidir si esta noche termina en partido o en pelea.", 5.2)
+	_save_checkpoint()
 
 func _on_player_attack_hit_window(spec: GameState.AttackSpec, origin: Vector3, facing: Vector3, hit_targets: Array[int]) -> void:
 	var cos_limit: float = cos(deg_to_rad(spec.half_angle_deg))
@@ -584,6 +625,8 @@ func _on_player_interact() -> void:
 		player.exit_car()
 		if camera_rig != null:
 			camera_rig.set_target(player)
+		if city_memory.story_stage == 0:
+			_leave_opening_car()
 		return
 
 	var near_car: DrivableCar = world_builder.get_nearest_car(player.global_position, 3.3)
@@ -684,28 +727,28 @@ func _on_player_interact() -> void:
 			audio_fx.play_sfx(&"clue")
 			hud.show_toast("Agarraste el BATE DEL CLUB (3 golpes pesados de gran alcance).", 2.6)
 		&"witness_cacho":
-			var cacho_intro: String = "El entrenador del barrio: 'La pelota quedó del otro lado del pasillo y el corte dejó todo a oscuras. Fijate quién necesita una mano antes de seguir.'"
+			var cacho_intro: String = "Cacho, que te enseñó a jugar de cinco, no te mira a los ojos: 'Tu hermano pidió que no te metieran. La Guardia dice que lo dejó solo; los pibes dicen que estaba cuidando el club. Yo escuché las dos cosas.'"
 			if player_signature.get_dominant_axis() == &"evasion":
-				cacho_intro = "El entrenador (bajo): 'Bien ahí, sin hacer ruido. La conexión azul está en la esquina y el paso lateral sigue libre.'"
+				cacho_intro = "Cacho baja la voz: 'No tenés que repetir lo que dice la ronda. Si querés saber quién dejó al club a oscuras, mirá quién gana con que todos se peleen.'"
 			_open_dialogue(
 				&"cacho",
 				"ENTRENADOR DE LA CANCHITA",
 				cacho_intro,
 				[
-					{"id": &"cacho_calm", "label": "Prometerle que el club no se vende y seguir su dato"},
-					{"id": &"cacho_press", "label": "Exigirle quién entregó las llaves del portón"},
+					{"id": &"cacho_calm", "label": "Pedirle que te cuente lo que vio, sin comprometerlo"},
+					{"id": &"cacho_press", "label": "Decirle que la Guardia necesita una respuesta esta noche"},
 				]
 			)
 		&"witness_turco":
 			var turco_choices: Array[Dictionary] = [
-				{"id": &"turco_bluff", "label": "Mandarlo a volar y definirlo a las piñas"},
+				{"id": &"turco_bluff", "label": "Creerle a la barra y exigir que se haga cargo"},
 			]
 			if city_memory.has_mili_video:
 				turco_choices.insert(0, {"id": &"turco_expose", "label": "MOSTRAR LO QUE VISTE EN EL TALLER (Final 'La Cuadra Responde')"})
 			_open_dialogue(
 				&"turco",
 				"REFERENTE DEL PLAYÓN",
-				"El referente: 'Dicen que vos dejaste sola a la cancha. ¿Tenés pruebas o venís a agrandar el problema?'",
+				"El Turco, que te consiguió tu primer viaje con la Guardia, se encoge de hombros: 'Yo te enseñé a no dejar pagando a los tuyos. No te enseñé a preguntar quién te está usando.'",
 				turco_choices
 			)
 		&"witness_mili":
@@ -744,7 +787,11 @@ func _on_player_interact() -> void:
 				]
 			)
 		&"escape_exit":
-			_finish_vertical_slice(true)
+			if city_memory.story_stage >= 8:
+				_final_match_pending = true
+				_start_pitch_match()
+			else:
+				hud.show_toast("La cancha todavía te espera: cerrá lo del barrio antes de jugar el partido final.", 3.2)
 
 func _discover_landmark(interactable_id: StringName, landmark_id: StringName, speaker: String, line: String, signature_axis: StringName, mistica_reward: float) -> void:
 	var discovered: bool = city_memory.record_landmark_discovered(landmark_id)
@@ -769,10 +816,13 @@ func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 	get_tree().paused = false
 	input_router.gameplay_input_enabled = true
 	if _active_dialogue_kind == &"pitch":
+		city_memory.story_stage = 3
+		_spawn_older_brother()
 		if choice_id == &"pitch_play":
-			_start_pitch_match()
+			hud.show_subtitle("Nico", "La previa queda en pausa. Primero sacamos el conflicto del alambrado; el partido que importa va a ser el último.", 4.8)
 		else:
-			_finish_pitch_scene()
+			hud.show_subtitle("Nico", "Te quedás junto al alambrado y escuchás. El partido puede esperar, pero la cancha no puede quedar sola.", 4.8)
+		_save_checkpoint()
 	elif _active_dialogue_kind == &"lookout":
 		if choice_id == &"interrogate_spare":
 			city_memory.record_lookout_outcome(true, true)
@@ -864,6 +914,10 @@ func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 func _start_pitch_match() -> void:
 	if _football_match != null or player == null:
 		return
+	if _final_match_pending:
+		city_memory.record_pitch_scene()
+		hud.show_round_banner("PARTIDO FINAL", "LA CANCHITA SE ABRE DESPUÉS DE TODA LA NOCHE", 3.0)
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	var user_profile: Dictionary = {
 		"name": "Los del Pasaje",
 		"short": "PASAJE",
@@ -902,6 +956,13 @@ func _start_pitch_match() -> void:
 func _on_pitch_match_exit() -> void:
 	if _football_match == null:
 		return
+	if _final_match_pending:
+		var final_teams: Array = _football_match.get("teams") as Array
+		if final_teams.size() >= 2:
+			var home_team: Variant = final_teams[0]
+			var away_team: Variant = final_teams[1]
+			city_memory.record_final_match(int(home_team.get("score")), int(away_team.get("score")))
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().paused = false
 	_football_match.queue_free()
 	_football_match = null
@@ -910,8 +971,15 @@ func _on_pitch_match_exit() -> void:
 	if ally != null:
 		ally.visible = true
 	input_router.gameplay_input_enabled = true
+	if _final_match_pending:
+		_final_match_pending = false
+		if camera_rig != null:
+			camera_rig.set_target(player)
+		_finish_vertical_slice(true)
+		return
 	if camera_rig != null:
 		camera_rig.set_target(player)
+	_set_gameplay_mouse_capture()
 	_finish_pitch_scene()
 
 func _finish_pitch_scene() -> void:
@@ -967,18 +1035,18 @@ func _finish_vertical_slice(escaped: bool) -> void:
 	var ending_title: String = "FINAL 4/4 — CAMINO INTERRUMPIDO"
 	var ending_desc: String = "La noche te ganó antes de que pudieras cuidar la cancha y cerrar el conflicto de la cuadra."
 	if escaped:
-		if city_memory.older_brother_defeated and city_memory.neighborhood_resolved and city_memory.knockouts_count == 0:
+		if city_memory.older_brother_defeated and city_memory.neighborhood_resolved and city_memory.knockouts_count == 0 and city_memory.final_match_result == "won":
 			ending_id = "final_cuidado"
-			ending_title = "FINAL 1/4 — LA CANCHA SIGUE ABIERTA"
-			ending_desc = "Cruzaste la calle, cuidaste a los chicos sin usarlos como escudo y dejaste la conexión segura. Mañana vuelve el partido."
+			ending_title = "FINAL 1/4 — LA GUARDIA VUELVE A CANTAR"
+			ending_desc = "Volviste a la barra sin entregarles el juicio. El club quedó abierto, la cuadra vio la verdad y la Guardia ganó la final sin convertir la tribuna en otro campo de batalla."
 		elif city_memory.older_brother_defeated and city_memory.neighborhood_resolved:
 			ending_id = "final_barrio"
-			ending_title = "FINAL 2/4 — LA CUADRA RESPONDE"
-			ending_desc = "Después del cruce con el hermano mayor, volviste por la gente del pasillo y la cancha quedó separada del conflicto."
+			ending_title = "FINAL 2/4 — EL CLUB SIGUE EN PIE"
+			ending_desc = "La cuadra pudo sostenerse y el partido se jugó, aunque la noche dejó una marca en la Guardia. El resultado no alcanzó para borrar lo que se dijeron."
 		elif city_memory.older_brother_defeated:
 			ending_id = "final_cruce"
-			ending_title = "FINAL 3/4 — EL CRUCE QUEDA ATRÁS"
-			ending_desc = "Ganaste la pelea adulta, pero todavía faltó hacerte cargo de lo que seguía pasando alrededor de la cancha."
+			ending_title = "FINAL 3/4 — LA CAMISETA PESA"
+			ending_desc = "La noche llegó a la final, pero el grupo salió más chico de lo que entró. Ganar o perder no contestó la pregunta que Nico trajo en el auto."
 
 	var unlocked: Array = _save_data.get("unlocked_endings", []) as Array
 	if not unlocked.has(ending_id):
@@ -987,13 +1055,15 @@ func _finish_vertical_slice(escaped: bool) -> void:
 	_save_checkpoint()
 
 	var prof: Dictionary = player_signature.get_profile_summary()
-	var body: String = "%s\n\nDuración: %.1f s · Finales descubiertos: %d / 4\nPerfil: %s (%s)\nCanchita: %s · Hermano mayor: %s · Situaciones resueltas: %s · KOs: %d" % [
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	var match_line: String = "FINAL DEL TORNEO: %s" % String(city_memory.final_match_result).to_upper()
+	var body: String = "%s\n\n%s\nDuración: %.1f s · Finales descubiertos: %d / 4\nPerfil: %s (%s)\nHermano: %s · Club: %s · Veces que la noche terminó a los golpes: %d" % [
 		ending_desc,
+		match_line,
 		_elapsed_run_s,
 		unlocked.size(),
 		String(prof["label"]),
 		String(prof["note"]),
-		"VISITADA" if city_memory.pitch_scene_seen else "NO VISITADA",
 		"RESUELTO" if city_memory.older_brother_defeated else "PENDIENTE",
 		"SÍ" if city_memory.neighborhood_resolved else "NO",
 		city_memory.knockouts_count,
@@ -1015,12 +1085,14 @@ func _pause_game() -> void:
 	input_router.gameplay_input_enabled = false
 	input_router.reset_all()
 	mobile_controls.reset_inputs()
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	hud.show_pause_menu()
 
 func _resume_game() -> void:
 	_paused = false
 	get_tree().paused = false
 	input_router.gameplay_input_enabled = true
+	_set_gameplay_mouse_capture()
 	hud.show_gameplay_hud()
 
 func _on_target_lock_requested() -> void:
@@ -1192,7 +1264,7 @@ func _current_objective_text() -> String:
 	var exploration_suffix: String = " · HISTORIAS %d/4" % city_memory.landmark_count()
 	match city_memory.story_stage:
 		0, 1:
-			return "CAMINO: Avanzá por la calle y encontrá la entrada de la canchita." + exploration_suffix
+			return "CAMINO: Conducí hasta la esquina y después seguí a pie hasta la canchita." + exploration_suffix
 		2:
 			return "CAMINO: Llegá a la canchita; los chicos están jugando." + exploration_suffix
 		3:
@@ -1203,13 +1275,17 @@ func _current_objective_text() -> String:
 			return "BARRIO: Seguí la señal roja hasta los muelles y ayudá con el corte." + exploration_suffix
 		7:
 			return "ÚLTIMO TRAMO: Volvé por el pasillo hacia la salida del barrio." + exploration_suffix
+		8:
+			return "PARTIDO FINAL: Entrá por el portón y jugá por la cancha." + exploration_suffix
 	return "OBJETIVO: Salí por la calle principal y cerrá la noche." + exploration_suffix
 
 func _update_story_waypoint() -> void:
 	if world_builder == null or player == null:
 		return
 	match city_memory.story_stage:
-		0, 1:
+		0:
+			world_builder.set_waypoint(Vector3(-14.0, 0.0, 2.2), true)
+		1:
 			world_builder.set_waypoint(Vector3(-22.0, 0.0, -5.2), true)
 		2:
 			world_builder.set_waypoint(Vector3(5.0, 0.0, -16.5), true)
