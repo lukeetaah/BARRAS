@@ -103,3 +103,10 @@ Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validaci�
 - [x] Push de producción `25ed5b5`; Static QA `48083370420` y Build & Export Godot 4.7.2 `48083370670` exitosos.
 - [x] `barras-chi.vercel.app`: raíz, HTML, JS, PCK y WASM responden HTTP 200; PCK remoto/local idénticos (454816 bytes; SHA-256 `B7C9BEA2A7829B1106D8146B518FBAF6C1935A376D95BD30A3E081D49BBED975`).
 - [ ] Inspección visual manual y medición del costo GPU en hardware/browser siguen pendientes; control de navegador Windows no disponible en esta sesión.
+
+## Publicación de Barracas real — 2026-12-08
+
+- [x] Push a producción `02effb1`; CI Static QA `48101470756` y Build & Export Godot 4.7.2 `48101471380` exitosos.
+- [x] Producción `barras-chi.vercel.app`: raíz, `/web/index.html`, `/web/index.js`, `/web/index.wasm` HTTP 200. PCK publicado y local idénticos: 465864 bytes, SHA-256 `64FDEB9FB5648539E6E56CF0F8892BD4FEF18F71CB56A8D335281FD5BB6C95CA`.
+- [x] Los smokes locales de historia/mapa, cámara, fútbol 5v5 y conducción pasan con Godot 4.7.2; el smoke narrativo cubre los polígonos locales y la activación de rivales lejanos al acercarse.
+- [ ] Firefox, navegador interactivo y teléfono no pudieron probarse en esta sesión. El perfil headless no certifica ausencia de freezes en navegador físico.
