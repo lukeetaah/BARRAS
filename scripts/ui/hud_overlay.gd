@@ -148,7 +148,7 @@ func show_main_menu(can_continue: bool, unlocked_count: int = 0) -> void:
 	_menu_panel.visible = true
 	_continue_btn.visible = can_continue
 	if _menu_endings_label != null:
-		_menu_endings_label.text = "Finales desbloqueados: %d / 4  (Cancha · Cuadra · Cruce · Camino)" % unlocked_count
+		_menu_endings_label.text = "Mara llamó desde el taller. Quedó una conversación pendiente." if unlocked_count == 0 else "El barrio se acuerda de tus decisiones. Finales: %d / 4" % unlocked_count
 
 func show_gameplay_hud() -> void:
 	_hide_all_modals()
@@ -541,21 +541,18 @@ func _build_main_menu(parent: Control) -> void:
 	var vb: VBoxContainer = VBoxContainer.new()
 	_menu_panel.add_child(vb)
 	var title: Label = _make_label(32, Color("#ffd15c"))
-	title.text = "BARRAS"
+	title.text = "BARRACAS · INVIERNO"
 	var sub: Label = _make_label(15, Color("#f2e8d5"))
-	sub.text = "La Última Llamada — Buenos Aires, 2005"
+	sub.text = "Buenos Aires, 2005 · 23:40"
 	_menu_endings_label = _make_label(13, Color("#9db6ac"))
-	_menu_endings_label.text = "Finales desbloqueados: 0 / 4"
-	var quick_hint: Label = _make_label(12, Color("#cbd5db"))
-	quick_hint.text = "WASD Mover · Click Izq Piña · Click Der Pesado · F Parry · Espacio Esquive · R Avalancha"
+	_menu_endings_label.text = "Mara llamó desde el taller. Quedó una conversación pendiente."
 	vb.add_child(title)
 	vb.add_child(sub)
 	vb.add_child(_menu_endings_label)
-	vb.add_child(quick_hint)
 
-	_continue_btn = _make_button("Continuar último checkpoint", func() -> void: continue_game_requested.emit())
+	_continue_btn = _make_button("Volver a donde quedaste", func() -> void: continue_game_requested.emit())
 	vb.add_child(_continue_btn)
-	vb.add_child(_make_button("Arrancar noche (Nuevo)", func() -> void: start_new_game_requested.emit()))
+	vb.add_child(_make_button("Contestar a Mara", func() -> void: start_new_game_requested.emit()))
 	vb.add_child(_make_button("Ajustes y controles", func() -> void: show_settings_panel(true)))
 	vb.add_child(_make_button("Créditos", func() -> void: show_credits()))
 	if OS.get_name() in ["Windows", "Linux", "macOS"]:

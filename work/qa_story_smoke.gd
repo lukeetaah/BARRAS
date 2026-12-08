@@ -23,15 +23,15 @@ func _run() -> void:
 	var profile: Node = game_root.get("performance_profile") as Node
 	var watercolor: CanvasLayer = game_root.get("watercolor_treatment") as CanvasLayer
 	_assert(watercolor != null, "La escena debe montar el filtro pictórico una sola vez")
+	var menu_camera: Camera3D = (game_root.get("camera_rig") as Node).get("camera") as Camera3D
+	_assert(menu_camera.global_position.distance_to(Vector3(-43.5, 1.58, 2.2)) < 0.15, "El menú debe empezar a altura humana, junto a la estación")
 	profile.call("set_mode", 0)
 	_assert(not bool((watercolor.get("_surface") as Control).visible), "El perfil ECO debe eliminar por completo el pase de pantalla")
 	profile.call("set_mode", 1)
 	_assert(bool((watercolor.get("_surface") as Control).visible), "El perfil equilibrado debe activar el acabado acuarelado")
+	_assert(float(watercolor.call("get_strength")) <= 0.18, "El modo equilibrado debe preservar los colores reales y dejar sólo pigmento casi imperceptible")
 	game_root.call("_start_new_run")
-	await process_frame
-	var intro: Node = game_root.get("_narrative_intro") as Node
-	_assert(intro != null, "Un capítulo nuevo debe mostrar la apertura narrativa")
-	intro.call("_complete")
+	_assert(game_root.get("player") != null, "Contestar a Mara debe iniciar inmediatamente la escena, sin tarjetas intermedias")
 	for _j: int in range(12):
 		await process_frame
 	var player: Node3D = game_root.get("player") as Node3D
@@ -102,9 +102,9 @@ func _run() -> void:
 	game_root.call("_start_new_run")
 	_assert(not hud.get("_menu_panel").visible, "Nueva partida debe ocultar el menú principal inmediatamente")
 	_assert(not hud.get("_outcome_panel").visible, "Nueva partida debe retirar el cierre anterior")
-	_assert(game_root.get("_narrative_intro") != null, "Nueva partida repetida debe crear una sola intro")
+	_assert(game_root.get("player") != null, "Nueva partida repetida debe llevar directamente al comienzo en primera persona")
 	game_root.call("_start_new_run")
-	_assert(game_root.get("_narrative_intro") != null, "Acciones repetidas no deben duplicar la intro")
+	_assert(game_root.get("player") != null and game_root.get("_football_match") == null, "Acciones repetidas no deben superponer menús ni partidos")
 	if _failed:
 		quit(1)
 		return

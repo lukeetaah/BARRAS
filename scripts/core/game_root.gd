@@ -21,7 +21,6 @@ const WORLD_SCRIPT: Script = preload("res://scripts/world/neighborhood_builder.g
 const CONTROLS_SCRIPT: Script = preload("res://scripts/ui/mobile_controls.gd")
 const HUD_SCRIPT: Script = preload("res://scripts/ui/hud_overlay.gd")
 const FOOTBALL_SCRIPT: Script = preload("res://scripts/football/football_match.gd")
-const INTRO_SCRIPT: Script = preload("res://scripts/ui/narrative_intro.gd")
 
 var input_router: InputRouter
 var performance_profile: PerformanceProfile
@@ -55,7 +54,6 @@ var _boss_enemy: EnemyController
 var _older_brother_enemy: EnemyController
 var _last_district_id: StringName = StringName()
 var _football_match: Node
-var _narrative_intro: Node
 var _hud_refresh_timer: float = 0.0
 var _final_match_pending: bool = false
 
@@ -300,26 +298,9 @@ func _set_gameplay_mouse_capture() -> void:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 func _start_new_run() -> void:
-	# The menu is a modal state. Hide it before creating the narrative layer so
-	# the old controls cannot remain visible underneath or receive input.
+	# Begin in the place itself: no detached title-card sequence before Nico arrives.
 	hud.hide_all()
 	mobile_controls.visible = false
-	_show_narrative_intro()
-
-func _show_narrative_intro() -> void:
-	if _narrative_intro != null and is_instance_valid(_narrative_intro):
-		return
-	_narrative_intro = INTRO_SCRIPT.new() as Node
-	add_child(_narrative_intro)
-	_narrative_intro.completed.connect(_on_narrative_intro_completed)
-	get_tree().paused = true
-	_narrative_intro.call("start")
-
-func _on_narrative_intro_completed() -> void:
-	get_tree().paused = false
-	if _narrative_intro != null and is_instance_valid(_narrative_intro):
-		_narrative_intro.queue_free()
-	_narrative_intro = null
 	var fresh: Dictionary = SAVE_SCRIPT.default_data()
 	_save_data["checkpoint"] = fresh["checkpoint"]
 	_save_data["player_signature"] = fresh["player_signature"]

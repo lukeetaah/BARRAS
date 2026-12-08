@@ -189,6 +189,6 @@ func _apply_profile() -> void:
 			Mode.ECO:
 				_watercolor.call("set_strength", 0.0)
 			Mode.HIGH:
-				_watercolor.call("set_strength", 0.90)
+				_watercolor.call("set_strength", 0.26)
 			_:
-				_watercolor.call("set_strength", 0.72)
+				_watercolor.call("set_strength", 0.16)

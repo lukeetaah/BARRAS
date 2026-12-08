@@ -110,3 +110,11 @@ Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validaci�
 - [x] Producción `barras-chi.vercel.app`: raíz, `/web/index.html`, `/web/index.js`, `/web/index.wasm` HTTP 200. PCK publicado y local idénticos: 465864 bytes, SHA-256 `64FDEB9FB5648539E6E56CF0F8892BD4FEF18F71CB56A8D335281FD5BB6C95CA`.
 - [x] Los smokes locales de historia/mapa, cámara, fútbol 5v5 y conducción pasan con Godot 4.7.2; el smoke narrativo cubre los polígonos locales y la activación de rivales lejanos al acercarse.
 - [ ] Firefox, navegador interactivo y teléfono no pudieron probarse en esta sesión. El perfil headless no certifica ausencia de freezes en navegador físico.
+
+## Apertura sensorial y carga Web — 2026-12-08
+
+- [ ] Godot smoke narrativo: partida nueva entra sin intersticial, conserva llegada en auto, ruta, diálogos y partido final; menú no se duplica.
+- [ ] Godot smoke de cámara y fútbol después del cambio del punto de vista inicial.
+- [ ] El loader exportado evoca la llegada a Barracas, mantiene progreso real y no contiene campo/pelota/marca prominente.
+- [ ] Confirmar que BALANCED conserva la paleta de materiales y que ECO no procesa la capa; inspección visual manual pendiente.
+- [ ] Export Web y Static QA después de regenerar bundle; comprobar que el pack servido será byte a byte el export Godot actual.

@@ -2,6 +2,11 @@
 
 Registro oficial de decisiones del Director Ejecutivo frente a hallazgos y objeciones del Auditor QA Hostil y especialistas.
 
+### ADR-037: La percepción sensorial pertenece al lugar, no a un filtro de videojuego
+- **Contexto:** La apertura aislaba la historia en nueve tarjetas negras y una carga web con cancha, pelota y marca. El primer contacto mostraba las convenciones del juego antes que Barracas y Nico.
+- **Decisión:** Entrar directamente desde el menú a la llegada en primera persona, con Mara y los controles explicados en la escena; sostener el menú con una cámara a altura humana junto a la estación. La carga web evoca el parabrisas, la cuadra, la luz de sodio y el ruido del tren, sin balón animado ni cartel de juego. El pase de pigmento conserva los colores y la luz del entorno, dejando apenas grano neutro en BALANCED y un poco más en HIGH; ECO lo apaga. La sinestesia curada se expresa como recuerdos sensoriales breves y situados, no como distorsión cromática constante.
+- **Efecto:** Desaparece el salto desde el texto negro al control y la primera imagen ya pertenece al mismo lugar que la historia. El shader sigue siendo un pase liviano, sin copia del framebuffer, texturas externas ni conexiones de red.
+
 ### ADR-032: La canchita como capítulo jugable de la aventura
 - **Contexto:** El repositorio ya contenía una aventura urbana con memoria, diálogos, exploración, combate, guardado y finales, pero `scenes/main.tscn` arrancaba directamente en el menú de fútbol. El fútbol y la historia se sentían como dos productos separados.
 - **Decisión:** La escena principal pasa a `GameRoot`, que conserva la aventura narrativa y su flujo de consecuencias. Al llegar a la canchita en el acto de presentación, el protagonista recibe una decisión contextual: entrar a jugar la previa o quedarse junto al alambrado. La primera opción instancia el `FootballMatch` existente con plantel fijo del barrio y equipos ficticios; al salir, la memoria registra la escena y dispara el conflicto del alambrado. La segunda opción continúa directamente hacia ese conflicto. El partido mantiene su arquitectura de pelota, pases, remates, defensa, controles móviles y modo offline. La integración se cubre con smoke dedicado de historia y 5 contra 5.

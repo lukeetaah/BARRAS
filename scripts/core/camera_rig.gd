@@ -123,10 +123,12 @@ func set_lock_target(target: Node3D) -> void:
 func set_menu_overview() -> void:
 	follow_target = null
 	_menu_overview_active = true
+	_menu_drift_t = 0.0
 	set_first_person(false)
 	if camera != null:
-		camera.global_position = Vector3(-25.0, 3.4, 3.8)
-		camera.look_at(Vector3(-4.0, 1.8, -5.0), Vector3.UP)
+		camera.fov = 64.0
+		camera.global_position = Vector3(-43.5, 1.58, 2.2)
+		camera.look_at(Vector3(-34.0, 1.52, 2.2), Vector3.UP)
 
 func set_zoom(factor: float) -> void:
 	zoom_factor = clampf(factor, 0.78, 1.36)
@@ -192,9 +194,9 @@ func _process(delta: float) -> void:
 		return
 	if _menu_overview_active or follow_target == null:
 		_menu_drift_t += delta * 0.22
-		var menu_pos: Vector3 = Vector3(-24.0 + sin(_menu_drift_t) * 3.5, 3.4 + cos(_menu_drift_t * 0.7) * 0.3, 3.8)
-		camera.global_position = camera.global_position.lerp(menu_pos, 1.0 - exp(-delta * 2.4))
-		camera.look_at(Vector3(-4.0, 1.8, -5.0), Vector3.UP)
+		var menu_pos: Vector3 = Vector3(-43.5 + sin(_menu_drift_t) * 0.035, 1.58 + cos(_menu_drift_t * 0.7) * 0.012, 2.2)
+		camera.global_position = camera.global_position.lerp(menu_pos, 1.0 - exp(-delta * 1.4))
+		camera.look_at(Vector3(-34.0, 1.52, 2.2), Vector3.UP)
 		return
 
 	if _first_person:

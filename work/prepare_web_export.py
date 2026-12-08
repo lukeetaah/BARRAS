@@ -7,43 +7,39 @@ import sys
 from pathlib import Path
 
 
-LOADER = '''\t\t<div id="status" aria-live="polite" aria-label="Carga de BARRAS">
-\t\t\t<div class="loader-scene" aria-hidden="true">
-\t\t\t\t<div class="loader-sky"></div><div class="loader-stands"></div>
-\t\t\t\t<div class="loader-field"><i></i><b></b></div>
-\t\t\t\t<div class="loader-lights">●　●　●　●　●　●</div>
-\t\t\t\t<div class="loader-ball"></div>
+LOADER = '''\t\t<div id="status" aria-live="polite" aria-label="Llegada a Barracas">
+\t\t\t<div class="arrival-scene" aria-hidden="true">
+\t\t\t\t<div class="arrival-sky"></div><div class="arrival-blocks"></div>
+\t\t\t\t<div class="arrival-street"></div><div class="arrival-lamp"></div>
+\t\t\t\t<div class="arrival-windshield"></div><div class="arrival-dashboard"></div>
 \t\t\t</div>
-\t\t\t<div class="loader-card">
-\t\t\t\t<div class="loader-kicker">CLUB SOCIAL　·　BUENOS AIRES</div>
-\t\t\t\t<div class="loader-mark">B<span>/</span></div>
-\t\t\t\t<h1>EL CLUB<br>SE JUEGA ACÁ</h1>
-\t\t\t\t<p id="status-loading-label">Armando la cancha<span>Preparando el partido para vos</span></p>
-\t\t\t\t<div class="loader-progress"><progress id="status-progress" max="100" value="0"></progress><strong id="loader-percent">—</strong></div>
-\t\t\t\t<div id="loader-detail">CANCHA　·　PLANTELES　·　PELOTA　·　SAQUE</div>
+\t\t\t<div class="arrival-caption">
+\t\t\t\t<p id="status-loading-label">Barracas, invierno<span>La radio se apaga. Queda el ruido del tren.</span></p>
+\t\t\t\t<div class="arrival-progress"><progress id="status-progress" max="100" value="0"></progress><span id="loader-percent" aria-label="Progreso"> </span></div>
+\t\t\t\t<div id="loader-detail">23:40　·　ESTACIÓN HIPÓLITO YRIGOYEN</div>
 \t\t\t\t<div id="status-notice"></div>
 \t\t\t</div>
 \t\t</div>
 '''
 
 STYLE = '''
-html,body,#canvas{width:100%;height:100%;margin:0;padding:0;background:#09131b}
-#status{position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;visibility:visible;background:#09131b;color:#f3eddf;z-index:5;font-family:Arial,Helvetica,sans-serif}
-.loader-scene{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#101e2a 0%,#263c43 48%,#101c20 72%,#080e12 100%)}
-.loader-sky{position:absolute;width:55vw;height:55vw;max-height:80vh;max-width:80vh;right:9%;top:-18%;border-radius:50%;background:radial-gradient(circle,#f2c77c20 0,#d6aa5c12 36%,transparent 70%)}
-.loader-stands{position:absolute;left:-8%;right:-8%;top:37%;height:34%;transform:perspective(500px) rotateX(-12deg);background:repeating-linear-gradient(180deg,#31403d 0 18px,#8b765533 19px 21px,#263631 22px 39px);clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
-.loader-field{position:absolute;left:19%;right:19%;top:54%;bottom:-30%;transform:perspective(420px) rotateX(37deg);transform-origin:top center;background:repeating-linear-gradient(90deg,#28523e 0 12.5%,#315c44 12.5% 25%);border:2px solid #e8dfc3aa;box-shadow:0 -28px 75px #8bd09d18}
-.loader-field:before{content:"";position:absolute;inset:0 0 50%;border-bottom:2px solid #e8dfc355}.loader-field i{position:absolute;width:18%;aspect-ratio:1;border:2px solid #e8dfc355;border-radius:50%;left:41%;top:39%}.loader-field b{position:absolute;width:2px;left:50%;top:0;bottom:0;background:#e8dfc355}
-.loader-lights{position:absolute;right:12%;top:16%;color:#f6dba1;font-size:clamp(13px,2vw,26px);letter-spacing:.5vw;text-shadow:0 0 24px #f2d797}
-.loader-ball{position:absolute;left:67%;top:62%;width:clamp(18px,2vw,30px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 20%,#ddd4bd 21% 56%,#252827 57% 62%,#e8e3d7 63%);box-shadow:0 22px 20px #050a0b88;animation:ball-bob 1.8s ease-in-out infinite}
-@keyframes ball-bob{50%{transform:translateY(-9px)}}
-.loader-card{position:relative;width:min(410px,calc(100vw - 42px));box-sizing:border-box;padding:29px 32px 25px;background:linear-gradient(145deg,#10212beF,#101b20f2);border:1px solid #d5aa5c88;border-radius:15px;box-shadow:0 24px 90px #0009;backdrop-filter:blur(12px)}
-.loader-kicker{color:#e2bd78;font-size:10px;letter-spacing:.2em;font-weight:700}.loader-mark{position:absolute;right:30px;top:25px;font-family:Georgia,serif;font-weight:bold;font-size:26px;color:#eee3cb;border:1px solid #d5aa5c88;border-radius:50%;width:44px;height:44px;display:grid;place-items:center}.loader-mark span{color:#d5aa5c}
-.loader-card h1{font-family:Georgia,'Times New Roman',serif;font-weight:600;letter-spacing:.025em;line-height:.98;font-size:clamp(32px,7vw,48px);margin:29px 0 25px}.loader-card h1 br{display:block}
-#status-loading-label{font-size:14px;font-weight:700;letter-spacing:.045em;margin:0 0 17px}#status-loading-label span{display:block;margin-top:6px;color:#a9b7b0;font-size:12px;font-weight:400;letter-spacing:0}
-.loader-progress{display:flex;align-items:center;gap:13px}#status-progress{position:static;display:block;width:100%;height:7px;left:auto;right:auto;bottom:auto;margin:0;border:0;border-radius:8px;overflow:hidden;background:#28383b}.loader-progress progress::-webkit-progress-bar{background:#28383b}.loader-progress progress::-webkit-progress-value{background:#d6aa5c;border-radius:8px}.loader-progress progress::-moz-progress-bar{background:#d6aa5c;border-radius:8px}.loader-progress strong{min-width:36px;text-align:right;color:#e2bd78;font-size:12px;font-variant-numeric:tabular-nums}
-#loader-detail{margin-top:17px;color:#85968f;font-size:9px;letter-spacing:.15em}#status-notice{display:none;margin-top:18px;padding:12px;color:#f0d9cf;background:#512d2b;border:1px solid #945c53;border-radius:8px;white-space:pre-wrap;font-size:12px;line-height:1.45}
-@media(max-width:600px){.loader-stands{top:29%;height:35%}.loader-field{left:4%;right:4%;top:53%}.loader-lights{right:7%;top:12%}.loader-card{padding:24px 24px 21px}.loader-mark{right:24px;top:20px}.loader-card h1{margin-top:28px}}
+html,body,#canvas{width:100%;height:100%;margin:0;padding:0;background:#111411}
+#status{position:fixed;inset:0;overflow:hidden;visibility:visible;background:#111411;color:#eee9dc;z-index:5;font-family:Georgia,'Times New Roman',serif}
+.arrival-scene{position:absolute;inset:0;overflow:hidden;background:linear-gradient(180deg,#242d30 0%,#51524a 44%,#353b37 64%,#171d1b 100%)}
+.arrival-sky{position:absolute;inset:0;background:radial-gradient(ellipse at 71% 35%,#d0b57a3d 0%,#b79c6920 12%,transparent 36%),linear-gradient(180deg,transparent 53%,#151b19 100%)}
+.arrival-blocks{position:absolute;left:-4%;right:-4%;top:34%;height:34%;background:linear-gradient(90deg,#222827 0 9%,#565149 9% 14%,#302f2b 14% 25%,#4a4942 25% 33%,#252a27 33% 45%,#5b5549 45% 51%,#272b28 51% 67%,#504b40 67% 73%,#292d2a 73% 89%,#4e4b43 89%);clip-path:polygon(0 15%,7% 15%,7% 0,14% 0,14% 19%,21% 19%,21% 4%,30% 4%,30% 22%,38% 22%,38% 0,48% 0,48% 17%,60% 17%,60% 8%,69% 8%,69% 21%,80% 21%,80% 0,89% 0,89% 15%,100% 15%,100% 100%,0 100%);opacity:.85}
+.arrival-blocks:after{content:"";position:absolute;inset:26% 0 10%;background:repeating-linear-gradient(90deg,transparent 0 5.8%,#b2a27c16 6% 6.5%,transparent 6.8% 11.5%);}
+.arrival-street{position:absolute;left:-8%;right:-8%;bottom:-17%;height:50%;background:linear-gradient(174deg,#343934 0%,#242a27 44%,#171c1a 100%);clip-path:polygon(34% 0,66% 0,100% 100%,0 100%)}
+.arrival-street:after{content:"";position:absolute;left:49.6%;top:0;bottom:0;width:1px;background:linear-gradient(180deg,#d1c49a44,transparent 76%);transform:perspective(300px) rotateX(35deg)}
+.arrival-lamp{position:absolute;right:24%;top:18%;height:37%;width:2px;background:#252723;transform:rotate(-1deg);transform-origin:top}.arrival-lamp:before{content:"";position:absolute;left:-4px;top:-3px;width:10px;height:5px;background:#e2c78d;box-shadow:0 0 28px 13px #d3b47542}
+.arrival-windshield{position:absolute;inset:-3%;border:clamp(16px,4vw,56px) solid #101513;border-bottom-width:clamp(48px,12vh,125px);border-radius:0 0 48% 48%/0 0 13% 13%;box-shadow:inset 0 0 24px #0b0d0c66,0 10px 42px #0005;pointer-events:none}
+.arrival-dashboard{position:absolute;left:0;right:0;bottom:-12%;height:25%;background:linear-gradient(180deg,#171a18,#0c100e);clip-path:polygon(0 25%,38% 0,68% 0,100% 30%,100% 100%,0 100%)}
+.arrival-caption{position:absolute;left:clamp(26px,7vw,96px);bottom:clamp(28px,8vh,88px);width:min(470px,78vw);text-shadow:0 2px 18px #000}
+#status-loading-label{font-size:clamp(17px,2.1vw,24px);font-weight:400;letter-spacing:.02em;margin:0 0 14px}#status-loading-label span{display:block;margin-top:7px;color:#d0c9b8;font-family:Arial,sans-serif;font-size:clamp(11px,1.2vw,14px);font-weight:400;letter-spacing:.015em}
+.arrival-progress{display:flex;align-items:center;gap:12px;max-width:340px}#status-progress{position:static;display:block;width:100%;height:2px;margin:0;border:0;background:#d6d0be30}#status-progress::-webkit-progress-bar{background:#d6d0be30}#status-progress::-webkit-progress-value{background:#c8b78e}#status-progress::-moz-progress-bar{background:#c8b78e}#loader-percent{min-width:20px;color:#c8b78e;font:10px Arial,sans-serif}
+#loader-detail{margin-top:11px;color:#c0b9a8a8;font:9px Arial,sans-serif;letter-spacing:.13em}#status-notice{display:none;margin-top:14px;padding:12px;color:#f0d9cf;background:#342c29dd;border:1px solid #796055;border-radius:3px;white-space:pre-wrap;font:12px/1.45 Arial,sans-serif}
+@media(max-width:600px){.arrival-blocks{top:32%;height:35%}.arrival-lamp{right:18%;top:14%}.arrival-caption{bottom:clamp(30px,9vh,74px);width:84vw}.arrival-windshield{border-bottom-width:clamp(54px,14vh,100px)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 '''
 
 CONTEXT_MENU_GUARD = '''
@@ -56,7 +52,7 @@ CONTEXT_MENU_GUARD = '''
 def prepare(path: Path) -> None:
     html = path.read_text(encoding="utf-8")
     html = html.replace('<html lang="en">', '<html lang="es-AR">', 1)
-    html = html.replace("<title>BARRAS</title>", "<title>BARRAS — El club se juega acá</title>", 1)
+    html = html.replace("<title>BARRAS</title>", "<title>Barracas, invierno</title>", 1)
     html, count = re.subn(r"\s*<div id=\"status\">.*?</div>\s*(?=\n\t\t<script src=\"index\.js\">)", "\n" + LOADER, html, count=1, flags=re.S)
     if count != 1:
         raise RuntimeError("Godot export did not contain its expected status loader")
@@ -67,6 +63,8 @@ def prepare(path: Path) -> None:
     html = html.replace("statusProgress.removeAttribute('value');\n\t\t\t\t\tstatusProgress.removeAttribute('max');", "statusProgress.removeAttribute('value');\n\t\t\t\t\tstatusProgress.removeAttribute('max');\n\t\t\t\t\tloaderPercent.textContent = '…';\n\t\t\t\t\tloaderDetail.textContent = 'INICIANDO EL MOTOR DEL PARTIDO';", 1)
     if "loaderPercent.textContent" not in html or "index.wasm" not in html:
         raise RuntimeError("Custom loader progress wiring is missing")
+    if "arrival-windshield" not in html or "loader-ball" in html or "loader-field" in html:
+        raise RuntimeError("The Web opening should suggest arrival, not a football loading screen")
     if "addEventListener('contextmenu'" not in html or "event.preventDefault()" not in html:
         raise RuntimeError("Web canvas context-menu suppression is missing")
     path.write_text(html, encoding="utf-8", newline="")

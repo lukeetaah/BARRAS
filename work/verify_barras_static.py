@@ -74,8 +74,13 @@ def check_web_context_menu_guard() -> list[str]:
     if '<script src="index.js"></script>' not in text:
         errors.append("Web export context-menu guard must be injected before the Godot engine script")
     html_path = ROOT / "web/index.html"
-    if not html_path.is_file() or "addEventListener('contextmenu'" not in html_path.read_text(encoding="utf-8"):
+    html = html_path.read_text(encoding="utf-8") if html_path.is_file() else ""
+    if not html or "addEventListener('contextmenu'" not in html:
         errors.append("Versioned Web production HTML must include the context-menu guard")
+    if "arrival-windshield" not in html or "loader-ball" in html or "loader-field" in html:
+        errors.append("Versioned Web page should begin with the Barracas windshield arrival, not a football loading screen")
+    if "index.pck" not in html or not (ROOT / "web/index.pck").is_file():
+        errors.append("Versioned Web page and Godot pack must both be present")
     return errors
 
 
