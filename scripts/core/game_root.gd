@@ -339,7 +339,7 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	elif from_checkpoint:
 		player.position = Vector3(-34.0, 0.05, 1.0)
 	else:
-		player.position = Vector3(-43.5, 0.05, 2.2)
+		player.position = Vector3(-37.0, 0.05, 2.2)
 	player.rotation.y = PI * 0.5
 	player.set_spawn_point(player.position)
 	add_child(player)
@@ -381,14 +381,14 @@ func _spawn_run(from_checkpoint: bool) -> void:
 	hud.set_radar_blocks(world_builder.get_minimap_blocks())
 	input_router.gameplay_input_enabled = true
 	_set_gameplay_mouse_capture()
-	hud.show_gameplay_hud()
 	if from_checkpoint:
+		hud.show_gameplay_hud()
 		_story_beat_flags["intro_1"] = true
 		_story_beat_flags["intro_2"] = true
 		hud.show_round_banner("SEGUÍ EL CAMINO", "LA CALLE TE LLEVA A LA CANCHITA", 2.4)
 	else:
-		hud.show_round_banner("LLEGADA DESDE LA ESTACIÓN", "W: AVANZAR · A/D: DOBLAR · S: FRENAR · MOUSE: MIRAR", 6.0)
-		hud.show_subtitle("Mara", "¿Pasó el tren? De chico ese silbido te pintaba el andén de amarillo. Ahora queda el hierro mojado y el frío en las manos. Seguí hasta el kiosco, despacio. Hablemos ahí, sin la camiseta en el medio.", 8.0)
+		hud.show_arrival_hud()
+		hud.show_subtitle("Mara", "¿Pasó el tren? El silbido me pintaba el andén de amarillo. Ahora sólo queda el hierro mojado. Vamos al kiosco.", 7.0)
 
 func _spawn_encounter_squad(skip_zone_a: bool = false) -> void:
 	_boss_enemy = null
@@ -498,6 +498,7 @@ func _leave_opening_car() -> void:
 		player.exit_car()
 		camera_rig.set_target(player)
 	city_memory.story_stage = 1
+	hud.show_gameplay_hud()
 	hud.show_round_banner("FIN DE LA VIAJADA", "AHORA SEGUÍ A PIE HASTA LA CANCHITA", 2.8)
 	hud.show_subtitle("Nico", "El auto queda en la esquina. La cancha está a pie, detrás del alambrado; lo que pase ahí va a decidir si esta noche termina en partido o en pelea.", 5.2)
 	_save_checkpoint()

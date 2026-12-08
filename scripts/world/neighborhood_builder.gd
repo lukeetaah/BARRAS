@@ -559,7 +559,7 @@ func _build_drivable_cars_and_capsules() -> void:
 	drivable_cars.clear()
 	ranged_capsules.clear()
 	var car_specs: Array = [
-		[Vector3(-43.5, 0.05, 2.2), Color("#dc2626"), 0.0],
+		[Vector3(-37.0, 0.05, 2.2), Color("#dc2626"), 0.0],
 		[Vector3(12.0, 0.05, 2.2), Color("#2563eb"), 0.0],
 	]
 	for i: int in range(car_specs.size()):
@@ -740,19 +740,20 @@ func _build_waypoint_beacon() -> void:
 	cyl.height = 0.018
 	waypoint_beacon.mesh = cyl
 	waypoint_beacon.position.y = 0.022
-	waypoint_beacon.material_override = _mat_lib.get_mat("neon_red")
+	waypoint_beacon.material_override = _mat_lib.get_mat("pickup_glow")
 	waypoint_beacon.visible = false
 	add_child(waypoint_beacon)
 	waypoint_beam = MeshInstance3D.new()
 	waypoint_beam.name = "WaypointBeam"
 	var beam: CylinderMesh = CylinderMesh.new()
-	beam.top_radius = 0.10
-	beam.bottom_radius = 0.22
-	beam.height = 3.2
+	beam.top_radius = 0.02
+	beam.bottom_radius = 0.08
+	beam.height = 0.42
 	beam.radial_segments = 10
 	waypoint_beam.mesh = beam
-	waypoint_beam.position.y = 1.62
-	waypoint_beam.material_override = _mat_lib.get_mat("neon_red")
+	waypoint_beam.position.y = 0.24
+	waypoint_beam.material_override = _mat_lib.get_mat("lamp_amber")
+	waypoint_beam.visible = false
 	waypoint_beacon.add_child(waypoint_beam)
 
 func _spawn_three_story_building(b_name: String, pos: Vector3, b_size: Vector3, wall_mat: Material, camera_rig: CameraRig) -> void:

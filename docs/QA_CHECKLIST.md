@@ -119,3 +119,9 @@ Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validaci�
 - [x] Smoke confirma que BALANCED mantiene el tratamiento neutro y ECO lo elimina. Inspección visual manual y costo GPU siguen pendientes.
 - [x] Export Web Godot 4.7.2 y Static QA; CI Static QA `48107318390` y Build & Export `48107318333` exitosos. PCK servido en producción: 465400 bytes, SHA-256 `B12A80543D996ED70CD17DA424D89D4A6CBF8C2AFBB96A7CAB3B514B1E329DE1`, igual al PCK local.
 - [ ] Probar Firefox y controles manuales del navegador en hardware real.
+
+## Encuadre de llegada — 2026-12-08
+
+- [x] Captura del motor Godot 4.7.2 Compatibility a 1280×720: el inicio muestra la calzada y el kiosco sobre la ruta; no queda frente a la pared de la estación. Se redujeron cabina y diálogo en pantalla.
+- [x] `work/qa_story_smoke.gd` comprueba el punto de inicio sobre la calle y que al avanzar se sale del auto en el kiosco.
+- [ ] Firefox/Web y comprobación interactiva real siguen pendientes; esta captura se tomó con Godot nativo en Intel UHD 620, no en navegador.

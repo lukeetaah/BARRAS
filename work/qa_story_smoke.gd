@@ -22,9 +22,10 @@ func _run() -> void:
 	_assert((map_layer.get_node_or_null("PlazaYPotreroOpenStreetMap") as MeshInstance3D).mesh.get_surface_count() > 0, "La plaza y la cancha mapeadas deben representarse en el barrio")
 	var profile: Node = game_root.get("performance_profile") as Node
 	var watercolor: CanvasLayer = game_root.get("watercolor_treatment") as CanvasLayer
+	var hud: Node = game_root.get("hud") as Node
 	_assert(watercolor != null, "La escena debe montar el filtro pictórico una sola vez")
 	var menu_camera: Camera3D = (game_root.get("camera_rig") as Node).get("camera") as Camera3D
-	_assert(menu_camera.global_position.distance_to(Vector3(-43.5, 1.58, 2.2)) < 0.15, "El menú debe empezar a altura humana, junto a la estación")
+	_assert(menu_camera.global_position.distance_to(Vector3(-41.0, 1.75, 7.0)) < 0.15, "El menú debe empezar a altura humana, junto a la vereda y la cuadra")
 	profile.call("set_mode", 0)
 	_assert(not bool((watercolor.get("_surface") as Control).visible), "El perfil ECO debe eliminar por completo el pase de pantalla")
 	profile.call("set_mode", 1)
@@ -32,11 +33,12 @@ func _run() -> void:
 	_assert(float(watercolor.call("get_strength")) <= 0.18, "El modo equilibrado debe preservar los colores reales y dejar sólo pigmento casi imperceptible")
 	game_root.call("_start_new_run")
 	_assert(game_root.get("player") != null, "Contestar a Mara debe iniciar inmediatamente la escena, sin tarjetas intermedias")
+	_assert(not bool(hud.get("_player_card").visible) and not bool(hud.get("_radar_box").visible), "La llegada debe dejar ver la calle sin mapa ni barras de combate")
+	_assert(bool(hud.get("_arrival_hud_active")), "El trayecto inicial debe usar interfaz contextual y mínima")
 	for _j: int in range(12):
 		await process_frame
 	var player: Node3D = game_root.get("player") as Node3D
 	var memory: Node = game_root.get("city_memory") as Node
-	var hud: Node = game_root.get("hud") as Node
 	_assert(player != null and memory != null and hud != null, "Un capítulo nuevo debe crear protagonista, memoria y HUD")
 	_assert(game_root.get("camera_rig").call("is_first_person"), "La aventura debe comenzar en primera persona")
 	_assert(player.get("active_car") != null, "La nueva partida debe comenzar con el viaje en auto")
@@ -56,7 +58,7 @@ func _run() -> void:
 		_assert(not bool(dormant_enemy.call("_is_distant_idle")), "Un rival debe volver a simularse al acercarse Nico")
 		dormant_enemy.global_position = saved_enemy_position
 	var opening_car: Node3D = player.get("active_car") as Node3D
-	_assert(is_equal_approx(opening_car.global_position.x, -43.5), "El viaje debe arrancar desde el borde de la estación, antes del barrio")
+	_assert(is_equal_approx(opening_car.global_position.x, -37.0), "El viaje debe arrancar sobre la calle, con la cuadra ya visible")
 	game_root.call("_update_story_waypoint")
 	var world: Node = game_root.get("world_builder") as Node
 	var first_waypoint: Node3D = world.get("waypoint_beacon") as Node3D

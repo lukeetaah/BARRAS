@@ -96,6 +96,8 @@ var _stam_fill_style: StyleBoxFlat
 var _mistica_fill_style: StyleBoxFlat
 var _mistica_full_style: StyleBoxFlat
 var _boss_fill_style: StyleBoxFlat
+var _arrival_subtitle_style: StyleBoxFlat
+var _arrival_hud_active: bool = false
 
 func _ready() -> void:
 	layer = 10
@@ -151,8 +153,28 @@ func show_main_menu(can_continue: bool, unlocked_count: int = 0) -> void:
 		_menu_endings_label.text = "Mara llamó desde el taller. Quedó una conversación pendiente." if unlocked_count == 0 else "El barrio se acuerda de tus decisiones. Finales: %d / 4" % unlocked_count
 
 func show_gameplay_hud() -> void:
+	_arrival_hud_active = false
 	_hide_all_modals()
 	_hud_layer_root.visible = true
+	_player_card.visible = true
+	_radar_box.visible = true
+	_subtitle_panel.add_theme_stylebox_override("panel", _panel_style)
+	_subtitle_label.add_theme_font_size_override("font_size", 15)
+
+func show_arrival_hud() -> void:
+	_hide_all_modals()
+	_arrival_hud_active = true
+	_hud_layer_root.visible = true
+	_player_card.visible = false
+	_radar_box.visible = false
+	_boss_card.visible = false
+	_round_banner_panel.visible = false
+	_prompt_pill.visible = false
+	_toast_label.visible = false
+	_controls_chip.text = "W/S manejar  ·  A/D doblar  ·  E bajar  ·  mouse mirar"
+	_controls_chip.visible = true
+	_subtitle_panel.add_theme_stylebox_override("panel", _arrival_subtitle_style)
+	_subtitle_label.add_theme_font_size_override("font_size", 14)
 
 func hide_all() -> void:
 	_hide_all_modals()
@@ -331,9 +353,11 @@ func update_hud(
 	if prompt_text != _last_prompt_text:
 		_last_prompt_text = prompt_text
 		_prompt_label.text = prompt_text
-		_prompt_pill.visible = not prompt_text.is_empty()
+		_prompt_pill.visible = not prompt_text.is_empty() and not _arrival_hud_active
 
-	if controls_line != _last_controls_text:
+	if _arrival_hud_active:
+		_controls_chip.text = "W/S manejar  ·  A/D doblar  ·  E bajar  ·  mouse mirar"
+	elif controls_line != _last_controls_text:
 		_last_controls_text = controls_line
 		_controls_chip.text = controls_line
 
@@ -528,7 +552,11 @@ func _build_layout() -> void:
 	_modal_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay_root.add_child(_modal_center)
 
-	_build_main_menu(_modal_center)
+	var menu_stage: Control = Control.new()
+	menu_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay_root.add_child(menu_stage)
+	_build_main_menu(menu_stage)
 	_build_pause_menu(_modal_center)
 	_build_settings_panel(_modal_center)
 	_build_dossier_panel(_modal_center)
@@ -537,14 +565,29 @@ func _build_layout() -> void:
 	_build_credits_panel(_modal_center)
 
 func _build_main_menu(parent: Control) -> void:
-	_menu_panel = _make_centered_panel(parent, 470.0)
+	_menu_panel = PanelContainer.new()
+	var menu_style: StyleBoxFlat = _panel_style.duplicate() as StyleBoxFlat
+	menu_style.bg_color = Color(0.025, 0.035, 0.035, 0.78)
+	menu_style.border_color = Color("#9a8361")
+	menu_style.set_border_width_all(1)
+	menu_style.set_corner_radius_all(5)
+	_menu_panel.add_theme_stylebox_override("panel", menu_style)
+	_menu_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	_menu_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_menu_panel.offset_left = 34.0
+	_menu_panel.offset_right = 404.0
+	_menu_panel.offset_top = -190.0
+	_menu_panel.offset_bottom = 190.0
+	_menu_panel.custom_minimum_size = Vector2(370.0, 0.0)
+	_menu_panel.visible = false
+	parent.add_child(_menu_panel)
 	var vb: VBoxContainer = VBoxContainer.new()
 	_menu_panel.add_child(vb)
-	var title: Label = _make_label(32, Color("#ffd15c"))
-	title.text = "BARRACAS · INVIERNO"
-	var sub: Label = _make_label(15, Color("#f2e8d5"))
+	var title: Label = _make_label(25, Color("#e3d7c2"))
+	title.text = "BARRACAS"
+	var sub: Label = _make_label(13, Color("#c3b9a6"))
 	sub.text = "Buenos Aires, 2005 · 23:40"
-	_menu_endings_label = _make_label(13, Color("#9db6ac"))
+	_menu_endings_label = _make_label(12, Color("#b7b6aa"))
 	_menu_endings_label.text = "Mara llamó desde el taller. Quedó una conversación pendiente."
 	vb.add_child(title)
 	vb.add_child(sub)
@@ -724,6 +767,14 @@ func _build_cached_styles() -> void:
 	_panel_style.set_border_width_all(1)
 	_panel_style.set_corner_radius_all(8)
 	_panel_style.set_content_margin_all(12)
+	_arrival_subtitle_style = StyleBoxFlat.new()
+	_arrival_subtitle_style.bg_color = Color(0.025, 0.03, 0.03, 0.54)
+	_arrival_subtitle_style.set_border_width_all(0)
+	_arrival_subtitle_style.set_corner_radius_all(2)
+	_arrival_subtitle_style.content_margin_left = 16.0
+	_arrival_subtitle_style.content_margin_right = 16.0
+	_arrival_subtitle_style.content_margin_top = 7.0
+	_arrival_subtitle_style.content_margin_bottom = 7.0
 
 	_banner_style = StyleBoxFlat.new()
 	_banner_style.bg_color = Color(0.07, 0.05, 0.06, 0.92)

@@ -127,8 +127,8 @@ func set_menu_overview() -> void:
 	set_first_person(false)
 	if camera != null:
 		camera.fov = 64.0
-		camera.global_position = Vector3(-43.5, 1.58, 2.2)
-		camera.look_at(Vector3(-34.0, 1.52, 2.2), Vector3.UP)
+		camera.global_position = Vector3(-41.0, 1.75, 7.0)
+		camera.look_at(Vector3(-23.0, 1.6, 2.5), Vector3.UP)
 
 func set_zoom(factor: float) -> void:
 	zoom_factor = clampf(factor, 0.78, 1.36)
@@ -194,9 +194,9 @@ func _process(delta: float) -> void:
 		return
 	if _menu_overview_active or follow_target == null:
 		_menu_drift_t += delta * 0.22
-		var menu_pos: Vector3 = Vector3(-43.5 + sin(_menu_drift_t) * 0.035, 1.58 + cos(_menu_drift_t * 0.7) * 0.012, 2.2)
+		var menu_pos: Vector3 = Vector3(-41.0 + sin(_menu_drift_t) * 0.025, 1.75 + cos(_menu_drift_t * 0.7) * 0.01, 7.0)
 		camera.global_position = camera.global_position.lerp(menu_pos, 1.0 - exp(-delta * 1.4))
-		camera.look_at(Vector3(-34.0, 1.52, 2.2), Vector3.UP)
+		camera.look_at(Vector3(-23.0, 1.6, 2.5), Vector3.UP)
 		return
 
 	if _first_person:
@@ -308,29 +308,29 @@ func _build_first_person_cockpit() -> void:
 	dashboard_mat.roughness = 0.92
 	var dashboard: MeshInstance3D = MeshInstance3D.new()
 	var dash_mesh: BoxMesh = BoxMesh.new()
-	dash_mesh.size = Vector3(1.42, 0.18, 0.24)
+	dash_mesh.size = Vector3(1.22, 0.12, 0.20)
 	dashboard.mesh = dash_mesh
-	dashboard.position = Vector3(0.0, -0.59, -0.58)
+	dashboard.position = Vector3(0.0, -0.68, -0.56)
 	dashboard.material_override = dashboard_mat
 	_cockpit_root.add_child(dashboard)
 	var wheel: MeshInstance3D = MeshInstance3D.new()
 	var wheel_mesh: TorusMesh = TorusMesh.new()
-	wheel_mesh.inner_radius = 0.18
-	wheel_mesh.outer_radius = 0.225
+	wheel_mesh.inner_radius = 0.13
+	wheel_mesh.outer_radius = 0.165
 	wheel_mesh.rings = 12
 	wheel_mesh.ring_segments = 10
 	wheel.mesh = wheel_mesh
-	wheel.position = Vector3(0.0, -0.37, -0.72)
+	wheel.position = Vector3(0.0, -0.48, -0.70)
 	wheel.rotation_degrees.x = 90.0
 	wheel.material_override = dashboard_mat
 	_cockpit_root.add_child(wheel)
 	var hub: MeshInstance3D = MeshInstance3D.new()
 	var hub_mesh: CylinderMesh = CylinderMesh.new()
-	hub_mesh.top_radius = 0.065
-	hub_mesh.bottom_radius = 0.065
-	hub_mesh.height = 0.055
+	hub_mesh.top_radius = 0.045
+	hub_mesh.bottom_radius = 0.045
+	hub_mesh.height = 0.04
 	hub.mesh = hub_mesh
-	hub.position = Vector3(0.0, -0.37, -0.71)
+	hub.position = Vector3(0.0, -0.48, -0.70)
 	hub.rotation_degrees.x = 90.0
 	hub.material_override = dashboard_mat
 	_cockpit_root.add_child(hub)
