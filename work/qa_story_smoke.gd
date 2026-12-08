@@ -40,6 +40,8 @@ func _run() -> void:
 	_assert(player != null and memory != null and hud != null, "Un capítulo nuevo debe crear protagonista, memoria y HUD")
 	_assert(game_root.get("camera_rig").call("is_first_person"), "La aventura debe comenzar en primera persona")
 	_assert(player.get("active_car") != null, "La nueva partida debe comenzar con el viaje en auto")
+	var opening_subtitle: Label = hud.get("_subtitle_label") as Label
+	_assert(opening_subtitle.text.contains("amarillo") and opening_subtitle.text.contains("hierro mojado"), "La antigua sinestesia de Nico debe aparecer como recuerdo sensorial integrado al diálogo del viaje")
 	var enemies: Array = game_root.get("enemies") as Array
 	var dormant_enemy: Node3D
 	for enemy_value: Variant in enemies:

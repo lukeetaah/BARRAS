@@ -388,7 +388,7 @@ func _spawn_run(from_checkpoint: bool) -> void:
 		hud.show_round_banner("SEGUÍ EL CAMINO", "LA CALLE TE LLEVA A LA CANCHITA", 2.4)
 	else:
 		hud.show_round_banner("LLEGADA DESDE LA ESTACIÓN", "W: AVANZAR · A/D: DOBLAR · S: FRENAR · MOUSE: MIRAR", 6.0)
-		hud.show_subtitle("Mara", "Venís desde la estación. Seguí la luz hasta el kiosco de Don Beto; al llegar te bajás y seguimos a pie. No te llamé para que te pongas la camiseta: quiero que escuches a los dos lados.", 8.0)
+		hud.show_subtitle("Mara", "¿Pasó el tren? De chico ese silbido te pintaba el andén de amarillo. Ahora queda el hierro mojado y el frío en las manos. Seguí hasta el kiosco, despacio. Hablemos ahí, sin la camiseta en el medio.", 8.0)
 
 func _spawn_encounter_squad(skip_zone_a: bool = false) -> void:
 	_boss_enemy = null
