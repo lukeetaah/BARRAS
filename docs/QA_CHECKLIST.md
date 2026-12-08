@@ -81,5 +81,6 @@ Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validaci�
 - [x] Smokes de fútbol y vehículo vuelven a pasar después del cambio de locomoción/cámara.
 - [x] Static QA local: 33 scripts GDScript, 13 documentos, 2 escenas y 8 facciones; 0 errores. `git diff --check` limpio.
 - [x] Export Web regenerado con Godot 4.7.2; `web/index.pck` mide 451744 bytes, SHA-256 `E3921EA7FBF4180B2F5904E822A52AE53E308B273085DE2BD97F1E22C258753E`; el HTML declara el tamaño correcto.
+- [x] Publicación a producción `49fb477`; Static QA `48080197854` y Build & Export Godot 4.7.2 `48080197808` exitosos.
+- [x] `barras-chi.vercel.app`: raíz, HTML, JS, PCK y WASM responden HTTP 200; PCK publicado/local coinciden (451744 bytes, SHA-256 `E3921EA7FBF4180B2F5904E822A52AE53E308B273085DE2BD97F1E22C258753E`).
 - [ ] Interacción visual manual en navegador y evaluación de la suavidad en hardware real aún pendientes.
-- [ ] CI y producción pendientes de este cambio.
