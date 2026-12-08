@@ -15,6 +15,11 @@ func _run() -> void:
 		await process_frame
 	_assert(game_root.get("hud") != null, "La aventura debe construir su HUD narrativo")
 	_assert(game_root.get("world_builder") != null, "La aventura debe construir el barrio")
+	var map_layer: Node3D = (game_root.get("world_builder") as Node).get_node_or_null("BarracasRealStreetMap") as Node3D
+	_assert(map_layer != null, "La apertura debe incluir las calles locales reales, disponibles offline")
+	_assert((map_layer.get_node_or_null("CallesOficialesBA") as MeshInstance3D).mesh.get_surface_count() > 0, "El recorte de calles de Barracas debe renderizar geometría")
+	_assert((map_layer.get_node_or_null("ManzanasRealesOpenStreetMap") as MeshInstance3D).mesh.get_surface_count() > 0, "Las huellas OSM deben renderizar la manzana real")
+	_assert((map_layer.get_node_or_null("PlazaYPotreroOpenStreetMap") as MeshInstance3D).mesh.get_surface_count() > 0, "La plaza y la cancha mapeadas deben representarse en el barrio")
 	var profile: Node = game_root.get("performance_profile") as Node
 	var watercolor: CanvasLayer = game_root.get("watercolor_treatment") as CanvasLayer
 	_assert(watercolor != null, "La escena debe montar el filtro pictórico una sola vez")
@@ -35,6 +40,19 @@ func _run() -> void:
 	_assert(player != null and memory != null and hud != null, "Un capítulo nuevo debe crear protagonista, memoria y HUD")
 	_assert(game_root.get("camera_rig").call("is_first_person"), "La aventura debe comenzar en primera persona")
 	_assert(player.get("active_car") != null, "La nueva partida debe comenzar con el viaje en auto")
+	var enemies: Array = game_root.get("enemies") as Array
+	var dormant_enemy: Node3D
+	for enemy_value: Variant in enemies:
+		var enemy: Node3D = enemy_value as Node3D
+		if enemy.global_position.distance_to(player.global_position) > 24.0:
+			dormant_enemy = enemy
+			break
+	_assert(dormant_enemy != null and bool(dormant_enemy.call("_is_distant_idle")), "Los rivales inactivos lejanos deben dormir para liberar CPU")
+	if dormant_enemy != null:
+		var saved_enemy_position: Vector3 = dormant_enemy.global_position
+		dormant_enemy.global_position = player.global_position + Vector3(3.0, 0.0, 0.0)
+		_assert(not bool(dormant_enemy.call("_is_distant_idle")), "Un rival debe volver a simularse al acercarse Nico")
+		dormant_enemy.global_position = saved_enemy_position
 	var opening_car: Node3D = player.get("active_car") as Node3D
 	_assert(is_equal_approx(opening_car.global_position.x, -43.5), "El viaje debe arrancar desde el borde de la estación, antes del barrio")
 	game_root.call("_update_story_waypoint")

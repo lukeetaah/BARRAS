@@ -60,6 +60,14 @@
 - [ ] Medir FPS, frame time p95/p99, memoria y observaciones térmicas en hardware/navegador real.
 - [ ] No afirmar estabilidad térmica o 60 FPS sin medición reproducible.
 
+## Mapa offline de Barracas — 2026-12-08
+
+- [x] `work/build_barracas_map.py` prepara el entorno de Estación Hipólito Yrigoyen con 34 líneas viales oficiales, 8 huellas OSM y 3 polígonos OSM de plaza, juego infantil y cancha; el JSON resultante ocupa menos de 5 KB.
+- [x] `BarracasMapLayer` combina el callejero, los edificios y los espacios públicos en tres mallas; los smoke narrativos comprueban que la geometría se carga sin red.
+- [x] Créditos del juego y `docs/THIRD_PARTY_NOTICES.md` atribuyen BA Data (CC-BY-2.5-AR) y OpenStreetMap (ODbL 1.0). Las fuentes originales no se distribuyen dentro del paquete del juego.
+- [x] Perfil local Godot 4.7.2 Compatibility: armado inicial ~0.95 s; ~58.7 MB de memoria estática; 301 muestras, tiempo total de frame p95 ~16.7 ms, p99 ~16.85 ms y máximo ~31.4 ms en este runner. `TIME_PROCESS` p95 ~17.0 ms y 44 muestras >8 ms. Es una medición headless, no una prueba Firefox/Web o móvil.
+- [ ] Repetir perfil en navegador Web exportado y Firefox; investigar los picos de proceso internos reportados aunque el tiempo de frame p95 headless se mantuvo alrededor del cap de 60 Hz.
+
 ## Estado de entorno
 
 Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validación. Importación, arranque, benchmark headless, smoke 5v5, smoke narrativo, smoke de vehículos y exportación Web local terminaron con código 0; CI Build & Export `48066130331` y Static QA para `8ab4d73` finalizaron correctamente. Producción entrega el mismo PCK que la fuente y las rutas Web críticas responden HTTP 200. Quedan pendientes Edge/Firefox/Android físicos, interacción manual en navegador y benchmark en hardware real.

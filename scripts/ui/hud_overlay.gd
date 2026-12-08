@@ -671,7 +671,7 @@ func _build_credits_panel(parent: Control) -> void:
 	var title: Label = _make_label(20, Color("#d8a34b"))
 	title.text = "BARRAS // CRÉDITOS"
 	var body: Label = _make_label(14, Color("#f2e8d5"))
-	body.text = "Una aventura de barrio hecha para jugarse offline.\n\nDirección y código: BARRAS Team\nDiseño narrativo: historias de esquina, fútbol y memoria\nTecnología: Godot 4.7.2 · render Compatibility\n\nSin cuentas. Sin telemetría. Sin servicios externos."
+	body.text = "Una aventura de barrio hecha para jugarse offline.\n\nDirección y código: BARRAS Team\nDiseño narrativo: historias de esquina, fútbol y memoria\nTecnología: Godot 4.7.2 · render Compatibility\n\nMapa de Barracas:\nCalles: BA Data / Buenos Aires Ciudad, CC-BY-2.5-AR\ndata.buenosaires.gob.ar/dataset/juqdkmgo-30\nEdificios y estación: © OpenStreetMap contributors, ODbL 1.0\nopenstreetmap.org/copyright\n\nSin cuentas. Sin telemetría. Sin servicios de red en el juego."
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(title)
 	vb.add_child(body)

@@ -219,6 +219,14 @@ func dismiss_peacefully() -> void:
 	_state_timer = 1.6
 
 func _physics_process(delta: float) -> void:
+	# Encounters remain fully simulated at play distance. Inactive, unalerted
+	# street groups farther away are quiescent; waking is distance-driven here,
+	# so no collision or combat timing changes once the player approaches.
+	if _is_distant_idle():
+		velocity.x = 0.0
+		velocity.z = 0.0
+		return
+
 	if state == State.DEFEATED:
 		if _rig != null:
 			_rig.update_pose(HumanoidRig.Pose.DEFEATED, 0.0, delta)
@@ -267,6 +275,9 @@ func _physics_process(delta: float) -> void:
 
 	if state == State.THROWN and not _throw_wall_hit:
 		_check_throw_collisions()
+
+func _is_distant_idle() -> bool:
+	return target != null and is_instance_valid(target) and not _alerted and state in [State.IDLE, State.OBSERVE] and global_position.distance_squared_to(target.global_position) > 24.0 * 24.0
 
 func _get_think_interval() -> float:
 	var dist: float = global_position.distance_to(target.global_position) if target != null else 0.0

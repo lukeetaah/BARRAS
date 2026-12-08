@@ -19,7 +19,6 @@ var _alcove_centers: Array[Vector3] = [
 var _interactables: Array[Dictionary] = []
 var _minimap_blocks: Array[Dictionary] = []
 var _pedestrians: Array[Dictionary] = []
-var _traffic_lights: Array[Dictionary] = []
 var drivable_cars: Array[DrivableCar] = []
 var ranged_capsules: Array[Dictionary] = []
 var _pitch_kids: Array[Dictionary] = []
@@ -27,8 +26,6 @@ var _pitch_kids: Array[Dictionary] = []
 var world_env_node: WorldEnvironment
 var street_lamp_light: SpotLight3D
 var kiosk_tube_light: OmniLight3D
-var drum_light_a: OmniLight3D
-var drum_light_b: OmniLight3D
 var stadium_spot_a: SpotLight3D
 var stadium_spot_b: SpotLight3D
 var lamp_halo_mesh: MeshInstance3D
@@ -50,8 +47,8 @@ var waypoint_beam: MeshInstance3D
 var _bob_pickups: Array[Node3D] = []
 var _anim_t: float = 0.0
 var _ambient_accumulator: float = 0.0
-var _last_traffic_cycle: int = -1
 var _web_budget: bool = false
+var _traffic_cycle: int = 0
 
 func build_world(camera_rig: CameraRig, perf_profile: PerformanceProfile) -> void:
 	_web_budget = OS.has_feature("web")
@@ -59,9 +56,9 @@ func build_world(camera_rig: CameraRig, perf_profile: PerformanceProfile) -> voi
 	_mat_lib.build_all()
 	_minimap_blocks.clear()
 	_pedestrians.clear()
-	_traffic_lights.clear()
 	_build_lighting(perf_profile)
 	_build_open_city_ground()
+	BarracasMapLayer.attach(self, _mat_lib.get_mat("asphalt_wet"))
 	_build_skyline_backdrop()
 	_build_district_estacion(camera_rig)
 	_build_district_barracas_y_plaza(camera_rig)
@@ -74,79 +71,62 @@ func build_world(camera_rig: CameraRig, perf_profile: PerformanceProfile) -> voi
 	_build_exploration_landmarks()
 	_build_interactables()
 	_build_waypoint_beacon()
+	_start_traffic_light_cycle()
+
+func _start_traffic_light_cycle() -> void:
+	var amber_timer: Timer = Timer.new()
+	amber_timer.name = "TrafficLightCycleTimer"
+	amber_timer.wait_time = 2.5
+	amber_timer.timeout.connect(_cycle_traffic_lights)
+	add_child(amber_timer)
+	amber_timer.start()
 
 func _process(delta: float) -> void:
-	_anim_t += delta
-	if drum_light_a != null:
-		drum_light_a.light_energy = 3.2 + sin(_anim_t * 13.0) * 0.45
-	if drum_light_b != null:
-		drum_light_b.light_energy = 3.4 + cos(_anim_t * 11.5) * 0.45
-	if waypoint_beacon != null and waypoint_beacon.visible:
-		waypoint_beacon.scale.y = 1.0 + sin(_anim_t * 1.4) * 0.035
 	_ambient_accumulator += delta
-	if _ambient_accumulator < 0.033:
+	if _ambient_accumulator < 0.05:
 		return
 	var ambient_delta: float = _ambient_accumulator
 	_ambient_accumulator = 0.0
-
-	# Animate living neighborhood pedestrians along sidewalks
-	for ped: Dictionary in _pedestrians:
-		var rig: HumanoidRig = ped["rig"] as HumanoidRig
-		if not is_instance_valid(rig):
-			continue
-		var p_a: Vector3 = ped["a"] as Vector3
-		var p_b: Vector3 = ped["b"] as Vector3
-		var spd: float = float(ped["speed"])
-		var phase: float = float(ped["phase"]) + ambient_delta * spd
-		ped["phase"] = phase
-		var t: float = pingpong(phase, 1.0)
-		var next_pos: Vector3 = p_a.lerp(p_b, t)
-		var dir: Vector3 = next_pos - rig.position
-		dir.y = 0.0
-		if dir.length_squared() > 0.0001:
-			rig.rotation.y = atan2(dir.x, dir.z)
-		rig.position = next_pos
+	_anim_t += ambient_delta
+	if waypoint_beacon != null and waypoint_beacon.visible:
+		waypoint_beacon.scale.y = 1.0 + sin(_anim_t * 1.4) * 0.035
+	for pedestrian: Dictionary in _pedestrians:
+		var rig: HumanoidRig = pedestrian["rig"] as HumanoidRig
+		var phase: float = float(pedestrian["phase"]) + ambient_delta * float(pedestrian["speed"])
+		pedestrian["phase"] = phase
+		var next_position: Vector3 = (pedestrian["a"] as Vector3).lerp(pedestrian["b"] as Vector3, pingpong(phase, 1.0))
+		var direction: Vector3 = next_position - rig.position
+		direction.y = 0.0
+		if direction.length_squared() > 0.0001:
+			rig.rotation.y = atan2(direction.x, direction.z)
+		rig.position = next_position
 		rig.update_pose(HumanoidRig.Pose.MOVE, 0.55, ambient_delta)
-
-	# Civilian children remain inside the pitch activity and never enter combat logic.
 	for kid: Dictionary in _pitch_kids:
-		var kid_rig: HumanoidRig = kid["rig"] as HumanoidRig
-		if not is_instance_valid(kid_rig):
-			continue
-		var k_a: Vector3 = kid["a"] as Vector3
-		var k_b: Vector3 = kid["b"] as Vector3
-		var k_phase: float = float(kid["phase"]) + ambient_delta * float(kid["speed"])
-		kid["phase"] = k_phase
-		var k_t: float = pingpong(k_phase, 1.0)
-		var k_next: Vector3 = k_a.lerp(k_b, k_t)
-		var k_dir: Vector3 = k_next - kid_rig.position
-		k_dir.y = 0.0
-		if k_dir.length_squared() > 0.0001:
-			kid_rig.rotation.y = atan2(k_dir.x, k_dir.z)
-		kid_rig.position = k_next
-		kid_rig.update_pose(HumanoidRig.Pose.MOVE, 0.42, ambient_delta)
+		var rig: HumanoidRig = kid["rig"] as HumanoidRig
+		var phase: float = float(kid["phase"]) + ambient_delta * float(kid["speed"])
+		kid["phase"] = phase
+		var next_position: Vector3 = (kid["a"] as Vector3).lerp(kid["b"] as Vector3, pingpong(phase, 1.0))
+		var direction: Vector3 = next_position - rig.position
+		direction.y = 0.0
+		if direction.length_squared() > 0.0001:
+			rig.rotation.y = atan2(direction.x, direction.z)
+		rig.position = next_position
+		rig.update_pose(HumanoidRig.Pose.MOVE, 0.42, ambient_delta)
 		var ball: Node3D = kid["ball"] as Node3D
-		if is_instance_valid(ball):
-			ball.position = k_next + Vector3(sin(k_phase * 4.0) * 0.6, 0.20 + absf(sin(k_phase * 4.0)) * 0.10, cos(k_phase * 3.0) * 0.4)
-			ball.rotation.x += ambient_delta * 3.5
-			ball.rotation.z += ambient_delta * 2.8
-	if kiosk_keeper != null and is_instance_valid(kiosk_keeper):
-		kiosk_keeper.update_pose(HumanoidRig.Pose.IDLE, 0.0, ambient_delta)
+		ball.position = next_position + Vector3(sin(phase * 4.0) * 0.6, 0.20 + absf(sin(phase * 4.0)) * 0.10, cos(phase * 3.0) * 0.4)
+		ball.rotation.x += ambient_delta * 3.5
+		ball.rotation.z += ambient_delta * 2.8
 
-	# Cycle street traffic lights every 6 seconds
-	var cycle: int = int(_anim_t / 6.0) % 3
-	if cycle != _last_traffic_cycle:
-		_last_traffic_cycle = cycle
-		for tl: Dictionary in _traffic_lights:
-			var r_bulb: MeshInstance3D = tl["red"] as MeshInstance3D
-			var y_bulb: MeshInstance3D = tl["amber"] as MeshInstance3D
-			var g_bulb: MeshInstance3D = tl["green"] as MeshInstance3D
-			if is_instance_valid(r_bulb):
-				r_bulb.visible = (cycle == 0)
-			if is_instance_valid(y_bulb):
-				y_bulb.visible = (cycle == 1)
-			if is_instance_valid(g_bulb):
-				g_bulb.visible = (cycle == 2)
+func _cycle_traffic_lights() -> void:
+	_traffic_cycle = (_traffic_cycle + 1) % 3
+	for traffic_light: Node in get_children():
+		var red: MeshInstance3D = traffic_light.get_node_or_null("TrafficRed") as MeshInstance3D
+		var amber: MeshInstance3D = traffic_light.get_node_or_null("TrafficAmber") as MeshInstance3D
+		var green: MeshInstance3D = traffic_light.get_node_or_null("TrafficGreen") as MeshInstance3D
+		if red != null and amber != null and green != null:
+			red.visible = (_traffic_cycle == 0)
+			amber.visible = (_traffic_cycle == 1)
+			green.visible = (_traffic_cycle == 2)
 
 func get_district_info(pos: Vector3) -> Dictionary:
 	if pos.x < -12.0:
@@ -352,7 +332,7 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	stadium_spot_b.shadow_enabled = not _web_budget
 	add_child(stadium_spot_b)
 
-	drum_light_a = OmniLight3D.new()
+	var drum_light_a: OmniLight3D = OmniLight3D.new()
 	drum_light_a.name = "DrumFireZoneA"
 	drum_light_a.position = Vector3(32.0, 1.8, -6.5)
 	drum_light_a.light_color = Color("#ff822e")
@@ -360,7 +340,7 @@ func _build_lighting(perf_profile: PerformanceProfile) -> void:
 	drum_light_a.omni_range = 13.0
 	add_child(drum_light_a)
 
-	drum_light_b = OmniLight3D.new()
+	var drum_light_b: OmniLight3D = OmniLight3D.new()
 	drum_light_b.name = "DrumFireZoneB"
 	drum_light_b.position = Vector3(44.0, 1.8, 16.0)
 	drum_light_b.light_color = Color("#ff5b36")
@@ -410,21 +390,26 @@ func _build_skyline_backdrop() -> void:
 		_spawn_visual_box("SkylineBlock_%d" % i, s[0] as Vector3, s[1] as Vector3, _mat_lib.get_mat("skyline_dark"))
 
 func _build_district_estacion(camera_rig: CameraRig) -> void:
-	# Elevated train platform + illuminated commuter train car
-	_spawn_static_box("EstacionAnden", Vector3(-30.0, 0.45, -16.5), Vector3(28.0, 0.9, 6.5), _mat_lib.get_mat("concrete_curb"), null)
-	_spawn_visual_box("AndenTecho", Vector3(-30.0, 4.4, -16.5), Vector3(26.0, 0.18, 5.2), _mat_lib.get_mat("dark_metal"))
-	for px: float in [-41.0, -33.5, -26.0, -18.5]:
-		_spawn_visual_box("AndenPoste_%d" % int(px), Vector3(px, 2.4, -16.5), Vector3(0.24, 3.8, 0.24), _mat_lib.get_mat("dark_metal"))
+	# A real local landmark is placed at its position in the offline street extract.
+	_spawn_sign_3d("PLAZA DÍAZ VÉLEZ", Vector3(-25.0, 2.7, -18.0), Color("#9cbf83"), 1.0)
+	# The mapped Roca line runs along this north/south block near the station.
+	_spawn_static_box("EstacionAnden", Vector3(-42.0, 0.45, 20.0), Vector3(3.2, 0.9, 16.0), _mat_lib.get_mat("concrete_curb"), null)
+	_spawn_visual_box("AndenTecho", Vector3(-42.0, 4.4, 20.0), Vector3(5.2, 0.18, 15.0), _mat_lib.get_mat("dark_metal"))
+	for pz: float in [14.0, 18.0, 22.0, 26.0]:
+		_spawn_visual_box("AndenPoste_%d" % int(pz), Vector3(-42.0, 2.4, pz), Vector3(0.24, 3.8, 0.24), _mat_lib.get_mat("dark_metal"))
 
-	# Train coach parked at platform
-	_spawn_static_box("TrenVagon1", Vector3(-34.0, 2.2, -22.2), Vector3(15.5, 3.1, 3.0), _mat_lib.get_mat("train_steel"), null)
-	_spawn_static_box("TrenVagon2", Vector3(-17.5, 2.2, -22.2), Vector3(15.5, 3.1, 3.0), _mat_lib.get_mat("train_steel"), null)
-	_spawn_visual_box("TrenFranja1", Vector3(-34.0, 1.8, -20.66), Vector3(15.5, 0.45, 0.08), _mat_lib.get_mat("train_stripe"))
-	_spawn_visual_box("TrenFranja2", Vector3(-17.5, 1.8, -20.66), Vector3(15.5, 0.45, 0.08), _mat_lib.get_mat("train_stripe"))
-	for wx: float in [-39.0, -35.5, -32.0, -28.5, -22.5, -19.0, -15.5, -12.0]:
-		_spawn_visual_box("TrenWin_%d" % int(wx), Vector3(wx, 2.55, -20.65), Vector3(1.8, 0.9, 0.08), _mat_lib.get_mat("window_warm"))
-	_spawn_sign_3d("ESTACIÓN RIACHUELO", Vector3(-30.0, 4.85, -13.8), Color("#60a5fa"), 2.2)
-	_minimap_blocks.append({"rect": Rect2(-44.0, -24.0, 28.0, 11.0), "color": Color("#3b4a5e")})
+	# Two compact Roca cars follow the locally mapped track direction.
+	for car_index: int in range(2):
+		var car_z: float = 13.4 + float(car_index) * 12.8
+		_spawn_static_box("TrenVagon%d" % (car_index + 1), Vector3(-38.9, 2.2, car_z), Vector3(3.0, 3.1, 12.0), _mat_lib.get_mat("train_steel"), null)
+		_spawn_visual_box("TrenFranja%d" % (car_index + 1), Vector3(-37.34, 1.8, car_z), Vector3(0.08, 0.45, 11.8), _mat_lib.get_mat("train_stripe"))
+		for window_index: int in range(4):
+			var window_z: float = car_z - 4.5 + float(window_index) * 3.0
+			_spawn_visual_box("Tren%dVentana%d" % [car_index + 1, window_index], Vector3(-37.32, 2.55, window_z), Vector3(0.08, 0.9, 1.8), _mat_lib.get_mat("window_warm"))
+	_spawn_sign_3d("ESTACIÓN HIPÓLITO YRIGOYEN", Vector3(-42.0, 3.6, 1.0), Color("#60a5fa"), 1.1)
+	_spawn_sign_3d("JUAN DARQUIER", Vector3(-41.0, 2.3, 6.0), Color("#d6c7ad"), 0.8)
+	_spawn_sign_3d("HIPÓLITO VIEYTES", Vector3(5.8, 2.3, -26.0), Color("#d6c7ad"), 0.8)
+	_minimap_blocks.append({"rect": Rect2(-44.0, 11.0, 12.0, 17.0), "color": Color("#3b4a5e")})
 
 	# Kiosco 24hs + 3-story apartment building on South sidewalk
 	_spawn_three_story_building("EdificioEstacion", Vector3(-24.0, 0.0, 13.5), Vector3(12.0, 9.0, 6.0), _mat_lib.get_mat("plaster_wall"), camera_rig)
@@ -606,7 +591,8 @@ func _build_pedestrians() -> void:
 		[Vector3(-2.0, 0.0, -7.2), Vector3(16.0, 0.0, -7.2), 0.09, Color("#1e293b"), Color("#38bdf8")],
 		[Vector3(24.0, 0.0, -2.0), Vector3(24.0, 0.0, 5.0), 0.14, Color("#3f3f46"), Color("#f87171")],
 	]
-	for i: int in range(ped_routes.size()):
+	var route_limit: int = mini(ped_routes.size(), 2 if _web_budget else ped_routes.size())
+	for i: int in range(route_limit):
 		var r: Array = ped_routes[i] as Array
 		var rig: HumanoidRig = RIG_SCRIPT.new() as HumanoidRig
 		rig.name = "Vecino_%d" % i
@@ -623,6 +609,7 @@ func _build_pedestrians() -> void:
 			"beard_style": "none",
 			"jersey_pattern": "horizontal_band",
 		})
+		rig.update_pose(HumanoidRig.Pose.MOVE, 0.55, 1.0)
 		_pedestrians.append({"rig": rig, "a": r[0], "b": r[1], "speed": float(r[2]), "phase": float(i) * 0.25})
 
 func _build_kids_on_pitch() -> void:
@@ -633,7 +620,8 @@ func _build_kids_on_pitch() -> void:
 		[Vector3(9.5, 0.0, -14.0), Vector3(13.5, 0.0, -18.0), 0.68, Color("#315c43"), Color("#dce7f3")],
 		[Vector3(-1.0, 0.0, -12.2), Vector3(3.5, 0.0, -12.2), 0.60, Color("#9a5b31"), Color("#4fd1c5")],
 	]
-	for i: int in range(kid_routes.size()):
+	var kid_limit: int = mini(kid_routes.size(), 2 if _web_budget else kid_routes.size())
+	for i: int in range(kid_limit):
 		var route: Array = kid_routes[i] as Array
 		var kid: HumanoidRig = RIG_SCRIPT.new() as HumanoidRig
 		kid.name = "PibeCancha_%d" % i
@@ -650,6 +638,7 @@ func _build_kids_on_pitch() -> void:
 			"beard_style": "none",
 			"jersey_pattern": "horizontal_band",
 		})
+		kid.update_pose(HumanoidRig.Pose.MOVE, 0.42, 1.0)
 		var ball: MeshInstance3D = MeshInstance3D.new()
 		var sphere: SphereMesh = SphereMesh.new()
 		sphere.radius = 0.18
@@ -811,8 +800,13 @@ func _spawn_traffic_light(pos: Vector3) -> void:
 	var r_b: MeshInstance3D = _add_child_box_ref(root, Vector3(0.22, 0.22, 0.10), Vector3(0.0, 4.52, -0.35), _mat_lib.get_mat("traffic_red"))
 	var y_b: MeshInstance3D = _add_child_box_ref(root, Vector3(0.22, 0.22, 0.10), Vector3(0.0, 4.20, -0.35), _mat_lib.get_mat("traffic_amber"))
 	var g_b: MeshInstance3D = _add_child_box_ref(root, Vector3(0.22, 0.22, 0.10), Vector3(0.0, 3.88, -0.35), _mat_lib.get_mat("traffic_green"))
+	r_b.name = "TrafficRed"
+	y_b.name = "TrafficAmber"
+	g_b.name = "TrafficGreen"
+	r_b.visible = true
+	y_b.visible = false
+	g_b.visible = false
 	add_child(root)
-	_traffic_lights.append({"red": r_b, "amber": y_b, "green": g_b})
 
 func _spawn_floodlight_tower(tower_name: String, pos: Vector3) -> void:
 	var root: Node3D = Node3D.new()
@@ -986,6 +980,7 @@ func _spawn_witness_npc(
 		"beard_style": beard,
 		"jersey_pattern": pattern,
 	})
+	npc.update_pose(HumanoidRig.Pose.IDLE, 0.0, 1.0)
 	return npc
 
 func _spawn_static_box(node_name: String, pos: Vector3, box_size: Vector3, mat: Material, camera_rig: CameraRig) -> void:

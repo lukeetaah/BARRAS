@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import sys
+import json
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -197,6 +198,33 @@ def check_attack_chains_and_ui() -> list[str]:
     return errors
 
 
+def check_offline_barracas_map() -> list[str]:
+    errors = []
+    map_path = ROOT / "data/maps/barracas_station.json"
+    if not map_path.is_file():
+        return ["Missing offline Barracas map bundle"]
+    try:
+        map_data = json.loads(map_path.read_text(encoding="utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        return [f"Barracas map bundle is not valid UTF-8 JSON: {exc}"]
+    if len(map_data.get("streets", [])) < 20:
+        errors.append("Barracas map bundle must include the clipped BA Data street network")
+    if not map_data.get("buildings"):
+        errors.append("Barracas map bundle must include offline OSM building footprints")
+    if not map_data.get("areas"):
+        errors.append("Barracas map bundle must include mapped public space and pitch shapes")
+    if "CC-BY-2.5-AR" not in map_data.get("streets_source", ""):
+        errors.append("Barracas streets source/license metadata is missing")
+    if "OpenStreetMap" not in map_data.get("osm_source", ""):
+        errors.append("Barracas OSM source metadata is missing")
+    renderer = ROOT / "scripts/world/barracas_map_layer.gd"
+    if not renderer.is_file():
+        errors.append("Missing local Barracas map renderer")
+    elif "https://" in renderer.read_text(encoding="utf-8") or "HTTPRequest" in renderer.read_text(encoding="utf-8"):
+        errors.append("Barracas map layer must never fetch map data at runtime")
+    return errors
+
+
 def main() -> int:
     all_errors = (
         check_required_files()
@@ -207,6 +235,7 @@ def main() -> int:
         + check_gdscripts()
         + check_faction_budgets()
         + check_attack_chains_and_ui()
+        + check_offline_barracas_map()
     )
     if all_errors:
         print("STATIC QA FAILED:")
