@@ -19,6 +19,7 @@ const ALLY_SCRIPT: Script = preload("res://scripts/actors/ally_controller.gd")
 const WORLD_SCRIPT: Script = preload("res://scripts/world/neighborhood_builder.gd")
 const CONTROLS_SCRIPT: Script = preload("res://scripts/ui/mobile_controls.gd")
 const HUD_SCRIPT: Script = preload("res://scripts/ui/hud_overlay.gd")
+const FOOTBALL_SCRIPT: Script = preload("res://scripts/football/football_match.gd")
 
 var input_router: InputRouter
 var performance_profile: PerformanceProfile
@@ -50,6 +51,7 @@ var _story_beat_flags: Dictionary = {}
 var _boss_enemy: EnemyController
 var _older_brother_enemy: EnemyController
 var _last_district_id: StringName = StringName()
+var _football_match: Node
 
 func _ready() -> void:
 	factions = GAME_STATE_SCRIPT.build_factions()
@@ -93,7 +95,7 @@ func _notification(what: int) -> void:
 			_save_checkpoint()
 
 func _process(delta: float) -> void:
-	if _in_menu or _paused or player == null:
+	if _in_menu or _paused or player == null or _football_match != null:
 		return
 	_elapsed_run_s += delta
 
@@ -418,12 +420,17 @@ func _update_neighborhood_route() -> void:
 		hud.show_subtitle("Nico", "No vengo a correr a nadie. Primero miro quién necesita que le abran paso.", 4.2)
 		_save_checkpoint()
 	elif city_memory.story_stage == 2 and player.global_position.distance_to(pitch_pos) <= 9.0:
-		city_memory.record_pitch_scene()
-		city_memory.story_stage = 3
-		_spawn_older_brother()
-		hud.show_round_banner("LA CANCHITA", "LOS PIBITOS SIGUEN JUGANDO · EL CRUCE ES AFUERA", 3.0)
-		hud.show_subtitle("Barrio", "La pelota rueda hasta el alambrado. Los chicos siguen el partido; un adulto sale de la esquina para pedir explicaciones.", 5.2)
-		_save_checkpoint()
+		if not bool(_story_beat_flags.get("pitch_invitation", false)):
+			_story_beat_flags["pitch_invitation"] = true
+			_open_dialogue(
+				&"pitch",
+				"LA CANCHITA DEL BAJO",
+				"La pelota pega contra el alambrado. Los pibes frenan el partido cuando te reconocen. Del otro lado, un adulto mira el reloj y guarda el teléfono. La noche te ofrece una entrada que no estaba en el plan.",
+				[
+					{"id": &"pitch_play", "label": "Entrar a jugar la previa con los pibes"},
+					{"id": &"pitch_watch", "label": "Quedarte junto al alambrado y escuchar"},
+				]
+			)
 	elif city_memory.story_stage == 4 and player.global_position.distance_to(Vector3(14.0, 0.0, 9.4)) <= 4.0:
 		if not bool(_story_beat_flags.get("workshop_hint", false)):
 			_story_beat_flags["workshop_hint"] = true
@@ -736,7 +743,12 @@ func _open_dialogue(kind: StringName, title_text: String, body_text: String, cho
 func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 	get_tree().paused = false
 	input_router.gameplay_input_enabled = true
-	if _active_dialogue_kind == &"lookout":
+	if _active_dialogue_kind == &"pitch":
+		if choice_id == &"pitch_play":
+			_start_pitch_match()
+		else:
+			_finish_pitch_scene()
+	elif _active_dialogue_kind == &"lookout":
 		if choice_id == &"interrogate_spare":
 			city_memory.record_lookout_outcome(true, true)
 			player_signature.record_signal(&"technique", 0.06)
@@ -823,6 +835,68 @@ func _on_dialogue_choice_selected(choice_id: StringName) -> void:
 		_save_checkpoint()
 	_active_dialogue_kind = StringName()
 	hud.show_gameplay_hud()
+
+func _start_pitch_match() -> void:
+	if _football_match != null or player == null:
+		return
+	var user_profile: Dictionary = {
+		"name": "Los del Pasaje",
+		"short": "PASAJE",
+		"primary": Color("#174b70"),
+		"accent": Color("#e3b765"),
+		"roster": [
+			{"name": "Nico · El Rayo", "role": "EXTREMO", "speed": 1.14, "control": 0.86, "grit": 0.62, "decision": 0.68},
+			{"name": "Lucho · El Muro", "role": "DEFENSOR", "speed": 0.91, "control": 0.70, "grit": 0.94, "decision": 0.72},
+			{"name": "Mili · La Zurda", "role": "CREADORA", "speed": 1.00, "control": 0.96, "grit": 0.58, "decision": 0.95},
+			{"name": "Tano · Pulmón", "role": "VOLANTE", "speed": 1.06, "control": 0.78, "grit": 0.81, "decision": 0.82},
+			{"name": "Ciro · Nueve", "role": "DELANTERO", "speed": 1.08, "control": 0.84, "grit": 0.76, "decision": 0.88},
+		],
+	}
+	var opponent_profile: Dictionary = {
+		"name": "Los del Andén",
+		"short": "ANDÉN",
+		"primary": Color("#6b3439"),
+		"accent": Color("#eee0c4"),
+	}
+	_football_match = FOOTBALL_SCRIPT.new() as Node
+	_football_match.name = "PartidoDeLaCanchita"
+	_football_match.set_process_mode(Node.PROCESS_MODE_ALWAYS)
+	_football_match.call("configure_match", user_profile, opponent_profile)
+	_football_match.connect("exit_to_menu", _on_pitch_match_exit)
+	add_child(_football_match)
+	get_tree().paused = true
+	world_builder.visible = false
+	player.visible = false
+	if ally != null:
+		ally.visible = false
+	input_router.gameplay_input_enabled = false
+	hud.hide_all()
+	if camera_rig != null and camera_rig.camera != null:
+		camera_rig.camera.current = false
+
+func _on_pitch_match_exit() -> void:
+	if _football_match == null:
+		return
+	get_tree().paused = false
+	_football_match.queue_free()
+	_football_match = null
+	world_builder.visible = true
+	player.visible = true
+	if ally != null:
+		ally.visible = true
+	input_router.gameplay_input_enabled = true
+	if camera_rig != null:
+		camera_rig.set_target(player)
+	_finish_pitch_scene()
+
+func _finish_pitch_scene() -> void:
+	city_memory.record_pitch_scene()
+	city_memory.story_stage = 3
+	_spawn_older_brother()
+	hud.show_gameplay_hud()
+	hud.show_round_banner("LA CANCHITA", "EL PARTIDO TERMINÓ · EL CRUCE ES AFUERA", 3.0)
+	hud.show_subtitle("Barrio", "La pelota queda contra el alambrado. Los chicos vuelven a mirarte; un adulto sale de la esquina para pedir explicaciones.", 5.2)
+	_save_checkpoint()
 
 func _on_enemy_defeated(enemy: EnemyController, was_knockout: bool) -> void:
 	combat_director.unregister_enemy(enemy)
@@ -1126,6 +1200,9 @@ func _update_story_waypoint() -> void:
 			world_builder.set_waypoint(Vector3(62.2, 0.0, 16.0), true)
 
 func _clear_actors() -> void:
+	if _football_match != null and is_instance_valid(_football_match):
+		_football_match.queue_free()
+		_football_match = null
 	if projectile_pool != null:
 		projectile_pool.clear_all()
 	if combat_director != null:

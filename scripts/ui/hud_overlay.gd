@@ -153,6 +153,16 @@ func show_gameplay_hud() -> void:
 	_hide_all_modals()
 	_hud_layer_root.visible = true
 
+func hide_all() -> void:
+	_hide_all_modals()
+	_hud_layer_root.visible = false
+	if _subtitle_panel != null:
+		_subtitle_panel.visible = false
+	if _round_banner_panel != null:
+		_round_banner_panel.visible = false
+	if _toast_label != null:
+		_toast_label.visible = false
+
 func show_pause_menu() -> void:
 	_hide_all_modals()
 	_pause_panel.visible = true

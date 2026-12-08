@@ -2,6 +2,10 @@
 
 Registro oficial de decisiones del Director Ejecutivo frente a hallazgos y objeciones del Auditor QA Hostil y especialistas.
 
+### ADR-032: La canchita como capítulo jugable de la aventura
+- **Contexto:** El repositorio ya contenía una aventura urbana con memoria, diálogos, exploración, combate, guardado y finales, pero `scenes/main.tscn` arrancaba directamente en el menú de fútbol. El fútbol y la historia se sentían como dos productos separados.
+- **Decisión:** La escena principal pasa a `GameRoot`, que conserva la aventura narrativa y su flujo de consecuencias. Al llegar a la canchita en el acto de presentación, el protagonista recibe una decisión contextual: entrar a jugar la previa o quedarse junto al alambrado. La primera opción instancia el `FootballMatch` existente con plantel fijo del barrio y equipos ficticios; al salir, la memoria registra la escena y dispara el conflicto del alambrado. La segunda opción continúa directamente hacia ese conflicto. El partido mantiene su arquitectura de pelota, pases, remates, defensa, controles móviles y modo offline. La integración se cubre con smoke dedicado de historia y 5 contra 5.
+
 ### ADR-031: Entradas comprometidas y protección de pelota
 - **Contexto:** El quite robaba la pelota inmediatamente por proximidad y la carga podía desplazar al rival sin preparación ni recuperación. Esto no recompensaba orientación, distancia, timing o atributos y hacía trivial presionar.
 - **Decisión:** Las entradas normal y agresiva tienen preparación, ventana de impacto y recuperación; su alcance y probabilidad consideran dirección corporal, distancia, velocidad, grit del defensor y control del portador. La agresiva gana alcance y potencia a cambio de más riesgo disciplinario. Una entrada fallida no cambia la posesión y permite que el rival conserve la pelota. Con pelota propia, mantener la acción de carga protege el balón hacia el lado opuesto al marcador cercano; en móvil, mantener PASE activa el mismo escudo y un toque breve sigue pasando. La intercepción de pelota suelta reutiliza la orden de quite. Se conservan movimiento, colisiones, selección y los dos botones táctiles.

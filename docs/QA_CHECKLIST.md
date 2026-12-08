@@ -13,6 +13,7 @@
 - [x] Smoke local Godot 4.7.2 (2026-12-07): pelota fuera por lateral y línea de fondo vuelve al campo con lateral, saque de arco o córner según último toque; el saque retoma con el equipo correcto.
 - [x] Smoke Godot 4.7.2 local (2026-12-07): windup, quite limpio, fallo por ángulo inválido, intercepción suelta, recuperación de movimiento y escudo con teclado/móvil; código de salida 0.
 - [x] Smoke local Godot 4.7.2 (2026-12-07): los rivales sólo pasan a un compañero propio, penalizan carriles tapados y la defensa vuelve a calcular al mejor jugador cada 0,34 s, con protección breve para una selección manual.
+- [x] Smoke narrativo local Godot 4.7.2 (2026-12-08): arranque de `GameRoot`, nueva partida, llegada a la canchita, decisión jugar/mirar, instancia del partido 5 contra 5 y retorno al conflicto del alambrado (`work/qa_story_smoke.gd`).
 - [x] Producción `barras-chi.vercel.app` tras commit `402ff0f`: raíz, HTML, JS, PCK y WASM responden HTTP 200; el PCK servido (434860 bytes) coincide con el export local (SHA-256 `31e5adb7562cebc5574f7bcb900bb20f637caa9b85d6d157a337977c70059848`). CI build/export `47742370471` y Static QA `47742370646` exitosos.
 - [x] El loader Web suprime el menú contextual del navegador en fase de captura; el click derecho sigue entrando al juego para rematar. Static QA comprueba que el guard se inyecta antes de Godot.
 - [x] Producción tras `5ff0130`: `/` y `/web/index.html` incluyen el guard; HTML, JS, PCK y WASM responden HTTP 200. CI Static QA `47743492509` y build/export Godot `47743492445` exitosos.
