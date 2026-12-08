@@ -92,4 +92,6 @@ Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validaci�
 - [x] Smokes de cámara, historia, fútbol y vehículos pasan con la nueva capa; Static QA local: 34 scripts GDScript, 13 documentos, 2 escenas y 8 facciones; 0 errores.
 - [x] Comparativa headless 241 muestras por estado, con BALANCED al 72%: capa visible media de proceso 1.799 ms / p95 2.022 ms; capa apagada 1.590 ms / p95 1.630 ms; memoria estática ~57.2 MB. El overhead medido fue ~0.21 ms promedio en este runner; no mide costo GPU ni sustituye hardware/navegador.
 - [x] Export Web regenerado con Godot 4.7.2; `web/index.pck` mide 454816 bytes, SHA-256 `B7C9BEA2A7829B1106D8146B518FBAF6C1935A376D95BD30A3E081D49BBED975`; tamaño declarado en HTML correcto.
-- [ ] CI, verificación de producción, inspección visual manual y costo GPU en hardware/browser pendientes.
+- [x] Push de producción `25ed5b5`; Static QA `48083370420` y Build & Export Godot 4.7.2 `48083370670` exitosos.
+- [x] `barras-chi.vercel.app`: raíz, HTML, JS, PCK y WASM responden HTTP 200; PCK remoto/local idénticos (454816 bytes; SHA-256 `B7C9BEA2A7829B1106D8146B518FBAF6C1935A376D95BD30A3E081D49BBED975`).
+- [ ] Inspección visual manual y medición del costo GPU en hardware/browser siguen pendientes; control de navegador Windows no disponible en esta sesión.
