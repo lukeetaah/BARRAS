@@ -113,8 +113,9 @@ Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validaci�
 
 ## Apertura sensorial y carga Web — 2026-12-08
 
-- [ ] Godot smoke narrativo: partida nueva entra sin intersticial, conserva llegada en auto, ruta, diálogos y partido final; menú no se duplica.
-- [ ] Godot smoke de cámara y fútbol después del cambio del punto de vista inicial.
-- [ ] El loader exportado evoca la llegada a Barracas, mantiene progreso real y no contiene campo/pelota/marca prominente.
-- [ ] Confirmar que BALANCED conserva la paleta de materiales y que ECO no procesa la capa; inspección visual manual pendiente.
-- [ ] Export Web y Static QA después de regenerar bundle; comprobar que el pack servido será byte a byte el export Godot actual.
+- [x] Godot 4.7.2 smoke narrativo: partida nueva entra sin intersticial, el recuerdo de Nico queda en el diálogo del tren, y se conservan llegada en auto, ruta, diálogos y partido final 5v5; las acciones repetidas no superponen menús ni partidos.
+- [x] Smokes Godot 4.7.2 de cámara, fútbol 5v5 y vehículo tras el cambio del punto de vista inicial.
+- [x] Loader exportado evoca la llegada a Barracas, conserva progreso real y no incluye cancha/pelota/marca prominente.
+- [x] Smoke confirma que BALANCED mantiene el tratamiento neutro y ECO lo elimina. Inspección visual manual y costo GPU siguen pendientes.
+- [x] Export Web Godot 4.7.2 y Static QA; CI Static QA `48107318390` y Build & Export `48107318333` exitosos. PCK servido en producción: 465400 bytes, SHA-256 `B12A80543D996ED70CD17DA424D89D4A6CBF8C2AFBB96A7CAB3B514B1E329DE1`, igual al PCK local.
+- [ ] Probar Firefox y controles manuales del navegador en hardware real.
