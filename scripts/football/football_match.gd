@@ -498,12 +498,12 @@ func resolve_tackle(player: FootballPlayer, aggressive: bool, direction: Vector3
 	var chance: float = clampf(0.52 + skill_edge + angle_factor * 0.20 + timing_factor * 0.16 + speed_factor - carrier_shield - (0.12 if aggressive else 0.0), 0.12, 0.91)
 	var foul_risk: float = (0.10 if aggressive else 0.025) + maxf(speed - 4.0, 0.0) * (0.065 if aggressive else 0.025) + maxf(-alignment, 0.0) * 0.2
 	var roll: float = roll_override if roll_override >= 0.0 else randf()
+	if alignment < (0.18 if aggressive else 0.38) and (not aggressive or speed < 1.0):
+		return false
 	if roll < foul_risk:
 		var red_severity: float = 1.65 if aggressive and speed > 6.2 and alignment < 0.0 else (1.0 if aggressive else 0.85)
 		_register_foul(player, opponent, red_severity)
 		return true
-	if alignment < (0.18 if aggressive else 0.38):
-		return false
 	if roll < foul_risk + chance:
 		ball.set_carrier(player)
 		player.velocity += direction.normalized() * (1.5 if aggressive else 0.7)

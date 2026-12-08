@@ -70,6 +70,7 @@ var _dialogue_text: Label
 var _dialogue_choices_box: VBoxContainer
 var _outcome_panel: PanelContainer
 var _outcome_body: Label
+var _credits_panel: PanelContainer
 
 var _btn_perf: Button
 var _btn_adapt: Button
@@ -135,7 +136,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func is_modal_open() -> bool:
-	return _dialogue_panel.visible or _outcome_panel.visible or _dossier_panel.visible or _menu_panel.visible
+	return _dialogue_panel.visible or _outcome_panel.visible or _dossier_panel.visible or _menu_panel.visible or _credits_panel.visible
 
 func show_main_menu(can_continue: bool, unlocked_count: int = 0) -> void:
 	_hide_all_modals()
@@ -171,6 +172,10 @@ func show_settings_panel(from_menu: bool) -> void:
 	_hide_all_modals()
 	_settings_panel.set_meta(&"from_menu", from_menu)
 	_settings_panel.visible = true
+
+func show_credits() -> void:
+	_hide_all_modals()
+	_credits_panel.visible = true
 
 func show_dossier(signature: PlayerSignature, memory: CityMemory, factions: Dictionary) -> void:
 	_hide_all_modals()
@@ -363,6 +368,7 @@ func _hide_all_modals() -> void:
 	_dossier_panel.visible = false
 	_dialogue_panel.visible = false
 	_outcome_panel.visible = false
+	_credits_panel.visible = false
 
 func _apply_safe_areas() -> void:
 	if _root_margin == null:
@@ -528,6 +534,7 @@ func _build_layout() -> void:
 	_build_dossier_panel(_modal_center)
 	_build_dialogue_panel(_modal_center)
 	_build_outcome_panel(_modal_center)
+	_build_credits_panel(_modal_center)
 
 func _build_main_menu(parent: Control) -> void:
 	_menu_panel = _make_centered_panel(parent, 470.0)
@@ -550,6 +557,7 @@ func _build_main_menu(parent: Control) -> void:
 	vb.add_child(_continue_btn)
 	vb.add_child(_make_button("Arrancar noche (Nuevo)", func() -> void: start_new_game_requested.emit()))
 	vb.add_child(_make_button("Ajustes y controles", func() -> void: show_settings_panel(true)))
+	vb.add_child(_make_button("Créditos", func() -> void: show_credits()))
 	if OS.get_name() in ["Windows", "Linux", "macOS"]:
 		vb.add_child(_make_button("Salir", func() -> void: get_tree().quit()))
 
@@ -655,6 +663,23 @@ func _build_outcome_panel(parent: Control) -> void:
 	vb.add_child(_outcome_body)
 	vb.add_child(_make_button("Jugar otro camino", func() -> void: restart_requested.emit()))
 	vb.add_child(_make_button("Menú principal", func() -> void: quit_to_menu_requested.emit()))
+
+func _build_credits_panel(parent: Control) -> void:
+	_credits_panel = _make_centered_panel(parent, 540.0)
+	var vb: VBoxContainer = VBoxContainer.new()
+	_credits_panel.add_child(vb)
+	var title: Label = _make_label(20, Color("#d8a34b"))
+	title.text = "BARRAS // CRÉDITOS"
+	var body: Label = _make_label(14, Color("#f2e8d5"))
+	body.text = "Una aventura de barrio hecha para jugarse offline.\n\nDirección y código: BARRAS Team\nDiseño narrativo: historias de esquina, fútbol y memoria\nTecnología: Godot 4.7.2 · render Compatibility\n\nSin cuentas. Sin telemetría. Sin servicios externos."
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(title)
+	vb.add_child(body)
+	vb.add_child(_make_button("Volver al menú", func() -> void:
+		var saved: Dictionary = SaveSystem.load_data()
+		var unlocked_arr: Array = saved.get("unlocked_endings", []) as Array
+		show_main_menu(SaveSystem.has_checkpoint(), unlocked_arr.size())
+	))
 
 func _arm_rebind(action_name: StringName, btn: Button) -> void:
 	_waiting_rebind = action_name

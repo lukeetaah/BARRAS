@@ -20,6 +20,7 @@ const WORLD_SCRIPT: Script = preload("res://scripts/world/neighborhood_builder.g
 const CONTROLS_SCRIPT: Script = preload("res://scripts/ui/mobile_controls.gd")
 const HUD_SCRIPT: Script = preload("res://scripts/ui/hud_overlay.gd")
 const FOOTBALL_SCRIPT: Script = preload("res://scripts/football/football_match.gd")
+const INTRO_SCRIPT: Script = preload("res://scripts/ui/narrative_intro.gd")
 
 var input_router: InputRouter
 var performance_profile: PerformanceProfile
@@ -52,6 +53,8 @@ var _boss_enemy: EnemyController
 var _older_brother_enemy: EnemyController
 var _last_district_id: StringName = StringName()
 var _football_match: Node
+var _narrative_intro: Node
+var _hud_refresh_timer: float = 0.0
 
 func _ready() -> void:
 	factions = GAME_STATE_SCRIPT.build_factions()
@@ -121,6 +124,15 @@ func _process(delta: float) -> void:
 				audio_fx.play_sfx(&"clue")
 
 	player.in_shadow_alcove = world_builder.is_in_shadow_alcove(player.global_position, city_memory.breaker_cut)
+	_update_neighborhood_route()
+	_update_story_waypoint()
+	_hud_refresh_timer -= delta
+	if _hud_refresh_timer > 0.0:
+		return
+	_hud_refresh_timer = 0.05
+	_refresh_world_hud()
+
+func _refresh_world_hud() -> void:
 	var nearest: Dictionary = world_builder.get_nearest_interactable(player.global_position, 2.6)
 	var near_car: DrivableCar = world_builder.get_nearest_car(player.global_position, 3.3) if player.active_car == null else null
 	var takedown_enemy: EnemyController = _find_takedown_enemy() if player.active_car == null else null
@@ -150,9 +162,6 @@ func _process(delta: float) -> void:
 
 	if mobile_controls != null:
 		mobile_controls.set_interact_prompt(touch_label)
-
-	_update_neighborhood_route()
-	_update_story_waypoint()
 
 	var dist_info: Dictionary = world_builder.get_district_info(player.global_position)
 	var dist_id: StringName = dist_info["id"] as StringName
@@ -272,6 +281,22 @@ func _enter_main_menu() -> void:
 	hud.show_main_menu(SAVE_SCRIPT.has_checkpoint(), unlocked.size())
 
 func _start_new_run() -> void:
+	_show_narrative_intro()
+
+func _show_narrative_intro() -> void:
+	if _narrative_intro != null and is_instance_valid(_narrative_intro):
+		return
+	_narrative_intro = INTRO_SCRIPT.new() as Node
+	add_child(_narrative_intro)
+	_narrative_intro.completed.connect(_on_narrative_intro_completed)
+	get_tree().paused = true
+	_narrative_intro.call("start")
+
+func _on_narrative_intro_completed() -> void:
+	get_tree().paused = false
+	if _narrative_intro != null and is_instance_valid(_narrative_intro):
+		_narrative_intro.queue_free()
+	_narrative_intro = null
 	var fresh: Dictionary = SAVE_SCRIPT.default_data()
 	_save_data["checkpoint"] = fresh["checkpoint"]
 	_save_data["player_signature"] = fresh["player_signature"]

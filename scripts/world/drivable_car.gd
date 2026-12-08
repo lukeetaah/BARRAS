@@ -14,6 +14,8 @@ const BRAKE_DECEL: float = 30.0
 const COAST_DECEL: float = 10.0
 const TURN_SPEED: float = 2.65
 const GRAVITY: float = 24.0
+const WHEEL_RADIUS: float = 0.31
+const MAX_STEER_ANGLE: float = 0.42
 
 var is_occupied: bool = false
 var _forward_speed: float = 0.0
@@ -23,6 +25,8 @@ var _head_mat: StandardMaterial3D
 var _tail_mat: StandardMaterial3D
 var _tire_mat: StandardMaterial3D
 var _wheels: Array[MeshInstance3D] = []
+var _wheel_pivots: Array[Node3D] = []
+var _front_wheel_pivots: Array[Node3D] = []
 
 func build_car(body_color: Color) -> void:
 	collision_layer = 1
@@ -64,6 +68,10 @@ func build_car(body_color: Color) -> void:
 
 	for wx: float in [-1.25, 1.28]:
 		for wz: float in [-0.82, 0.82]:
+			var wheel_pivot: Node3D = Node3D.new()
+			wheel_pivot.name = "FrontWheelPivot" if wx > 0.0 else "RearWheelPivot"
+			wheel_pivot.position = Vector3(wx, 0.31, wz)
+			add_child(wheel_pivot)
 			var tire: MeshInstance3D = MeshInstance3D.new()
 			var t_cyl: CylinderMesh = CylinderMesh.new()
 			t_cyl.top_radius = 0.31
@@ -71,11 +79,14 @@ func build_car(body_color: Color) -> void:
 			t_cyl.height = 0.22
 			t_cyl.radial_segments = 14
 			tire.mesh = t_cyl
-			tire.position = Vector3(wx, 0.31, wz)
+			tire.position = Vector3.ZERO
 			tire.rotation.x = PI * 0.5
 			tire.material_override = _tire_mat
-			add_child(tire)
+			wheel_pivot.add_child(tire)
 			_wheels.append(tire)
+			_wheel_pivots.append(wheel_pivot)
+			if wx > 0.0:
+				_front_wheel_pivots.append(wheel_pivot)
 
 func drive_step(throttle: float, steer: float, handbrake: bool, delta: float, enemies: Array) -> void:
 	if not is_on_floor():
@@ -104,9 +115,14 @@ func drive_step(throttle: float, steer: float, handbrake: bool, delta: float, en
 	velocity.z = fwd.z * _forward_speed
 	move_and_slide()
 
-	# Spin wheels visually
+	# Roll around the actual axle. The sign follows forward/reverse motion and
+	# the angular velocity is derived from v = omega * r.
+	var wheel_rotation_delta: float = (_forward_speed / WHEEL_RADIUS) * delta
 	for w: MeshInstance3D in _wheels:
-		w.rotation.z -= _forward_speed * delta * 2.2
+		w.rotate_object_local(Vector3.FORWARD, -wheel_rotation_delta)
+	for pivot: Node3D in _wheel_pivots:
+		var target_steer: float = steer * MAX_STEER_ANGLE if _front_wheel_pivots.has(pivot) else 0.0
+		pivot.rotation.y = lerp_angle(pivot.rotation.y, target_steer, 1.0 - exp(-delta * 14.0))
 
 	# Ram enemies cleanly at speed
 	if absf(_forward_speed) >= 5.5:

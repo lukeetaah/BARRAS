@@ -16,6 +16,10 @@ func _run() -> void:
 	_assert(game_root.get("hud") != null, "La aventura debe construir su HUD narrativo")
 	_assert(game_root.get("world_builder") != null, "La aventura debe construir el barrio")
 	game_root.call("_start_new_run")
+	await process_frame
+	var intro: Node = game_root.get("_narrative_intro") as Node
+	_assert(intro != null, "Un capítulo nuevo debe mostrar la apertura narrativa")
+	intro.call("_complete")
 	for _j: int in range(12):
 		await process_frame
 	var player: Node3D = game_root.get("player") as Node3D

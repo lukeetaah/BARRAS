@@ -47,6 +47,8 @@ var waypoint_beacon: MeshInstance3D
 
 var _bob_pickups: Array[Node3D] = []
 var _anim_t: float = 0.0
+var _ambient_accumulator: float = 0.0
+var _last_traffic_cycle: int = -1
 
 func build_world(camera_rig: CameraRig, perf_profile: PerformanceProfile) -> void:
 	_mat_lib = MAT_LIB_SCRIPT.new() as PortenoMaterials
@@ -77,6 +79,11 @@ func _process(delta: float) -> void:
 		drum_light_b.light_energy = 3.4 + cos(_anim_t * 11.5) * 0.45
 	if waypoint_beacon != null and waypoint_beacon.visible:
 		waypoint_beacon.rotation.y = 0.0
+	_ambient_accumulator += delta
+	if _ambient_accumulator < 0.033:
+		return
+	var ambient_delta: float = _ambient_accumulator
+	_ambient_accumulator = 0.0
 
 	# Animate living neighborhood pedestrians along sidewalks
 	for ped: Dictionary in _pedestrians:
@@ -86,7 +93,7 @@ func _process(delta: float) -> void:
 		var p_a: Vector3 = ped["a"] as Vector3
 		var p_b: Vector3 = ped["b"] as Vector3
 		var spd: float = float(ped["speed"])
-		var phase: float = float(ped["phase"]) + delta * spd
+		var phase: float = float(ped["phase"]) + ambient_delta * spd
 		ped["phase"] = phase
 		var t: float = pingpong(phase, 1.0)
 		var next_pos: Vector3 = p_a.lerp(p_b, t)
@@ -95,7 +102,7 @@ func _process(delta: float) -> void:
 		if dir.length_squared() > 0.0001:
 			rig.rotation.y = atan2(dir.x, dir.z)
 		rig.position = next_pos
-		rig.update_pose(HumanoidRig.Pose.MOVE, 0.55, delta)
+		rig.update_pose(HumanoidRig.Pose.MOVE, 0.55, ambient_delta)
 
 	# Civilian children remain inside the pitch activity and never enter combat logic.
 	for kid: Dictionary in _pitch_kids:
@@ -104,7 +111,7 @@ func _process(delta: float) -> void:
 			continue
 		var k_a: Vector3 = kid["a"] as Vector3
 		var k_b: Vector3 = kid["b"] as Vector3
-		var k_phase: float = float(kid["phase"]) + delta * float(kid["speed"])
+		var k_phase: float = float(kid["phase"]) + ambient_delta * float(kid["speed"])
 		kid["phase"] = k_phase
 		var k_t: float = pingpong(k_phase, 1.0)
 		var k_next: Vector3 = k_a.lerp(k_b, k_t)
@@ -113,25 +120,27 @@ func _process(delta: float) -> void:
 		if k_dir.length_squared() > 0.0001:
 			kid_rig.rotation.y = atan2(k_dir.x, k_dir.z)
 		kid_rig.position = k_next
-		kid_rig.update_pose(HumanoidRig.Pose.MOVE, 0.42, delta)
+		kid_rig.update_pose(HumanoidRig.Pose.MOVE, 0.42, ambient_delta)
 		var ball: Node3D = kid["ball"] as Node3D
 		if is_instance_valid(ball):
 			ball.position = k_next + Vector3(sin(k_phase * 4.0) * 0.6, 0.20 + absf(sin(k_phase * 4.0)) * 0.10, cos(k_phase * 3.0) * 0.4)
-			ball.rotation.x += delta * 3.5
-			ball.rotation.z += delta * 2.8
+			ball.rotation.x += ambient_delta * 3.5
+			ball.rotation.z += ambient_delta * 2.8
 
 	# Cycle street traffic lights every 6 seconds
 	var cycle: int = int(_anim_t / 6.0) % 3
-	for tl: Dictionary in _traffic_lights:
-		var r_bulb: MeshInstance3D = tl["red"] as MeshInstance3D
-		var y_bulb: MeshInstance3D = tl["amber"] as MeshInstance3D
-		var g_bulb: MeshInstance3D = tl["green"] as MeshInstance3D
-		if is_instance_valid(r_bulb):
-			r_bulb.visible = (cycle == 0)
-		if is_instance_valid(y_bulb):
-			y_bulb.visible = (cycle == 1)
-		if is_instance_valid(g_bulb):
-			g_bulb.visible = (cycle == 2)
+	if cycle != _last_traffic_cycle:
+		_last_traffic_cycle = cycle
+		for tl: Dictionary in _traffic_lights:
+			var r_bulb: MeshInstance3D = tl["red"] as MeshInstance3D
+			var y_bulb: MeshInstance3D = tl["amber"] as MeshInstance3D
+			var g_bulb: MeshInstance3D = tl["green"] as MeshInstance3D
+			if is_instance_valid(r_bulb):
+				r_bulb.visible = (cycle == 0)
+			if is_instance_valid(y_bulb):
+				y_bulb.visible = (cycle == 1)
+			if is_instance_valid(g_bulb):
+				g_bulb.visible = (cycle == 2)
 
 func get_district_info(pos: Vector3) -> Dictionary:
 	if pos.x < -12.0:
