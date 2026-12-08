@@ -5,6 +5,7 @@ extends Node3D
 const GAME_STATE_SCRIPT: Script = preload("res://scripts/core/game_state.gd")
 const INPUT_SCRIPT: Script = preload("res://scripts/core/input_router.gd")
 const PROFILE_SCRIPT: Script = preload("res://scripts/core/performance_profile.gd")
+const WATERCOLOR_SCRIPT: Script = preload("res://scripts/core/watercolor_treatment.gd")
 const SAVE_SCRIPT: Script = preload("res://scripts/core/save_system.gd")
 const CAMERA_SCRIPT: Script = preload("res://scripts/core/camera_rig.gd")
 const DIRECTOR_SCRIPT: Script = preload("res://scripts/core/combat_director.gd")
@@ -24,6 +25,7 @@ const INTRO_SCRIPT: Script = preload("res://scripts/ui/narrative_intro.gd")
 
 var input_router: InputRouter
 var performance_profile: PerformanceProfile
+var watercolor_treatment: CanvasLayer
 var camera_rig: CameraRig
 var combat_director: CombatDirector
 var vfx_pool: CombatVfxPool
@@ -212,6 +214,9 @@ func _build_core_nodes() -> void:
 
 	performance_profile = PROFILE_SCRIPT.new() as PerformanceProfile
 	add_child(performance_profile)
+	watercolor_treatment = WATERCOLOR_SCRIPT.new() as CanvasLayer
+	add_child(watercolor_treatment)
+	performance_profile.register_watercolor(watercolor_treatment)
 
 	camera_rig = CAMERA_SCRIPT.new() as CameraRig
 	add_child(camera_rig)
@@ -1074,6 +1079,11 @@ func _finish_vertical_slice(escaped: bool) -> void:
 			ending_id = "final_cruce"
 			ending_title = "FINAL 3/4 — LA CAMISETA PESA"
 			ending_desc = "La noche llegó a la final, pero el grupo salió más chico de lo que entró. Ganar o perder no contestó la pregunta que Nico trajo en el auto."
+	if city_memory.has_landmark(&"story_kiosk"):
+		if city_memory.kiosk_coffee_shared:
+			ending_desc += "\n\nDespués del último turno, la mesa de Don Beto tuvo un café menos frío. No arregló la noche, pero dejó una puerta abierta."
+		else:
+			ending_desc += "\n\nLa persiana del kiosco ya no guarda sola lo que pasó antes del apagón. Don Beto decidió que esta vez el barrio iba a tener testigos."
 
 	var unlocked: Array = _save_data.get("unlocked_endings", []) as Array
 	if not unlocked.has(ending_id):

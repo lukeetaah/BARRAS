@@ -19,6 +19,7 @@ var _sample_elapsed: float = 0.0
 var _overload_seconds: float = 0.0
 var _directional_light: DirectionalLight3D
 var _environment: Environment
+var _watercolor: CanvasLayer
 
 func _ready() -> void:
 	mode = Mode.BALANCED
@@ -30,6 +31,10 @@ func register_directional_light(light: DirectionalLight3D) -> void:
 
 func register_environment(env: Environment) -> void:
 	_environment = env
+	_apply_profile()
+
+func register_watercolor(treatment: CanvasLayer) -> void:
+	_watercolor = treatment
 	_apply_profile()
 
 func _process(delta: float) -> void:
@@ -151,7 +156,8 @@ func _apply_profile() -> void:
 		viewport.scaling_3d_scale = get_render_scale()
 		viewport.use_debanding = true
 		viewport.msaa_3d = Viewport.MSAA_2X if is_desktop and mode == Mode.HIGH else Viewport.MSAA_DISABLED
-		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if mode == Mode.ECO else Viewport.SCREEN_SPACE_AA_FXAA
+		var supports_screen_aa: bool = renderer in ["forward_plus", "mobile"]
+		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if supports_screen_aa and mode != Mode.ECO else Viewport.SCREEN_SPACE_AA_DISABLED
 
 	if _environment != null and is_instance_valid(_environment):
 		_environment.ssr_enabled = supports_scene_effects and mode == Mode.HIGH
@@ -177,3 +183,12 @@ func _apply_profile() -> void:
 				_directional_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 				_directional_light.directional_shadow_max_distance = 28.0
 				_directional_light.directional_shadow_blend_splits = false
+
+	if _watercolor != null and is_instance_valid(_watercolor):
+		match mode:
+			Mode.ECO:
+				_watercolor.call("set_strength", 0.0)
+			Mode.HIGH:
+				_watercolor.call("set_strength", 0.90)
+			_:
+				_watercolor.call("set_strength", 0.72)

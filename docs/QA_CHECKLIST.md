@@ -84,3 +84,12 @@ Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validaci�
 - [x] Publicación a producción `49fb477`; Static QA `48080197854` y Build & Export Godot 4.7.2 `48080197808` exitosos.
 - [x] `barras-chi.vercel.app`: raíz, HTML, JS, PCK y WASM responden HTTP 200; PCK publicado/local coinciden (451744 bytes, SHA-256 `E3921EA7FBF4180B2F5904E822A52AE53E308B273085DE2BD97F1E22C258753E`).
 - [ ] Interacción visual manual en navegador y evaluación de la suavidad en hardware real aún pendientes.
+
+## Acabado pictórico y eco de historia — 2026-12-08
+
+- [x] Shader CanvasItem tipado/importado en Godot 4.7.2 Compatibility; veladura sin sampler de pantalla, copia de backbuffer ni assets externos.
+- [x] Smoke narrativo confirma filtro activo en BALANCED, desactivado en ECO y la decisión de Don Beto visible en el epílogo.
+- [x] Smokes de cámara, historia, fútbol y vehículos pasan con la nueva capa; Static QA local: 34 scripts GDScript, 13 documentos, 2 escenas y 8 facciones; 0 errores.
+- [x] Comparativa headless 241 muestras por estado, con BALANCED al 72%: capa visible media de proceso 1.799 ms / p95 2.022 ms; capa apagada 1.590 ms / p95 1.630 ms; memoria estática ~57.2 MB. El overhead medido fue ~0.21 ms promedio en este runner; no mide costo GPU ni sustituye hardware/navegador.
+- [x] Export Web regenerado con Godot 4.7.2; `web/index.pck` mide 454816 bytes, SHA-256 `B7C9BEA2A7829B1106D8146B518FBAF6C1935A376D95BD30A3E081D49BBED975`; tamaño declarado en HTML correcto.
+- [ ] CI, verificación de producción, inspección visual manual y costo GPU en hardware/browser pendientes.

@@ -15,6 +15,13 @@ func _run() -> void:
 		await process_frame
 	_assert(game_root.get("hud") != null, "La aventura debe construir su HUD narrativo")
 	_assert(game_root.get("world_builder") != null, "La aventura debe construir el barrio")
+	var profile: Node = game_root.get("performance_profile") as Node
+	var watercolor: CanvasLayer = game_root.get("watercolor_treatment") as CanvasLayer
+	_assert(watercolor != null, "La escena debe montar el filtro pictórico una sola vez")
+	profile.call("set_mode", 0)
+	_assert(not bool((watercolor.get("_surface") as Control).visible), "El perfil ECO debe eliminar por completo el pase de pantalla")
+	profile.call("set_mode", 1)
+	_assert(bool((watercolor.get("_surface") as Control).visible), "El perfil equilibrado debe activar el acabado acuarelado")
 	game_root.call("_start_new_run")
 	await process_frame
 	var intro: Node = game_root.get("_narrative_intro") as Node
@@ -70,6 +77,8 @@ func _run() -> void:
 	_assert(bool(memory.get("pitch_scene_seen")), "El partido final debe quedar registrado en la memoria del barrio")
 	_assert(String(memory.get("final_match_result")) == "draw", "El resultado del partido final debe persistir en la memoria")
 	_assert(hud.call("is_modal_open"), "Después del partido debe aparecer la pantalla de cierre")
+	var epilogue: Label = hud.get("_outcome_body") as Label
+	_assert(epilogue.text.contains("café menos frío"), "La decisión de Don Beto debe reaparecer en el epílogo")
 	game_root.call("_enter_main_menu")
 	_assert(hud.call("is_modal_open"), "Volver desde el partido debe mostrar un único menú")
 	game_root.call("_start_new_run")
