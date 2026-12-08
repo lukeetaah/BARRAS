@@ -124,4 +124,5 @@ Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validaci�
 
 - [x] Captura del motor Godot 4.7.2 Compatibility a 1280×720: el inicio muestra la calzada y el kiosco sobre la ruta; no queda frente a la pared de la estación. Se redujeron cabina y diálogo en pantalla.
 - [x] `work/qa_story_smoke.gd` comprueba el punto de inicio sobre la calle y que al avanzar se sale del auto en el kiosco.
+- [x] Static QA `48114222671`, build/export Godot 4.7.2 `48114222679`; producción devuelve HTTP 200 en raíz, HTML, JS, WASM y PCK. PCK servido/local: 466760 bytes, SHA-256 `FCA8B2B7D57445D40B7FE321AC5CC2C4ED3033077FF78BBFC8D13633E94463FC`.
 - [ ] Firefox/Web y comprobación interactiva real siguen pendientes; esta captura se tomó con Godot nativo en Intel UHD 620, no en navegador.
