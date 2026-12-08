@@ -21,6 +21,7 @@
 - [x] Producción tras `5ff0130`: `/` y `/web/index.html` incluyen el guard; HTML, JS, PCK y WASM responden HTTP 200. CI Static QA `47743492509` y build/export Godot `47743492445` exitosos.
 - [x] Producción tras `938e5db`: raíz, HTML, JS, PCK y WASM responden HTTP 200; el PCK servido (433932 bytes) coincide con `web/index.pck` (SHA-256 `A5F5B2EC6D6F206789B0CE2ED95311966AFF37EC9BEC55E2A68C3B2D79959AFB`). CI Static QA y build/export Godot 4.7.2 concluyeron exitosos; navegador interactivo no disponible en esta sesión.
 - [x] Producción tras `ca8d7dd`: la raíz narrativa, HTML, JS, PCK y WASM responden HTTP 200; el PCK servido (436412 bytes) coincide con `web/index.pck` (SHA-256 `DD27E6402B5C5E4938570E971A6A1667A602E9460EC80EADA199832A2A8D9553`). CI Static QA y build/export Godot 4.7.2 concluyeron exitosos.
+- [x] Producción tras `8ab4d73`: raíz, `/web/index.html`, `/web/index.pck` y `/web/index.wasm` responden HTTP 200; el PCK servido (445376 bytes) coincide con `web/index.pck` (SHA-256 `2FD93DB8C0A04F2C03E25473E6EC294C90B7A26CB62053EF1ABE3979FF848B32`). CI Static QA y Build & Export Godot 4.7.2 `48066130331` concluyeron exitosos.
 - [x] No hay permisos Android de Internet ni archivos de servicios externos agregados.
 - [x] `scenes/main.tscn` referencia la escena de fútbol y sus recursos existen.
 
@@ -61,4 +62,4 @@
 
 ## Estado de entorno
 
-Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validación. Importación, arranque, benchmark headless, smoke 5v5 y exportación Web local terminaron con código 0; CI run `47722828435` finalizó correctamente. Chrome headless sobre producción mostró el menú del club y no registró errores JavaScript. Quedan pendientes Edge/Firefox/Android físicos, interacción manual en navegador y benchmark en hardware real.
+Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validación. Importación, arranque, benchmark headless, smoke 5v5, smoke narrativo, smoke de vehículos y exportación Web local terminaron con código 0; CI Build & Export `48066130331` y Static QA para `8ab4d73` finalizaron correctamente. Producción entrega el mismo PCK que la fuente y las rutas Web críticas responden HTTP 200. Quedan pendientes Edge/Firefox/Android físicos, interacción manual en navegador y benchmark en hardware real.
