@@ -26,3 +26,15 @@ No hay muestras: el entorno auditado al 2026-12-02 no dispone de Godot 4.7.2, An
 ## Criterio de decisión
 
 Elegir la configuración que entregue mejor frame pacing sostenido (p95/p99 más bajos y estables), menor calentamiento y mayor compatibilidad de hardware sin perder legibilidad artística. Documentar la elección final en `docs/DECISIONS.md` y `docs/TECHNICAL_ARCHITECTURE.md`.
+
+## ARE — medición adicional de la fase de prototipo
+
+`scenes/are_demo.tscn` agrega una carga de campo de glifos, no una conversión de framebuffer. La comparación debe separar el costo de extracción/selección del costo de composición GPU:
+
+1. Ejecutar `work/qa_are_smoke.gd` con Godot 4.7.2 antes de medir.
+2. Repetir la demo con `ULTRA`, `BALANCED`, `ECO` y `MOBILE`, manteniendo la misma escena, cámara y duración.
+3. Registrar resolución de grilla, celdas activas, celdas actualizadas, instancias, tiempo de extracción, tiempo de selección, `TIME_PROCESS`, memoria estática y frame time p95/p99.
+4. Comparar contra la escena 3D de referencia sólo como relación de costo; no declarar que el renderer ASCII es más eficiente por definición.
+5. Probar en WebGL 2 y dispositivos reales antes de afirmar compatibilidad, estabilidad térmica o recuperación de contexto.
+
+La escena no modifica `main.tscn`, la física ni los smokes del partido. Una salida visualmente atractiva sin frame pacing estable no habilita la integración.

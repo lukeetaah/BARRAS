@@ -126,3 +126,13 @@ Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validaci�
 - [x] `work/qa_story_smoke.gd` comprueba el punto de inicio sobre la calle y que al avanzar se sale del auto en el kiosco.
 - [x] Static QA `48114222671`, build/export Godot 4.7.2 `48114222679`; producción devuelve HTTP 200 en raíz, HTML, JS, WASM y PCK. PCK servido/local: 466760 bytes, SHA-256 `FCA8B2B7D57445D40B7FE321AC5CC2C4ED3033077FF78BBFC8D13633E94463FC`.
 - [ ] Firefox/Web y comprobación interactiva real siguen pendientes; esta captura se tomó con Godot nativo en Intel UHD 620, no en navegador.
+
+## ASCII Reality Engine — puerta de prototipo
+
+- [x] Auditoría inicial y matriz `CONSERVAR / ADAPTAR / REEMPLAZAR` registradas en `docs/ASCII_REALITY_ENGINE.md`.
+- [x] Decisión de usar ARE como renderer opt-in de glifos, no como filtro ASCII, registrada en `docs/DECISIONS.md`.
+- [x] Crear `scenes/are_demo.tscn`, shader de campo, atlas ASCII local y módulos tipados de buffer/renderer.
+- [ ] Demostrar pelota, plano, figura, profundidad, luz, sombra, materiales y cámara con salida exclusivamente de caracteres en Godot/Web.
+- [x] Agregar `work/qa_are_smoke.gd` y su ejecución al workflow de Godot 4.7.2; falta ejecutarlo en un entorno con el motor instalado.
+- [ ] Medir perfiles `ULTRA`, `BALANCED`, `ECO` y `MOBILE`, incluyendo frame time p95/p99, memoria, instancias y celdas actualizadas.
+- [ ] Ejecutar la demo en Godot 4.7.2, WebGL 2 y dispositivos reales disponibles; no inferir GPU, estabilidad térmica o recuperación de contexto desde el smoke headless.

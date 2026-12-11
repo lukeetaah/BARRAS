@@ -29,3 +29,9 @@ La exportación Web usa Compatibility/WebGL 2 como renderer principal. Los mater
 ## Red: límite explícito
 
 El pedido original propone WebRTC/WebSocket. La regla local de este checkout exige funcionamiento 100% offline y prohíbe servicios de red, por lo que no se agrega señalización ni transporte P2P. La futura implementación deberá registrarse en `DECISIONS.md` y cambiar formalmente esa restricción antes de introducir permisos, servidores o dependencias externas.
+
+## ASCII Reality Engine (diseño experimental)
+
+La auditoría y arquitectura del renderer basado en caracteres viven en [`docs/ASCII_REALITY_ENGINE.md`](ASCII_REALITY_ENGINE.md). ARE es un renderer opt-in, desacoplado de `FootballMatch`, y no reemplaza todavía la escena principal.
+
+La decisión inicial combina un campo compacto de profundidad/material/iluminación con un atlas de glifos e instancing GPU compatible con WebGL 2. La conversión de un framebuffer 3D a ASCII queda sólo como referencia de benchmark: no es la representación final del producto. La simulación, la entrada, la física y el balance continúan siendo autoridades independientes de la densidad visual.

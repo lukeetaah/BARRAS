@@ -37,6 +37,7 @@ Los sistemas urbanos y de personajes existentes se conservan para reutilización
 
 - [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) — núcleo futbolístico y alcance.
 - [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITECTURE.md) — módulos y límites.
+- [docs/ASCII_REALITY_ENGINE.md](docs/ASCII_REALITY_ENGINE.md) — auditoría y arquitectura del renderer experimental basado en caracteres.
 - [docs/ART_BIBLE.md](docs/ART_BIBLE.md) — cancha, paleta y presupuesto visual.
 - [docs/QA_CHECKLIST.md](docs/QA_CHECKLIST.md) — pruebas ejecutables y pendientes.
 - [docs/AUDIT_LOG.md](docs/AUDIT_LOG.md) — hallazgos y estado.

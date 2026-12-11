@@ -21,11 +21,13 @@ on:
       - "icon.svg"
       - "scenes/**"
       - "scripts/**"
+      - "shaders/**"
       - "data/maps/**"
       - "docs/**"
       - "work/qa_football_smoke.gd"
       - "work/qa_story_smoke.gd"
       - "work/qa_vehicle_smoke.gd"
+      - "work/qa_are_smoke.gd"
       - "work/profile_story.gd"
       - "work/prepare_web_export.py"
       - "work/build_barracas_map.py"
@@ -114,7 +116,8 @@ jobs:
           timeout 120s ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://work/qa_football_smoke.gd 2>&1 | tee godot_football_qa.log
           timeout 120s ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://work/qa_story_smoke.gd 2>&1 | tee godot_story_qa.log
           timeout 120s ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://work/qa_vehicle_smoke.gd 2>&1 | tee godot_vehicle_qa.log
-          if grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed to load script|FOOTBALL SMOKE QA FAILED|BARRAS STORY SMOKE FAILED|BARRAS VEHICLE SMOKE FAILED" godot_import.log godot_boot.log godot_bench.log godot_football_qa.log godot_story_qa.log godot_vehicle_qa.log; then
+          timeout 120s ~/godot-bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --script res://work/qa_are_smoke.gd 2>&1 | tee godot_are_qa.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed to load script|FOOTBALL SMOKE QA FAILED|BARRAS STORY SMOKE FAILED|BARRAS VEHICLE SMOKE FAILED|BARRAS ARE SMOKE FAILED" godot_import.log godot_boot.log godot_bench.log godot_football_qa.log godot_story_qa.log godot_vehicle_qa.log godot_are_qa.log; then
             echo "Godot 4.7.2 reported script/parse errors!"
             exit 1
           fi
