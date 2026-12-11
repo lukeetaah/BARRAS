@@ -1,8 +1,14 @@
 class_name FootballMatch
 extends Node3D
 
+const LOADING_TRACKER_SCRIPT: Script = preload("res://scripts/core/loading_tracker.gd")
+
 signal exit_to_menu
+## Deprecated compatibility signal. Loading UI now consumes loading_stage_changed.
 signal loading_progress(progress: float, detail: String)
+signal loading_stage_changed(stage_id: StringName, state: StringName, stage_number: int, stage_total: int, detail: String, elapsed_ms: float)
+signal loading_warning(stage_id: StringName, detail: String, elapsed_ms: float)
+signal loading_failed(stage_id: StringName, detail: String, elapsed_ms: float)
 signal match_ready
 
 const FIELD_LENGTH: float = 24.0
@@ -14,6 +20,24 @@ const PLAYER_PICK_COLLISION_MASK: int = 4
 const MANUAL_SELECTION_HOLD: float = 0.85
 const AUTO_DEFENSE_SELECTION_INTERVAL: float = 0.34
 const BALL_OUT_MARGIN: float = 0.28
+const LOADING_STAGE_IDS: Array[StringName] = [
+	&"environment",
+	&"controls_audio",
+	&"pitch",
+	&"teams",
+	&"ball_camera",
+	&"hud_kickoff",
+	&"readiness",
+]
+const LOADING_STAGE_LABELS: Dictionary = {
+	&"environment": "Contexto de cancha",
+	&"controls_audio": "Controles y audio",
+	&"pitch": "Escenario y colisiones",
+	&"teams": "Planteles y visuales",
+	&"ball_camera": "Pelota y cámara",
+	&"hud_kickoff": "HUD y saque",
+	&"readiness": "Verificación de inicio",
+}
 
 static var _shared_materials: Dictionary = {}
 static var _web_character_materials: Dictionary = {}
@@ -52,6 +76,7 @@ var _mobile_shield_hold_remaining: float = 0.0
 var _mobile_shield_hold_candidate: bool = false
 var _mobile_shield_activated: bool = false
 var _tactic_index: int = 0
+var loading_tracker: LoadingTracker
 const TACTIC_NAMES: Array[String] = ["EQUILIBRIO", "PRESION ALTA", "CONTRAATAQUE"]
 var _user_profile: Dictionary = {
 	"name": "Los del Puente",
@@ -89,9 +114,16 @@ static func make_web_character_material(color: Color, roughness: float, surface_
 	return material
 
 func _ready() -> void:
+	loading_tracker = LOADING_TRACKER_SCRIPT.new() as LoadingTracker
+	loading_tracker.configure(LOADING_STAGE_IDS, LOADING_STAGE_LABELS)
+	loading_tracker.stage_changed.connect(_on_loading_stage_changed)
+	loading_tracker.warning.connect(_on_loading_warning)
+	loading_tracker.failed.connect(_on_loading_failed)
+	_loading_stage_begin(&"environment", "Construyendo la iluminación base")
 	_build_environment()
-	loading_progress.emit(0.12, "Luz de cancha y noche de club")
+	_loading_stage_complete(&"environment", "Iluminación base lista")
 	await get_tree().process_frame
+	_loading_stage_begin(&"controls_audio", "Conectando teclado, mouse, gamepad y audio")
 	input_router = FootballInputRouter.new()
 	add_child(input_router)
 	input_router.action_pressed.connect(_on_action_pressed)
@@ -101,16 +133,22 @@ func _ready() -> void:
 	audio = ProceduralAudio.new()
 	audio.name = "AudioDelPartido"
 	add_child(audio)
-	_build_pitch()
-	loading_progress.emit(0.36, "Trazando líneas y preparando el campo")
+	_loading_stage_complete(&"controls_audio", "Entrada y audio listos")
 	await get_tree().process_frame
-	_build_teams()
-	loading_progress.emit(0.62, "Convocando los dos planteles")
+	_loading_stage_begin(&"pitch", "Construyendo superficie, líneas y arcos")
+	await _build_pitch()
+	_loading_stage_complete(&"pitch", "Escenario y colisiones listas")
 	await get_tree().process_frame
+	_loading_stage_begin(&"teams", "Creando diez jugadores y sus visuales")
+	await _build_teams()
+	_loading_stage_complete(&"teams", "Dos planteles listos")
+	await get_tree().process_frame
+	_loading_stage_begin(&"ball_camera", "Preparando pelota, cámara y lectura del campo")
 	_build_ball()
 	_build_camera()
-	loading_progress.emit(0.82, "Ajustando cámara, pelota y tribunas")
+	_loading_stage_complete(&"ball_camera", "Pelota y cámara listas")
 	await get_tree().process_frame
+	_loading_stage_begin(&"hud_kickoff", "Montando HUD, reglas y reanudación")
 	hud = FootballHud.new()
 	add_child(hud)
 	hud.restart_requested.connect(restart_match)
@@ -121,12 +159,58 @@ func _ready() -> void:
 	hud.pass_hold_ended.connect(_on_mobile_pass_hold_ended)
 	hud.shoot_requested.connect(_on_mobile_shoot)
 	hud.configure_team_names(teams[0].display_name, teams[1].display_name)
+	_loading_stage_complete(&"hud_kickoff", "HUD listo; preparando el saque")
+	await get_tree().process_frame
+	_loading_stage_begin(&"readiness", "Comprobando dependencias críticas")
 	_begin_kickoff(0)
-	loading_progress.emit(0.96, "Pitazo inicial en unos segundos")
+	if ball == null or camera_rig == null or hud == null or players.size() != 10:
+		_loading_stage_fail(&"readiness", "Falta una dependencia crítica del partido")
+		return
+	_loading_stage_complete(&"readiness", "El partido puede comenzar")
 	await get_tree().process_frame
 	match_ready.emit()
 
+func _loading_stage_begin(stage_id: StringName, detail: String) -> void:
+	if loading_tracker != null:
+		loading_tracker.begin_stage(stage_id, detail)
+
+func _loading_stage_complete(stage_id: StringName, detail: String) -> void:
+	if loading_tracker != null:
+		loading_tracker.complete_stage(stage_id, detail)
+
+func _loading_stage_update(detail: String) -> void:
+	if loading_tracker != null:
+		loading_tracker.update_stage(detail)
+
+func _loading_stage_fail(stage_id: StringName, detail: String) -> void:
+	if loading_tracker != null:
+		loading_tracker.fail_stage(stage_id, detail)
+
+func _on_loading_stage_changed(stage_id: StringName, state: StringName, stage_number: int, stage_total: int, detail: String, elapsed_ms: float) -> void:
+	loading_stage_changed.emit(stage_id, state, stage_number, stage_total, detail, elapsed_ms)
+	print("BARRAS loading stage=%s state=%s stage=%d/%d elapsed_ms=%.1f total_ms=%.1f" % [stage_id, state, stage_number, stage_total, elapsed_ms, loading_tracker.total_elapsed_ms()])
+
+func _on_loading_warning(stage_id: StringName, detail: String, elapsed_ms: float) -> void:
+	loading_warning.emit(stage_id, detail, elapsed_ms)
+	print("BARRAS loading warning stage=%s elapsed_ms=%.1f detail=%s" % [stage_id, elapsed_ms, detail])
+
+func _on_loading_failed(stage_id: StringName, detail: String, elapsed_ms: float) -> void:
+	loading_failed.emit(stage_id, detail, elapsed_ms)
+	push_error("BARRAS loading failed stage=%s elapsed_ms=%.1f detail=%s" % [stage_id, elapsed_ms, detail])
+
+func get_loading_diagnostics() -> Dictionary:
+	if loading_tracker == null:
+		return {}
+	return {
+		"stage_durations_ms": loading_tracker.stage_durations_ms.duplicate(true),
+		"total_elapsed_ms": loading_tracker.total_elapsed_ms(),
+		"completed_stages": loading_tracker.completed_count(),
+		"total_stages": loading_tracker.total_count(),
+	}
+
 func _process(delta: float) -> void:
+	if loading_tracker != null and not loading_tracker.is_complete():
+		loading_tracker.heartbeat()
 	if not match_running or camera_rig == null or camera_rig.camera == null or not camera_rig.camera.current:
 		if _hovered_player != null and is_instance_valid(_hovered_player):
 			_hovered_player.set_hovered(false)
@@ -693,6 +777,8 @@ func _build_teams() -> void:
 	for index: int in range(5):
 		_spawn_player(blue, index, blue_positions[index], index == 0, _role_from_profile(blue_roster[index], index), blue_roster[index])
 		_spawn_player(red, index, red_positions[index], index == 0, _role_from_profile(red_roster[index], index), red_roster[index])
+		_loading_stage_update("Jugadores creados: %d/10" % ((index + 1) * 2))
+		await get_tree().process_frame
 	selected_player = blue.players[3]
 	selected_player.set_controlled(true)
 
@@ -1071,6 +1157,8 @@ func _build_pitch() -> void:
 	var field: MeshInstance3D = _box("Cancha", Vector3(FIELD_LENGTH, 0.18, FIELD_WIDTH), Vector3(0.0, -0.09, 0.0), PortenoMaterials.make_football_pitch_material())
 	add_child(field)
 	_add_pitch_ground()
+	_loading_stage_update("Superficie y colisión base listas")
+	await get_tree().process_frame
 	_add_pitch_wear()
 	_add_line(Vector3(0.0, 0.01, 0.0), Vector3(0.08, 0.025, FIELD_WIDTH - 0.3))
 	_add_line(Vector3(-FIELD_LENGTH * 0.5 + 0.08, 0.01, 0.0), Vector3(0.08, 0.025, FIELD_WIDTH - 0.3))
@@ -1079,8 +1167,12 @@ func _build_pitch() -> void:
 	_add_line(Vector3(0.0, 0.01, FIELD_WIDTH * 0.5 - 0.08), Vector3(FIELD_LENGTH - 0.3, 0.025, 0.08))
 	_add_goal(-1.0)
 	_add_goal(1.0)
+	_loading_stage_update("Líneas y arcos listos")
+	await get_tree().process_frame
 	_add_side_wall(Vector3(0.0, 1.3, -7.65), Vector3(FIELD_LENGTH + 3.0, 2.6, 0.16))
 	_add_side_wall(Vector3(0.0, 1.3, 7.65), Vector3(FIELD_LENGTH + 3.0, 2.6, 0.16))
+	_loading_stage_update("Alambrado y límites listos")
+	await get_tree().process_frame
 	_add_stands()
 	_add_neighborhood_bench()
 

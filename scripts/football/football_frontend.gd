@@ -50,6 +50,7 @@ var _loading_stage: Label
 var _loading_detail: Label
 var _loading_bar: ProgressBar
 var _loading_pct: Label
+var _loading_retry_button: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -337,7 +338,7 @@ func _start_match() -> void:
 	_loading_root.visible = true
 	_menu_backdrop.visible = false
 	_menu_root.visible = false
-	_set_loading_progress(0.04, "Revisando el fixture del torneo")
+	_reset_loading_screen()
 	await get_tree().process_frame
 	var opponent_index: int = (_selected_team + 1) % _profiles.size()
 	_match = MATCH_SCRIPT.new() as Node
@@ -351,33 +352,52 @@ func _start_match() -> void:
 	opponent_profile["roster"] = opponent_indices.map(func(index: int) -> Dictionary: return NEIGHBORHOOD_PLAYERS[index].duplicate(true))
 	_match.call("configure_match", user_profile, opponent_profile)
 	_match.connect("exit_to_menu", _return_to_menu)
-	_match.connect("loading_progress", _set_loading_progress)
+	_match.connect("loading_stage_changed", _on_loading_stage_changed)
+	_match.connect("loading_warning", _on_loading_warning)
+	_match.connect("loading_failed", _on_loading_failed)
 	_match.connect("match_ready", _on_match_ready)
 	add_child(_match)
 
 func _on_match_ready() -> void:
-	_set_loading_progress(1.0, "Pelota al medio. El club está listo.")
-	await get_tree().create_timer(0.22).timeout
+	await get_tree().process_frame
 	_loading_root.visible = false
 
-func _set_loading_progress(progress: float, detail: String) -> void:
-	if _loading_bar == null:
-		return
-	_loading_bar.value = clampf(progress, 0.0, 1.0) * 100.0
-	_loading_pct.text = "%02d%%" % roundi(_loading_bar.value)
-	_loading_stage.text = _loading_stage_for_progress(progress)
-	_loading_detail.text = detail
+func _reset_loading_screen() -> void:
+	_loading_stage.text = "INICIANDO EL PARTIDO"
+	_loading_detail.text = "Esperando la primera etapa verificable..."
+	_loading_pct.text = "ETAPA 00/07"
+	_loading_bar.value = 0.0
+	_loading_retry_button.visible = false
 
-func _loading_stage_for_progress(progress: float) -> String:
-	if progress < 0.24:
-		return "PREPARANDO EL CLUB"
-	if progress < 0.48:
-		return "MARCANDO LA CANCHA"
-	if progress < 0.72:
-		return "LLAMANDO A LOS EQUIPOS"
-	if progress < 0.94:
-		return "AJUSTANDO PELOTA Y TRIBUNAS"
-	return "EL ÁRBITRO YA ESTÁ EN LA CANCHA"
+func _on_loading_stage_changed(stage_id: StringName, state: StringName, stage_number: int, stage_total: int, detail: String, elapsed_ms: float) -> void:
+	var completed: int = stage_number if state == &"completed" else maxi(0, stage_number - 1)
+	_loading_bar.value = float(completed) / float(maxi(1, stage_total)) * 100.0
+	_loading_pct.text = "ETAPA %02d/%02d" % [stage_number, stage_total]
+	_loading_stage.text = _loading_stage_label(stage_id) if state == &"started" else "COMPLETADA · %s" % _loading_stage_label(stage_id)
+	_loading_detail.text = detail
+	_loading_retry_button.visible = false
+	print("BARRAS frontend loading stage=%s state=%s elapsed_ms=%.1f" % [stage_id, state, elapsed_ms])
+
+func _on_loading_warning(stage_id: StringName, detail: String, elapsed_ms: float) -> void:
+	_loading_detail.text = "ATENCIÓN · %s · %.1fs" % [detail, elapsed_ms / 1000.0]
+	print("BARRAS frontend loading warning stage=%s elapsed_ms=%.1f" % [stage_id, elapsed_ms])
+
+func _on_loading_failed(stage_id: StringName, detail: String, elapsed_ms: float) -> void:
+	_loading_stage.text = "NO SE PUDO INICIAR"
+	_loading_detail.text = "%s · etapa %s · %.1fs" % [detail, stage_id, elapsed_ms / 1000.0]
+	_loading_retry_button.visible = true
+	_loading_retry_button.grab_focus()
+
+func _loading_stage_label(stage_id: StringName) -> String:
+	match stage_id:
+		&"environment": return "CONTEXTO DE CANCHA"
+		&"controls_audio": return "CONTROLES Y AUDIO"
+		&"pitch": return "ESCENARIO Y COLISIONES"
+		&"teams": return "PLANTELES Y VISUALES"
+		&"ball_camera": return "PELOTA Y CÁMARA"
+		&"hud_kickoff": return "HUD Y SAQUE"
+		&"readiness": return "VERIFICACIÓN DE INICIO"
+		_: return "INICIALIZACIÓN"
 
 func _return_to_menu() -> void:
 	if _match != null:
@@ -385,6 +405,7 @@ func _return_to_menu() -> void:
 		_match = null
 	if _loading_root != null:
 		_loading_root.visible = false
+		_loading_retry_button.visible = false
 	_menu_backdrop.visible = true
 	_menu_root.visible = true
 
@@ -405,8 +426,8 @@ func _build_loading_screen() -> void:
 	_loading_root.add_child(art)
 	var panel: Panel = Panel.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.position = Vector2(-290.0, -140.0)
-	panel.size = Vector2(580.0, 280.0)
+	panel.position = Vector2(-290.0, -165.0)
+	panel.size = Vector2(580.0, 330.0)
 	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.065, 0.075, 0.96), Color("#b9955b")))
 	_loading_root.add_child(panel)
 	var eyebrow: Label = _label("CLUB SOCIAL     ·     BUENOS AIRES", Vector2.ZERO, Vector2(492.0, 24.0), 12, Color("#e3b765"))
@@ -430,10 +451,17 @@ func _build_loading_screen() -> void:
 	_loading_pct = _label("04%", Vector2.ZERO, Vector2(62.0, 28.0), 14, Color("#e3b765"))
 	_center_on_viewport(_loading_pct, Rect2(Vector2(184.0, 35.0), Vector2(62.0, 28.0)))
 	_loading_root.add_child(_loading_pct)
-	var note: Label = _label("CANCHA · PLANTELES · PELOTA · SAQUE", Vector2.ZERO, Vector2(492.0, 24.0), 10, Color("#82928b"))
+	var note: Label = _label("ETAPAS REALES · SIN PORCENTAJE FICTICIO", Vector2.ZERO, Vector2(492.0, 24.0), 10, Color("#82928b"))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_center_on_viewport(note, Rect2(Vector2(-246.0, 94.0), Vector2(492.0, 24.0)))
+	_center_on_viewport(note, Rect2(Vector2(-246.0, 112.0), Vector2(492.0, 24.0)))
 	_loading_root.add_child(note)
+	_loading_retry_button = Button.new()
+	_loading_retry_button.text = "VOLVER AL MENÚ"
+	_loading_retry_button.add_theme_font_size_override("font_size", 12)
+	_loading_retry_button.visible = false
+	_loading_retry_button.pressed.connect(_return_to_menu)
+	_center_on_viewport(_loading_retry_button, Rect2(Vector2(-100.0, 140.0), Vector2(200.0, 34.0)))
+	_loading_root.add_child(_loading_retry_button)
 
 func _center_on_viewport(control: Control, offsets: Rect2) -> void:
 	control.anchor_left = 0.5

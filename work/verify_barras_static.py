@@ -230,6 +230,40 @@ def check_offline_barracas_map() -> list[str]:
     return errors
 
 
+def check_loading_system() -> list[str]:
+    errors = []
+    tracker = ROOT / "scripts/core/loading_tracker.gd"
+    match = ROOT / "scripts/football/football_match.gd"
+    frontend = ROOT / "scripts/football/football_frontend.gd"
+    prepare = ROOT / "work/prepare_web_export.py"
+    html = ROOT / "web/index.html"
+    smoke = ROOT / "work/qa_loading_smoke.gd"
+    required = [tracker, match, frontend, prepare, html, smoke]
+    if any(not path.is_file() for path in required):
+        return ["Loading System 2.0 files are incomplete"]
+    tracker_text = tracker.read_text(encoding="utf-8")
+    match_text = match.read_text(encoding="utf-8")
+    frontend_text = frontend.read_text(encoding="utf-8")
+    prepare_text = prepare.read_text(encoding="utf-8")
+    html_text = html.read_text(encoding="utf-8")
+    smoke_text = smoke.read_text(encoding="utf-8")
+    if "class_name LoadingTracker" not in tracker_text or "signal stage_changed" not in tracker_text:
+        errors.append("LoadingTracker must expose real stage diagnostics")
+    for needle in ("loading_stage_changed", "_loading_stage_begin", "_loading_stage_complete", "get_loading_diagnostics"):
+        if needle not in match_text:
+            errors.append(f"football_match.gd: missing loading hook '{needle}'")
+    if "_set_loading_progress" in frontend_text or "_loading_stage_for_progress" in frontend_text:
+        errors.append("football_frontend.gd must not use the legacy artificial progress mapping")
+    for needle in ("downloadProgress", "Math.min(current / total, 1)", "* 96", "INICIANDO EL MOTOR"):
+        if needle not in prepare_text or needle not in html_text:
+            errors.append(f"Web loader is missing honest initialization wiring '{needle}'")
+    if "statusProgress.value = current / total * 100" in html_text:
+        errors.append("Versioned Web loader must not expose raw download completion as 100%")
+    if "loading_stage_changed" not in smoke_text or "match_ready" not in smoke_text:
+        errors.append("Loading smoke must cover stage events and match_ready")
+    return errors
+
+
 def main() -> int:
     all_errors = (
         check_required_files()
@@ -241,6 +275,7 @@ def main() -> int:
         + check_faction_budgets()
         + check_attack_chains_and_ui()
         + check_offline_barracas_map()
+        + check_loading_system()
     )
     if all_errors:
         print("STATIC QA FAILED:")

@@ -234,10 +234,12 @@ const engine = new Engine(GODOT_CONFIG);
 		engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
-					statusProgress.value = current / total * 100;
+					const downloadRatio = Math.min(current / total, 1);
+					const downloadProgress = Math.floor(downloadRatio * 96);
+					statusProgress.value = downloadProgress;
 					statusProgress.max = 100;
-					loaderPercent.textContent = Math.floor(current / total * 100) + '%';
-					loaderDetail.textContent = 'DESCARGA LOCAL　·　PREPARANDO EL PARTIDO';
+					loaderPercent.textContent = downloadProgress + '%';
+					loaderDetail.textContent = downloadRatio >= 1 ? 'DESCARGA COMPLETA　·　INICIANDO EL MOTOR' : 'DESCARGA LOCAL　·　PREPARANDO EL PARTIDO';
 				} else {
 					statusProgress.removeAttribute('value');
 					statusProgress.removeAttribute('max');

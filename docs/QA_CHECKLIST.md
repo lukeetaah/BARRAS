@@ -136,3 +136,11 @@ Godot 4.7.2 y sus plantillas Web se instalaron temporalmente para esta validaci�
 - [x] Agregar `work/qa_are_smoke.gd` y su ejecución al workflow de Godot 4.7.2; falta ejecutarlo en un entorno con el motor instalado.
 - [ ] Medir perfiles `ULTRA`, `BALANCED`, `ECO` y `MOBILE`, incluyendo frame time p95/p99, memoria, instancias y celdas actualizadas.
 - [ ] Ejecutar la demo en Godot 4.7.2, WebGL 2 y dispositivos reales disponibles; no inferir GPU, estabilidad térmica o recuperación de contexto desde el smoke headless.
+
+## Loading System 2.0 — inicialización honesta
+
+- [x] El loader interno ya no usa porcentajes por temporizador: informa etapas reales y sólo completa la última etapa al emitir `match_ready`.
+- [x] `LoadingTracker` registra duración por etapa, tiempo total, advertencias de demora y errores locales sin telemetría.
+- [x] La exportación Web limita la descarga medible a 96% y muestra estado indeterminado mientras Godot inicializa el motor; no declara 100% durante esa transición.
+- [x] `work/qa_loading_smoke.gd` cubre orden de etapas, diagnóstico y condición de ready; queda pendiente ejecutarlo con Godot 4.7.2 real.
+- [ ] Repetir en primera visita, cacheada, conexión lenta, Chrome, Firefox, Safari y móvil; comprobar WebGL ausente, error de recurso y pérdida de contexto.

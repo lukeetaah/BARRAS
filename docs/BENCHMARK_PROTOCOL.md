@@ -38,3 +38,9 @@ Elegir la configuración que entregue mejor frame pacing sostenido (p95/p99 más
 5. Probar en WebGL 2 y dispositivos reales antes de afirmar compatibilidad, estabilidad térmica o recuperación de contexto.
 
 La escena no modifica `main.tscn`, la física ni los smokes del partido. Una salida visualmente atractiva sin frame pacing estable no habilita la integración.
+
+## Loading System 2.0 — medición de arranque
+
+El arranque del partido emite etapas verificables desde `FootballMatch` mediante `LoadingTracker`: contexto, controles/audio, escenario, planteles, pelota/cámara, HUD/saque y verificación final. El porcentaje interno no se calcula por tiempo estimado; la interfaz muestra el contador de etapas y un indicador indeterminado mientras la etapa actual sigue ejecutándose.
+
+La exportación Web separa descarga de inicialización: la descarga de archivos puede informar bytes, pero se detiene en 96%; el tramo restante se muestra como inicialización del motor hasta que el runtime toma el control. No se agrega Service Worker propio ni se permite cachear versiones obsoletas deliberadamente.

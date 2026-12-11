@@ -53,14 +53,20 @@ def prepare(path: Path) -> None:
     html = path.read_text(encoding="utf-8")
     html = html.replace('<html lang="en">', '<html lang="es-AR">', 1)
     html = html.replace("<title>BARRAS</title>", "<title>Barracas, invierno</title>", 1)
-    html, count = re.subn(r"\s*<div id=\"status\">.*?</div>\s*(?=\n\t\t<script src=\"index\.js\">)", "\n" + LOADER, html, count=1, flags=re.S)
-    if count != 1:
-        raise RuntimeError("Godot export did not contain its expected status loader")
-    html = html.replace("\t\t</style>", STYLE + "\n\t\t</style>", 1)
-    html = html.replace('\t\t<script src="index.js"></script>', CONTEXT_MENU_GUARD + '\t\t<script src="index.js"></script>', 1)
-    html = html.replace("const statusNotice = document.getElementById('status-notice');", "const statusNotice = document.getElementById('status-notice');\n\tconst loaderPercent = document.getElementById('loader-percent');\n\tconst loaderDetail = document.getElementById('loader-detail');", 1)
-    html = html.replace("statusProgress.value = current;\n\t\t\t\t\tstatusProgress.max = total;", "statusProgress.value = current / total * 100;\n\t\t\t\t\tstatusProgress.max = 100;\n\t\t\t\t\tloaderPercent.textContent = Math.floor(current / total * 100) + '%';\n\t\t\t\t\tloaderDetail.textContent = 'DESCARGA LOCAL　·　PREPARANDO EL PARTIDO';", 1)
-    html = html.replace("statusProgress.removeAttribute('value');\n\t\t\t\t\tstatusProgress.removeAttribute('max');", "statusProgress.removeAttribute('value');\n\t\t\t\t\tstatusProgress.removeAttribute('max');\n\t\t\t\t\tloaderPercent.textContent = '…';\n\t\t\t\t\tloaderDetail.textContent = 'INICIANDO EL MOTOR DEL PARTIDO';", 1)
+    already_prepared = 'id="status" aria-live="polite" aria-label="Llegada a Barracas"' in html
+    if not already_prepared:
+        html, count = re.subn(r"\s*<div id=\"status\">.*?</div>\s*(?=\n\t\t<script src=\"index\.js\">)", "\n" + LOADER, html, count=1, flags=re.S)
+        if count != 1:
+            raise RuntimeError("Godot export did not contain its expected status loader")
+    if "arrival-scene" not in html:
+        html = html.replace("\t\t</style>", STYLE + "\n\t\t</style>", 1)
+    if "addEventListener('contextmenu'" not in html:
+        html = html.replace('\t\t<script src="index.js"></script>', CONTEXT_MENU_GUARD + '\t\t<script src="index.js"></script>', 1)
+    if "const loaderPercent" not in html:
+        html = html.replace("const statusNotice = document.getElementById('status-notice');", "const statusNotice = document.getElementById('status-notice');\n\tconst loaderPercent = document.getElementById('loader-percent');\n\tconst loaderDetail = document.getElementById('loader-detail');", 1)
+    html = html.replace("statusProgress.value = current / total * 100;\n\t\t\t\t\tstatusProgress.max = 100;\n\t\t\t\t\tloaderPercent.textContent = Math.floor(current / total * 100) + '%';\n\t\t\t\t\tloaderDetail.textContent = 'DESCARGA LOCAL　·　PREPARANDO EL PARTIDO';", "const downloadRatio = Math.min(current / total, 1);\n\t\t\t\t\tconst downloadProgress = Math.floor(downloadRatio * 96);\n\t\t\t\t\tstatusProgress.value = downloadProgress;\n\t\t\t\t\tstatusProgress.max = 100;\n\t\t\t\t\tloaderPercent.textContent = downloadProgress + '%';\n\t\t\t\t\tloaderDetail.textContent = downloadRatio >= 1 ? 'DESCARGA COMPLETA　·　INICIANDO EL MOTOR' : 'DESCARGA LOCAL　·　PREPARANDO EL PARTIDO';", 1)
+    if "loaderPercent.textContent = '…'" not in html:
+        html = html.replace("statusProgress.removeAttribute('value');\n\t\t\t\t\tstatusProgress.removeAttribute('max');", "statusProgress.removeAttribute('value');\n\t\t\t\t\tstatusProgress.removeAttribute('max');\n\t\t\t\t\tloaderPercent.textContent = '…';\n\t\t\t\t\tloaderDetail.textContent = 'INICIANDO EL MOTOR DEL PARTIDO';", 1)
     if "loaderPercent.textContent" not in html or "index.wasm" not in html:
         raise RuntimeError("Custom loader progress wiring is missing")
     if "arrival-windshield" not in html or "loader-ball" in html or "loader-field" in html:
